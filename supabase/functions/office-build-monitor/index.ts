@@ -22,9 +22,11 @@ async function monitorOne(build: any) {
     });
     if (listResponse.ok) {
       const list = await listResponse.json();
-      run = (list.workflow_runs || []).find((item: any) =>
-        String(item.display_title || '').includes(build.task_id) &&
-        (String(item.display_title || '').includes('ZORE_VERSION:' + build.version) || String(item.display_title || '').includes('v' + build.version)));
+      run = (list.workflow_runs || []).find((item: any) => {
+        const title = String(item.display_title || '');
+        if (build.details?.workflow_type === 'chrome-devtools-qa') return title.includes('Chrome QA') && title.includes(build.task_id) && title.includes('v' + build.version);
+        return title.includes(build.task_id) && (title.includes('ZORE_VERSION:' + build.version) || title.includes('v' + build.version));
+      });
       if (run?.id) runId = Number(run.id);
     }
   }
@@ -135,6 +137,15 @@ async function monitorOne(build: any) {
         ['not_required','passed'].includes(latest.get(stage.id+':'+stage.version)?.build_status));
       if (allReady) await admin.from('office_task_chains').update({status:'completed',updated_at:new Date().toISOString()}).eq('id',taskForChain.chain_id);
     }
+  }
+
+  if (build.details?.workflow_type === 'chrome-devtools-qa' && ['passed','failed','cancelled'].includes(status) && !oldTerminal) {
+    const target = String(build.details?.target_url || 'URL target tidak tercatat');
+    const summary = status === 'passed'
+      ? 'QA browser Chrome DevTools MCP BERHASIL untuk ' + target + '. Laporan lengkap dan screenshot tersedia pada artifact workflow GitHub Actions.'
+      : 'QA browser Chrome DevTools MCP ' + status.toUpperCase() + ' untuk ' + target + '. ' + (errorMessage || 'Periksa laporan artifact dan log workflow.');
+    await admin.from('office_reports').insert({ owner_id:build.owner_id, task_id:build.task_id, kind:status === 'passed' ? 'progress' : 'issue', body:summary + ' Laporan: ' + logUrl });
+    await admin.from('office_activity').insert({ owner_id:build.owner_id, task_id:build.task_id, kind:'qa_'+status, message:summary });
   }
 
   if ((status === 'failed' || status === 'cancelled') && !oldTerminal) {
