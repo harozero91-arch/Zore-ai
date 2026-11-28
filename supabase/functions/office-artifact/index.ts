@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import JSZip from 'npm:jszip@3.10.1';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -48,6 +49,12 @@ Deno.serve(async (req: Request) => {
     const version = Number.isInteger(body.version) && body.version > 0 ? body.version : null;
     if (!taskId || version === null) return reply({ error: 'task_id dan version wajib diisi.' }, 400);
 
+    const { data: task, error: taskError } = await admin.from('office_tasks')
+      .select('id,status,approved_at').eq('owner_id', ownerId).eq('id', taskId).maybeSingle();
+    if (taskError) throw taskError;
+    if (!task) return reply({ error: 'Tugas tidak ditemukan.' }, 404);
+    if (task.status !== 'approved') return reply({ error: 'Unduhan baru aktif setelah hasil disetujui pemilik.' }, 409);
+
     const { data: result, error: resultError } = await admin.from('office_task_results')
       .select('id,task_id,owner_id,version,file_name,content_type,storage_path,created_at,build_status,build_error,build_workflow_url,build_branch,build_commit_sha')
       .eq('owner_id', ownerId).eq('task_id', taskId).eq('version', version).maybeSingle();
@@ -55,19 +62,22 @@ Deno.serve(async (req: Request) => {
     if (!result) return reply({ error: 'Versi hasil tidak ditemukan.' }, 404);
 
     let mainFile: any = null;
-    if (result.storage_path && result.file_name) {
-      if (!result.storage_path.startsWith(ownerId + '/' + taskId + '/')) return reply({ error: 'Lokasi file tidak valid.' }, 403);
-      const { data: download, error: downloadError } = await admin.storage.from('zore-work-results')
-        .createSignedUrl(result.storage_path, 900, { download: result.file_name });
-      if (downloadError) throw downloadError;
-      const { data: preview, error: previewError } = await admin.storage.from('zore-work-results')
-        .createSignedUrl(result.storage_path, 900);
-      if (previewError) throw previewError;
-      mainFile = {
-        name: result.file_name, content_type: result.content_type, download_url: download.signedUrl,
-        preview_url: result.build_status === 'passed' && (result.content_type?.startsWith('text/html') || result.content_type?.startsWith('image/') || result.content_type?.startsWith('video/') || result.content_type?.startsWith('audio/')) ? preview.signedUrl : null,
-      };
+    if (!result.storage_path || !result.file_name || !result.storage_path.startsWith(ownerId + '/' + taskId + '/')) {
+      return reply({ error: 'File hasil belum tersimpan dengan lokasi yang valid.' }, 409);
     }
+    const { data: mainBlob, error: mainVerifyError } = await admin.storage.from('zore-work-results').download(result.storage_path);
+    if (mainVerifyError || !mainBlob || mainBlob.size <= 0) return reply({ error: 'File utama tidak ditemukan atau kosong di penyimpanan.' }, 409);
+    const { data: download, error: downloadError } = await admin.storage.from('zore-work-results')
+      .createSignedUrl(result.storage_path, 900, { download: result.file_name });
+    if (downloadError || !download?.signedUrl) throw downloadError || new Error('URL unduhan file utama tidak tersedia.');
+    const { data: preview, error: previewError } = await admin.storage.from('zore-work-results').createSignedUrl(result.storage_path, 900);
+    if (previewError) throw previewError;
+    mainFile = {
+      name: result.file_name, content_type: result.content_type, size_bytes: mainBlob.size,
+      ready: true, download_url: download.signedUrl,
+      preview_url: ['passed','not_required'].includes(result.build_status || 'not_required') &&
+        (result.content_type?.startsWith('text/html') || result.content_type?.startsWith('image/') || result.content_type?.startsWith('video/') || result.content_type?.startsWith('audio/')) ? preview.signedUrl : null,
+    };
 
     const { data: rows, error: rowsError } = await admin.from('office_task_artifacts')
       .select('id,relative_path,file_name,content_type,storage_path,size_bytes,sha256,version,created_at')
@@ -78,9 +88,11 @@ Deno.serve(async (req: Request) => {
     const artifacts = [];
     for (const row of rows || []) {
       if (!row.storage_path.startsWith(ownerId + '/' + taskId + '/')) continue;
+      const { data: storedBlob, error: storedError } = await admin.storage.from('zore-work-results').download(row.storage_path);
+      if (storedError || !storedBlob || storedBlob.size <= 0) throw new Error('File artefak hilang/kosong: ' + row.relative_path);
       const { data: download, error: downloadError } = await admin.storage.from('zore-work-results')
         .createSignedUrl(row.storage_path, 900, { download: row.file_name });
-      if (downloadError) throw downloadError;
+      if (downloadError || !download?.signedUrl) throw downloadError || new Error('URL unduhan tidak tersedia: ' + row.relative_path);
       let previewUrl: string | null = null;
       if (result.build_status === 'passed' && (['text/html','image/svg+xml','image/png','image/jpeg','image/gif','image/webp','video/mp4','audio/wav'].includes(row.content_type))) {
         const { data: preview, error: previewError } = await admin.storage.from('zore-work-results')
@@ -90,8 +102,41 @@ Deno.serve(async (req: Request) => {
       }
       artifacts.push({
         id: row.id, path: row.relative_path, name: row.file_name, content_type: row.content_type,
-        size_bytes: row.size_bytes, sha256: row.sha256, download_url: download.signedUrl, preview_url: previewUrl,
+        size_bytes: storedBlob.size, sha256: row.sha256, ready: true, download_url: download.signedUrl, preview_url: previewUrl,
       });
+    }
+
+    let zipFile: any = null;
+    if (body.create_zip === true) {
+      const zip = new JSZip();
+      const included = new Set<string>();
+      const mainData = new Uint8Array(await mainBlob.arrayBuffer());
+      zip.file('hasil/' + result.file_name, mainData);
+      included.add(result.storage_path);
+      for (const row of rows || []) {
+        if (!row.storage_path.startsWith(ownerId + '/' + taskId + '/') || row.storage_path === result.storage_path || String(row.relative_path).startsWith('exports/')) continue;
+        const { data: blob, error: blobError } = await admin.storage.from('zore-work-results').download(row.storage_path);
+        if (blobError || !blob) throw new Error('Gagal membaca file untuk ZIP: ' + row.relative_path);
+        zip.file(row.relative_path, new Uint8Array(await blob.arrayBuffer()));
+        included.add(row.storage_path);
+      }
+      const zipBytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+      if (!zipBytes.length) throw new Error('ZIP kosong; tidak ada hasil untuk diunduh.');
+      const zipName = 'hasil-lengkap-v' + version + '.zip';
+      const zipPath = ownerId + '/' + taskId + '/v' + version + '/exports/' + zipName;
+      const { error: zipUploadError } = await admin.storage.from('zore-work-results').upload(zipPath, new Blob([zipBytes], { type: 'application/zip' }), { contentType: 'application/zip', upsert: true });
+      if (zipUploadError) throw zipUploadError;
+      const { data: zipCheck, error: zipCheckError } = await admin.storage.from('zore-work-results').download(zipPath);
+      if (zipCheckError || !zipCheck || zipCheck.size !== zipBytes.length) throw new Error('Verifikasi ZIP gagal setelah penyimpanan.');
+      const { error: zipRowError } = await admin.from('office_task_artifacts').upsert({
+        owner_id: ownerId, task_id: taskId, result_id: result.id, version,
+        relative_path: 'exports/' + zipName, file_name: zipName, content_type: 'application/zip',
+        storage_path: zipPath, size_bytes: zipCheck.size
+      }, { onConflict: 'result_id,relative_path' });
+      if (zipRowError) throw zipRowError;
+      const { data: zipSigned, error: zipSignedError } = await admin.storage.from('zore-work-results').createSignedUrl(zipPath, 900, { download: zipName });
+      if (zipSignedError || !zipSigned?.signedUrl) throw zipSignedError || new Error('URL ZIP tidak tersedia.');
+      zipFile = { name: zipName, ready: true, size_bytes: zipCheck.size, download_url: zipSigned.signedUrl, file_count: included.size };
     }
 
     const { data: builds, error: buildError } = await admin.from('office_build_runs')
@@ -131,7 +176,9 @@ Deno.serve(async (req: Request) => {
       ok: true,
       task_id: taskId, version,
       build: { status: result.build_status, error: result.build_error, workflow_url: result.build_workflow_url, branch: result.build_branch, commit_sha: result.build_commit_sha, preview_url: latestBuild?.preview_url ?? null, media_exports: mediaExports },
+      task_status: task.status,
       file: mainFile,
+      zip: zipFile,
       validation,
       artifacts,
       build_runs: builds || [],
