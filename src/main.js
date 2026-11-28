@@ -207,7 +207,7 @@ function renderEmployeeStage(stage){
   <section class="employee-report-block"><h5>Laporan karyawan</h5>${reports.length?reports.map(r=>`<div class="employee-report-entry"><div class="report-entry-head"><strong>${esc(r.kind==="final"?"Laporan hasil":r.kind==="issue"?"Kendala":r.kind==="revision"?"Catatan revisi":"Catatan sistem")}</strong><small>${fmt(r.created_at)} · ${esc(author)}</small></div><p>${esc(r.body)}</p><button type="button" class="secondary copy-report" data-copy-text="${encodeURIComponent(r.body)}">Salin laporan</button></div>`).join(""):'<p class="report-empty">Belum ada laporan dari tahap ini.</p>'}</section>
   <section class="employee-deliverables"><h5>Hasil kerja yang diserahkan</h5>${results.length?results.map(r=>`<div class="result-body">${renderResultToolbar(r,status==="approved")}<pre>${esc(r.content)}</pre></div>`).join(""):'<p class="report-empty">Belum ada hasil kerja yang tersimpan.</p>'}</section>
   <section class="employee-activity-block"><h5>Jejak aktivitas</h5>${activities.length?activities.map(a=>`<p><time>${fmt(a.created_at)}</time> · ${esc(a.message)}</p>`).join(""):'<p class="report-empty">Belum ada aktivitas tercatat untuk tahap ini.</p>'}</section>
-  </details>${stage.last_error?'<p class="task-error">Kendala sistem: '+esc(stage.last_error)+'</p>':""}${Number(stage.employee_idx)===1&&/pemeriksaan akhir dan penggabungan hasil tim/i.test(stage.title||"")&&status==="submitted"?'<div class="review-actions"><button data-approve="'+esc(stage.id)+'" class="approve">Setujui hasil akhir</button><button data-revise="'+esc(stage.id)+'" class="secondary">Minta revisi akhir</button></div>':""}</article>`;
+  </details>${stage.last_error?'<p class="task-error">Kendala sistem: '+esc(stage.last_error)+'</p>':""}${Number(stage.employee_idx)===1&&/pemeriksaan akhir dan penggabungan hasil tim/i.test(stage.title||"")&&status==="submitted"?'<div class="review-actions"><button data-approve="'+esc(stage.id)+'" class="approve">Setujui hasil akhir</button><button data-revise="'+esc(stage.id)+'" class="secondary">Minta revisi akhir</button></div>':""}${status==="failed"?'<div class="review-actions"><button type="button" data-retry-task="'+esc(stage.id)+'" class="approve">Coba ulang tahap ini</button><small>Percobaan baru membuat versi baru dan mempertahankan hasil lama.</small></div>':""}</article>`;
 }
 function renderTeamReport(task){
   if(!task.chain_id||Number(task.stage_order||0)!==0)return "";
@@ -446,6 +446,16 @@ async function copyPomelliBrief(value){
 async function handleWorkListClick(event){
   const target=event.target instanceof Element?event.target:null;
   if(!target)return;
+  const retryButton=target.closest("[data-retry-task]");
+  if(retryButton){
+    const taskId=retryButton.dataset.retryTask;
+    if(!taskId||!window.confirm("Masukkan kembali tahap yang gagal ke antrean? Versi baru akan dibuat dan hasil sebelumnya tetap disimpan."))return;
+    const original=retryButton.textContent;retryButton.disabled=true;retryButton.textContent="Memasukkan ke antrean…";
+    const {error}=await supabase.rpc("office_retry_failed_task",{p_task:taskId});
+    if(error){retryButton.disabled=false;retryButton.textContent=original;showNotice("Percobaan ulang gagal disimpan: "+error.message,"error");return;}
+    await syncOffice(true);showNotice("Tahap berhasil dimasukkan kembali ke antrean. Worker akan mengambilnya otomatis.","success");
+    return;
+  }
   const downloadButton=target.closest("[data-download-result]");
   if(downloadButton){
     const result=resultRows.find(item=>String(item.id)===String(downloadButton.dataset.downloadResult));
