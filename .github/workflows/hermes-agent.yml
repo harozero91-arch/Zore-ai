@@ -91,6 +91,7 @@ jobs:
           test "${#TASK_TOKEN}" -ge 32
 
       - name: Run Hermes task
+        id: run_hermes
         if: ${{ inputs.task_prompt != '' && inputs.task_token != '' }}
         env:
           TASK_PROMPT: ${{ inputs.task_prompt }}
@@ -115,6 +116,31 @@ jobs:
             hermes --version
             echo "Inference: not run; no task-scoped token was supplied."
           } > hermes-result/REPORT.txt
+
+
+      - name: Publish Hermes result to ZORE AI
+        if: ${{ always() && inputs.task_prompt != '' && inputs.task_token != '' }}
+        env:
+          TASK_TOKEN: ${{ inputs.task_token }}
+          GATEWAY_URL: ${{ inputs.gateway_url }}
+          RUN_OUTCOME: ${{ steps.run_hermes.outcome }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$TASK_TOKEN"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          output = Path("hermes-result/EXECUTION.txt")
+          text = output.read_text(errors="replace") if output.exists() else "Hermes runner did not produce an execution log."
+          payload = {"status": os.environ.get("RUN_OUTCOME") or "failed", "output": text[:25000]}
+          Path("/tmp/hermes-callback.json").write_text(json.dumps(payload))
+          PY
+          curl --fail-with-body --silent --show-error \
+            -X POST "$GATEWAY_URL/result" \
+            -H "Authorization: Bearer $TASK_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @/tmp/hermes-callback.json
+          rm -f /tmp/hermes-callback.json
 
       - name: Remove gateway credential
         if: always()
