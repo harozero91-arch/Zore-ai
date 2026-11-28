@@ -68,14 +68,15 @@ function renderResultToolbar(result, approved=false){
   const preview=canDownload&&previewHtmlFor(result)!==null&&["passed","not_required"].includes(result.build_status||"not_required")
     ?'<button type="button" class="secondary" data-preview-result="'+esc(result.id)+'">Lihat Pratinjau</button>':'';
   const buildStatus=result.build_status||"not_required";
-  const buildLabels={queued:"MENUNGGU BUILD",in_progress:"BUILD BERJALAN",passed:"BUILD BERHASIL",failed:"BUILD GAGAL",cancelled:"BUILD DIBATALKAN",not_required:"BUILD TIDAK DIPERLUKAN"};
+  const isBrowserQA=String(result.build_workflow_url||"").includes("chrome-devtools-mcp.yml");
+  const buildLabels=isBrowserQA?{queued:"MENUNGGU QA BROWSER",in_progress:"QA BROWSER BERJALAN",passed:"QA BROWSER LULUS",failed:"QA BROWSER GAGAL",cancelled:"QA BROWSER DIBATALKAN",not_required:"QA BROWSER TIDAK DIPERLUKAN"}:{queued:"MENUNGGU BUILD",in_progress:"BUILD BERJALAN",passed:"BUILD BERHASIL",failed:"BUILD GAGAL",cancelled:"BUILD DIBATALKAN",not_required:"BUILD TIDAK DIPERLUKAN"};
   const buildClass=buildStatus==="passed"?"passed":buildStatus==="failed"||buildStatus==="cancelled"?"failed":["queued","in_progress"].includes(buildStatus)?"pending":"neutral";
   const badge='<span class="build-status '+buildClass+'">'+(buildLabels[buildStatus]||esc(buildStatus))+'</span>';
   const fileCount=Array.isArray(result.files_manifest)?result.files_manifest.length:0;
   const files=canDownload?'<button type="button" class="secondary" data-open-artifacts="'+esc(result.task_id)+'" data-artifact-version="'+esc(result.version)+'">Lihat File ('+(fileCount+1)+')</button>':'';
   const download='<button type="button" class="secondary download-result" data-download-result="'+esc(result.id)+'" '+(canDownload?'':'disabled title="Aktif setelah file tersimpan dan hasil disetujui"')+'>Unduh File</button>';
   const zip='<button type="button" class="secondary download-all-results" data-download-zip="'+esc(result.task_id)+'" data-zip-version="'+esc(result.version)+'" '+(canDownload?'':'disabled title="Aktif setelah file tersimpan dan hasil disetujui"')+'>Unduh Semua Hasil (ZIP)</button>';
-  const logs=result.build_workflow_url?'<a class="secondary build-log-link" href="'+esc(result.build_workflow_url)+'" target="_blank" rel="noopener noreferrer">Lihat laporan build</a>':'';
+  const logs=result.build_workflow_url?'<a class="secondary build-log-link" href="'+esc(result.build_workflow_url)+'" target="_blank" rel="noopener noreferrer">${isBrowserQA?"Lihat laporan QA":"Lihat laporan build"}</a>':'';
   const error=result.build_error?'<small class="build-error-inline">'+esc(result.build_error)+'</small>':'';
   const state=!approved?'<small class="build-error-inline">Menunggu persetujuan pemilik.</small>':!fileReady?'<small class="build-error-inline">File belum berhasil disimpan.</small>':'';
   return '<div class="result-toolbar"><small>Versi '+esc(result.version)+' · '+fmt(result.created_at)+'</small>'+badge+'<button type="button" class="secondary copy-report" data-copy-text="'+encodeURIComponent(result.content||"")+'">Salin Hasil</button>'+download+zip+preview+files+logs+state+error+'</div>';
