@@ -230,7 +230,9 @@ function detectArtifact(content: string, title: string) {
   try { JSON.parse(trimmed); return { content: trimmed, extension: 'json', contentType: 'application/json', kind: 'structured-data' }; } catch {}
   const lowerTitle = title.toLowerCase();
   if (/\bcss\b/.test(lowerTitle) && /(^|\n)\s*[^\n{}]+\s*\{[\s\S]*\}/.test(trimmed)) return { content: trimmed, extension: 'css', contentType: 'text/css; charset=utf-8', kind: 'stylesheet' };
-  if (/javascript|\bjs\b/.test(lowerTitle) && /^(?:'use strict'|import\s|export\s|const\s|let\s|var\s|function\s|class\s)/.test(trimmed)) return { content: trimmed, extension: 'js', contentType: 'text/javascript; charset=utf-8', kind: 'javascript-source' };
+  if (/typescript|\bts\b/.test(lowerTitle) && /^(?:import\s|export\s|interface\s|type\s|const\s|let\s|function\s|class\s)/.test(trimmed)) return { content: trimmed, extension: 'ts', contentType: 'application/typescript; charset=utf-8', kind: 'typescript-source' };
+  if (/\bcss\b|stylesheet/.test(lowerTitle) && /(^|\n)\s*[^\n{}]+\s*\{[\s\S]*\}/.test(trimmed)) return { content: trimmed, extension: 'css', contentType: 'text/css; charset=utf-8', kind: 'stylesheet' };
+  if (/javascript|\bjs\b|script/.test(lowerTitle) && /^(?:'use strict'|import\s|export\s|const\s|let\s|var\s|function\s|class\s)/.test(trimmed)) return { content: trimmed, extension: 'js', contentType: 'text/javascript; charset=utf-8', kind: 'javascript-source' };
   return { content, extension: 'md', contentType: 'text/markdown; charset=utf-8', kind: 'work-report' };
 }
 async function dispatch2DAnimationTask(t: Task, emp: Employee, designBrief: string) {
@@ -446,16 +448,23 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
           .normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70) || 'hasil-pekerjaan';
         const detected = detectArtifact(out.hasil, t.title || '');
         const fileName = `${safeName}-v${version}.${detected.extension}`;
-        const path = `${t.owner_id}/${t.id}/${fileName}`;
+        const relativePath = 'hasil/' + fileName;
+        const path = `${t.owner_id}/${t.id}/v${version}/${relativePath}`;
         const blob = new Blob([detected.content], { type: detected.contentType });
-        const { error: uploadError } = await db.storage.from('zore-work-results')
-          .upload(path, blob, { contentType: detected.contentType, upsert: true });
-        if (uploadError) throw uploadError;
-        const { error: metadataError } = await db.from('office_task_results')
-          .update({ storage_path: path, file_name: fileName, content_type: detected.contentType })
-          .eq('task_id', t.id).eq('owner_id', t.owner_id).eq('version', version);
-        if (metadataError) throw metadataError;
-        artifact = { path, file_name: fileName, kind: detected.kind, content_type: detected.contentType };
+        const { error: uploadError } = await db.storage.from('zore-work-results').upload(path, blob, { contentType: detected.contentType, upsert: true });
+        if (uploadError) throw new Error('Gagal menyimpan file utama: ' + uploadError.message);
+        const { data: storedBlob, error: verifyError } = await db.storage.from('zore-work-results').download(path);
+        if (verifyError || !storedBlob) throw new Error('File hasil diunggah tetapi gagal diverifikasi: ' + (verifyError?.message || 'file tidak ditemukan'));
+        const storedBytes = new Uint8Array(await storedBlob.arrayBuffer());
+        const expectedBytes = new TextEncoder().encode(detected.content);
+        if (storedBytes.length !== expectedBytes.length || storedBytes.length === 0) throw new Error('Verifikasi ukuran file hasil gagal.');
+        const mainDigest = await crypto.subtle.digest('SHA-256', storedBytes);
+        const mainSha = Array.from(new Uint8Array(mainDigest)).map(x => x.toString(16).padStart(2,'0')).join('');
+        const { error: mainArtifactError } = await db.from('office_task_artifacts').upsert({ owner_id:t.owner_id, task_id:t.id, result_id:resultId, version, relative_path:relativePath, file_name:fileName, content_type:detected.contentType, storage_path:path, size_bytes:storedBytes.length, sha256:mainSha }, { onConflict:'result_id,relative_path' });
+        if (mainArtifactError) throw new Error('Metadata file utama gagal disimpan: ' + mainArtifactError.message);
+        const { error: metadataError } = await db.from('office_task_results').update({ storage_path:path, file_name:fileName, content_type:detected.contentType }).eq('id',resultId).eq('task_id',t.id).eq('owner_id',t.owner_id).eq('version',version);
+        if (metadataError) throw new Error('Metadata hasil gagal disimpan: ' + metadataError.message);
+        artifact = { path, file_name:fileName, kind:detected.kind, content_type:detected.contentType, verified:true, size_bytes:storedBytes.length, sha256:mainSha };
         if (out.files?.length) {
           const build = await persistAndBuildFiles(t, emp, resultId, version, out.files);
           artifact = { ...artifact, build };
