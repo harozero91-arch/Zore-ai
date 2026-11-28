@@ -203,7 +203,7 @@ jobs:
           JOB_STATUS: ${{ job.status }}
         run: |
           mkdir -p output
-          .venv/bin/python - <<'PY'
+          python3 - <<'PY'
           import os, json, pathlib, subprocess, datetime
           out = pathlib.Path('output')
           checks = {}
