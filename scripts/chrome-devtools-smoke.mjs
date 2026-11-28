@@ -32,13 +32,13 @@ try {
   const pagesResult = await call("list_pages");
   const pagesText = JSON.stringify(pagesResult.content || []);
   let pageId;
-  const pageMatch = pagesText.match(/"id"\\s*:\\s*(\\d+)/);
+  const pageMatch = pagesText.match(/"id"\s*:\s*(\d+)/);
   if (pageMatch) pageId = Number(pageMatch[1]);
 
   if (toolNames.has("new_page")) {
     const created = await call("new_page", { url: targetUrl });
     const createdText = JSON.stringify(created.content || []);
-    const createdMatch = createdText.match(/"id"\\s*:\\s*(\\d+)/);
+    const createdMatch = createdText.match(/"id"\s*:\s*(\d+)/);
     if (createdMatch) pageId = Number(createdMatch[1]);
   } else {
     if (!pageId && toolNames.has("list_pages")) {
@@ -52,13 +52,14 @@ try {
     await call("wait_for", { text: "ZORE", timeout: 15000 }).catch(() => {});
   }
 
-  const snapshot = await call("take_snapshot");
+  if (!Number.isFinite(pageId)) throw new Error("ID halaman Chrome tidak ditemukan dari list_pages/new_page.");
+  const snapshot = await call("take_snapshot", { pageId });
   const snapshotText = (snapshot.content || []).map((item) => item.text || "").join("\\n");
   if (!snapshotText.trim()) throw new Error("Snapshot halaman kosong; website tidak berhasil dirender.");
 
   let consoleErrors = [];
   if (toolNames.has("list_console_messages")) {
-    const consoleResult = await call("list_console_messages");
+    const consoleResult = await call("list_console_messages", { pageId });
     const raw = JSON.stringify(consoleResult.content || []);
     consoleErrors = raw.match(/error/gi) || [];
   }
