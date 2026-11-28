@@ -79,27 +79,16 @@ jobs:
           "$HERMES" chat --help
           echo "HERMES_INSTALL_STATUS=PASS"
 
-      - name: Configure task-scoped ZORE Gemini gateway
+      - name: Validate task-scoped gateway credential
         if: ${{ inputs.task_prompt != '' && inputs.task_token != '' }}
         env:
           TASK_TOKEN: ${{ inputs.task_token }}
           GATEWAY_URL: ${{ inputs.gateway_url }}
-          MODEL: ${{ inputs.model }}
         run: |
           set -euo pipefail
           echo "::add-mask::$TASK_TOKEN"
           case "$GATEWAY_URL" in https://qbeeohgmqoublysswagq.supabase.co/functions/v1/hermes-gateway) ;; *) echo "Gateway URL is not allowlisted"; exit 1 ;; esac
           test "${#TASK_TOKEN}" -ge 32
-          mkdir -p "$HOME/.hermes"
-          cat > "$HOME/.hermes/config.yaml" <<EOF
-          model:
-            provider: custom
-            default: "$MODEL"
-            base_url: "$GATEWAY_URL"
-            api_key: "$TASK_TOKEN"
-          EOF
-          chmod 700 "$HOME/.hermes"
-          chmod 600 "$HOME/.hermes/config.yaml"
 
       - name: Run Hermes task
         if: ${{ inputs.task_prompt != '' && inputs.task_token != '' }}
