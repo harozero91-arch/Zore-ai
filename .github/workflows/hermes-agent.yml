@@ -95,13 +95,15 @@ jobs:
         if: ${{ inputs.task_prompt != '' && inputs.task_token != '' }}
         env:
           TASK_PROMPT: ${{ inputs.task_prompt }}
+          TASK_TOKEN: ${{ inputs.task_token }}
+          GATEWAY_URL: ${{ inputs.gateway_url }}
           MODEL: ${{ inputs.model }}
         run: |
           set -euo pipefail
           mkdir -p hermes-result
           printf '%s' "$TASK_PROMPT" > /tmp/zore-hermes-task.txt
           chmod 600 /tmp/zore-hermes-task.txt
-          timeout 18m hermes chat --query-file /tmp/zore-hermes-task.txt --oneshot --model "$MODEL" --safe-mode 2>&1 | tee hermes-result/EXECUTION.txt
+          timeout 18m hermes chat --query-file /tmp/zore-hermes-task.txt --oneshot --model "$MODEL" --provider custom --base-url "$GATEWAY_URL" --api-key "$TASK_TOKEN" --safe-mode 2>&1 | tee hermes-result/EXECUTION.txt
           test -s hermes-result/EXECUTION.txt
           printf 'Task ID: %s\nModel: %s\n' "${{ inputs.task_id }}" "$MODEL" > hermes-result/METADATA.txt
 
