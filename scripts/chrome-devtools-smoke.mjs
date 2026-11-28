@@ -85,12 +85,6 @@ try {
     const consoleResult = await call("list_console_messages", { pageId, includeStackTraces: true });
     consoleOutput = (consoleResult.content || []).map((item) => item.text || JSON.stringify(item));
   }
-  // Missing browser-default favicon is cosmetic and must not fail the whole app QA.
-  const consoleErrorCandidates = consoleOutput.filter((line) =>
-    /Uncaught (?:Error|TypeError|ReferenceError|SyntaxError)|(?:TypeError|ReferenceError|SyntaxError):|Failed to load resource:|net::ERR_/i.test(line)
-    && !/favicon(?:\.ico|\.png|\.svg)?/i.test(line)
-  );
-
   let networkOutput = [];
   if (toolNames.has("list_network_requests")) {
     const networkResult = await call("list_network_requests", { pageId }).catch((error) => {
@@ -99,6 +93,18 @@ try {
     });
     networkOutput = (networkResult?.content || []).map((item) => item.text || JSON.stringify(item));
   }
+  // Ignore the generic Console 404 only when Network confirms it came from the optional favicon.
+  const faviconOnlyConsole404 = networkOutput.some((block) =>
+    /favicon(?:\.ico|\.png|\.svg)?[^\n]*\[(?:404|410)\]/i.test(block)
+  );
+  const consoleErrorCandidates = consoleOutput.flatMap((block) =>
+    block.split(/\r?\n/).filter((line) =>
+      /Uncaught (?:Error|TypeError|ReferenceError|SyntaxError)|(?:TypeError|ReferenceError|SyntaxError):|Failed to load resource:|net::ERR_/i.test(line)
+      && !/favicon(?:\.ico|\.png|\.svg)?/i.test(line)
+      && !(faviconOnlyConsole404 && /Failed to load resource:.*\b404\b/i.test(line))
+    )
+  );
+
   // MCP formats network status as "[404]" on request lines.
   const failedNetworkCandidates = networkOutput.flatMap((block) =>
     block.split(/\r?\n/).filter((line) =>
