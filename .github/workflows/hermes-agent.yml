@@ -1,0 +1,85 @@
+name: ZORE AI Hermes Agent Bootstrap
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/hermes-agent.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zore-hermes-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  install-and-verify:
+    name: Install and verify Hermes Agent
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout ZORE AI
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install system prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl git
+          python3 --version
+          node --version
+
+      - name: Install Hermes Agent
+        run: |
+          set -euo pipefail
+          curl -fsSL https://hermes-agent.nousresearch.com/install.sh -o /tmp/install-hermes.sh
+          bash /tmp/install-hermes.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.hermes/bin" >> "$GITHUB_PATH"
+
+      - name: Verify Hermes CLI
+        run: |
+          set -euo pipefail
+          HERMES="$(command -v hermes || true)"
+          if [ -z "$HERMES" ]; then
+            for candidate in "$HOME/.local/bin/hermes" "$HOME/.hermes/bin/hermes"; do
+              if [ -x "$candidate" ]; then HERMES="$candidate"; break; fi
+            done
+          fi
+          test -n "$HERMES"
+          "$HERMES" --version
+          "$HERMES" chat --help
+          "$HERMES" setup --help
+          echo "HERMES_INSTALL_STATUS=PASS"
+          echo "Hermes CLI installed and non-interactive command interface verified."
+          echo "No model inference was run; no provider key is configured by this bootstrap."
+
+      - name: Save installation verification report
+        if: always()
+        run: |
+          mkdir -p hermes-bootstrap-report
+          {
+            echo "ZORE AI — HERMES AGENT BOOTSTRAP"
+            echo "Commit: $GITHUB_SHA"
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo "Runner: $RUNNER_OS"
+            if command -v hermes >/dev/null 2>&1; then
+              echo "Hermes: $(hermes --version 2>&1 | head -n 1)"
+              echo "CLI: available"
+            else
+              echo "Hermes: installation/verification did not complete"
+            fi
+            echo "Inference: not tested; provider credentials are not configured here."
+          } > hermes-bootstrap-report/REPORT.txt
+
+      - name: Upload verification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zore-hermes-bootstrap-report
+          path: hermes-bootstrap-report/REPORT.txt
+          if-no-files-found: warn
+          retention-days: 14
