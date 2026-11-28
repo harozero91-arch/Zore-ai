@@ -7,6 +7,10 @@ on:
         description: Website URL to test
         required: false
         default: https://zore-ai-web.vercel.app/
+      task_id:
+        description: ZORE AI task identifier for traceability
+        required: false
+        default: manual
   push:
     branches: [main]
     paths:
@@ -35,5 +39,15 @@ jobs:
       - name: Run Chrome DevTools MCP smoke test
         env:
           TARGET_URL: ${{ inputs.target_url || 'https://zore-ai-web.vercel.app/' }}
+          TASK_ID: ${{ inputs.task_id || 'manual' }}
         run: node scripts/chrome-devtools-smoke.mjs
+
+      - name: Upload Chrome DevTools QA report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chrome-devtools-qa-report
+          path: artifacts/chrome-devtools-report.json
+          if-no-files-found: warn
+          retention-days: 14
 
