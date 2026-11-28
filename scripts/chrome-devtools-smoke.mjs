@@ -85,8 +85,10 @@ try {
     const consoleResult = await call("list_console_messages", { pageId, includeStackTraces: true });
     consoleOutput = (consoleResult.content || []).map((item) => item.text || JSON.stringify(item));
   }
+  // Missing browser-default favicon is cosmetic and must not fail the whole app QA.
   const consoleErrorCandidates = consoleOutput.filter((line) =>
     /Uncaught (?:Error|TypeError|ReferenceError|SyntaxError)|(?:TypeError|ReferenceError|SyntaxError):|Failed to load resource:|net::ERR_/i.test(line)
+    && !/favicon(?:\.ico|\.png|\.svg)?/i.test(line)
   );
 
   let networkOutput = [];
@@ -97,8 +99,12 @@ try {
     });
     networkOutput = (networkResult?.content || []).map((item) => item.text || JSON.stringify(item));
   }
-  const failedNetworkCandidates = networkOutput.filter((line) =>
-    /\b(?:status|responseStatus)\s*[:=]\s*(?:4\d\d|5\d\d)\b|HTTP\s+(?:4\d\d|5\d\d)/i.test(line)
+  // MCP formats network status as "[404]" on request lines.
+  const failedNetworkCandidates = networkOutput.flatMap((block) =>
+    block.split(/\r?\n/).filter((line) =>
+      /(?:\[(?:4\d\d|5\d\d)\]|\b(?:status|responseStatus)\s*[:=]\s*(?:4\d\d|5\d\d)\b|HTTP\s+(?:4\d\d|5\d\d))/i.test(line)
+      && !/favicon(?:\.ico|\.png|\.svg)?/i.test(line)
+    )
   );
 
   await mkdir("artifacts", { recursive: true });
@@ -127,6 +133,7 @@ try {
     screenshotSaved,
     networkMessageBlocks: networkOutput.length,
     failedNetworkCandidates,
+    warnings: [...consoleOutput, ...networkOutput].flatMap((block) => block.split(/\r?\n/).filter((line) => /favicon/i.test(line))),
     taskId: taskId || null,
     targetUrl,
     checkedAt: new Date().toISOString(),
