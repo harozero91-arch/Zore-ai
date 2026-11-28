@@ -1,7 +1,9 @@
+import { writeFile, mkdir } from "node:fs/promises";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 
 const targetUrl = process.env.TARGET_URL || "https://zore-ai-web.vercel.app/";
+const taskId = process.env.TASK_ID || "";
 const parsed = new URL(targetUrl);
 if (!["https:", "http:"].includes(parsed.protocol)) {
   throw new Error("TARGET_URL harus berupa URL HTTP/HTTPS.");
@@ -85,16 +87,22 @@ try {
     consoleErrors = raw.match(/error/gi) || [];
   }
 
-  console.log(JSON.stringify({
+  const report = {
     status: "passed",
+    taskId: taskId || null,
     targetUrl,
+    checkedAt: new Date().toISOString(),
     mcpServer: "chrome-devtools-mcp",
     discoveredTools: tools.length,
     pageSnapshotCharacters: snapshotText.length,
     containsZoreText: /zore/i.test(snapshotText),
     consoleErrorMentions: consoleErrors.length,
+    consoleOutput: consoleErrors,
     snapshotExcerpt: snapshotText.slice(0, 1200),
-  }, null, 2));
+  };
+  await mkdir("artifacts", { recursive: true });
+  await writeFile("artifacts/chrome-devtools-report.json", JSON.stringify(report, null, 2));
+  console.log(JSON.stringify(report, null, 2));
 } catch (error) {
   console.error("Chrome DevTools MCP smoke test gagal:", error);
   if (stderrText) console.error("MCP server stderr:", stderrText.slice(-4000));
