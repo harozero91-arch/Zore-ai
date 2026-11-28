@@ -80,13 +80,21 @@ try {
   const snapshotText = (snapshot.content || []).map((item) => item.text || "").join("\\n");
   if (!snapshotText.trim()) throw new Error("Snapshot halaman kosong; website tidak berhasil dirender.");
 
-  let consoleErrors = [];
+  let consoleOutput = [];
   if (toolNames.has("list_console_messages")) {
-    const consoleResult = await call("list_console_messages", { pageId });
-    const raw = JSON.stringify(consoleResult.content || []);
-    consoleErrors = raw.match(/error/gi) || [];
+    const consoleResult = await call("list_console_messages", { pageId, includeStackTraces: true });
+    consoleOutput = (consoleResult.content || []).map((item) => item.text || JSON.stringify(item));
   }
+  const consoleErrorCandidates = consoleOutput.filter((line) =>
+    /Uncaught (?:Error|TypeError|ReferenceError|SyntaxError)|(?:TypeError|ReferenceError|SyntaxError):|Failed to load resource:|net::ERR_/i.test(line)
+  );
 
+  await mkdir("artifacts", { recursive: true });
+  if (toolNames.has("take_screenshot")) {
+    await call("take_screenshot", { pageId, filePath: "artifacts/zore-ai-home.png", fullPage: true }).catch((error) => {
+      console.warn("Screenshot tidak tersedia:", error?.message || error);
+    });
+  }
   const report = {
     status: "passed",
     taskId: taskId || null,
@@ -96,11 +104,11 @@ try {
     discoveredTools: tools.length,
     pageSnapshotCharacters: snapshotText.length,
     containsZoreText: /zore/i.test(snapshotText),
-    consoleErrorMentions: consoleErrors.length,
-    consoleOutput: consoleErrors,
+    consoleMessageBlocks: consoleOutput.length,
+    consoleErrorCandidates,
+    consoleOutput,
     snapshotExcerpt: snapshotText.slice(0, 1200),
   };
-  await mkdir("artifacts", { recursive: true });
   await writeFile("artifacts/chrome-devtools-report.json", JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
 } catch (error) {
