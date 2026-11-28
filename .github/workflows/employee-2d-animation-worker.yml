@@ -95,7 +95,7 @@ jobs:
         id: render
         run: |
           set -euo pipefail
-          .venv/bin/python - <<'PY'
+          .venv/bin/python - <<'PY' 2>&1 | tee -a output/generation.log
           from pathlib import Path
           from PIL import Image, ImageOps, ImageDraw
           import json, subprocess, math
