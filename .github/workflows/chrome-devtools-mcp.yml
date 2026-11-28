@@ -47,7 +47,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: chrome-devtools-qa-report
-          path: artifacts/chrome-devtools-report.json
+          path: artifacts/*
           if-no-files-found: warn
           retention-days: 14
 
