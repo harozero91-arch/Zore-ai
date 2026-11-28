@@ -34,20 +34,21 @@ try {
     if (result?.structuredContent) candidates.push(JSON.stringify(result.structuredContent));
     for (const item of result?.content || []) {
       if (typeof item?.text === "string") candidates.push(item.text);
-      if (item?.type === "text" && typeof item.text === "string") candidates.push(item.text);
     }
-    const raw = candidates.join("\\n");
-    const patterns = [
-      /"pageId"\\s*:\\s*(\\d+)/i,
-      /"id"\\s*:\\s*(\\d+)/i,
-      /\\bpage\\s*#?\\s*(\\d+)\\s*:/i,
-      /\\bpageId\\s*[:=]\\s*(\\d+)/i,
-    ];
-    for (const pattern of patterns) {
-      const match = raw.match(pattern);
-      if (match) return Number(match[1]);
-    }
-    return undefined;
+    const raw = candidates.join("\n");
+
+    // list_pages uses human-readable lines such as:
+    // 1: about:blank
+    // 2: https://example.com [selected]
+    const selected = raw.match(/^\s*(\d+)\s*:\s*.*\[selected\]/im);
+    if (selected) return Number(selected[1]);
+
+    const pageLines = [...raw.matchAll(/^\s*(\d+)\s*:\s*\S+/gm)];
+    if (pageLines.length) return Number(pageLines[pageLines.length - 1][1]);
+
+    const structured = raw.match(/"(?:pageId|id)"\s*:\s*(\d+)/i)
+      || raw.match(/\bpageId\s*[:=]\s*(\d+)/i);
+    return structured ? Number(structured[1]) : undefined;
   };
 
   // Prefer creating a dedicated tab: new_page returns the page identifier.
