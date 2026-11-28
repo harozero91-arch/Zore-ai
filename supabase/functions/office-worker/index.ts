@@ -350,11 +350,11 @@ async function dispatchChromeDevToolsTask(t: Task) {
   if (!check.ok) throw new Error('Tidak dapat memeriksa workflow Chrome DevTools MCP (' + check.status + '): ' + (await check.text()).slice(0, 300));
   const response = await fetch(api + '/dispatches', {
     method: 'POST', headers,
-    body: JSON.stringify({ ref: 'main', inputs: { target_url: parsed.toString(), task_id: t.id } }),
+    body: JSON.stringify({ ref: 'main', inputs: { target_url: parsed.toString(), task_id: t.id, version: String(t.version || 1) } }),
     signal: AbortSignal.timeout(15000),
   });
   if (response.status !== 204) throw new Error('GitHub menolak QA browser (' + response.status + '): ' + (await response.text()).slice(0, 350));
-  return { workflow_url: 'https://github.com/harozero91-arch/Zore-ai/actions/workflows/' + workflow, target_url: parsed.toString() };
+  return { workflow_url: 'https://github.com/harozero91-arch/Zore-ai/actions/workflows/' + workflow, target_url: parsed.toString(), workflow_name: workflow };
 }
 async function processTask(t: Task, workerId: string, staff: Employee[]) {
   try {
@@ -393,8 +393,10 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
       (t.version > 1 ? `REVISI VERSI ${t.version}: ${t.revision_note || '(tanpa catatan)'}\n` : '');
     const out = parseOutput(await askGemini(system, prompt, emp));
     const qaBrowserTask = /chrome devtools|browser qa|qa browser|uji browser|tes browser|uji website|tes website|audit website|cek website|debug website/i.test(t.title + ' ' + t.instructions);
+    let qaDispatch: any = null;
     if (qaBrowserTask) {
       const qa = await dispatchChromeDevToolsTask(t);
+      qaDispatch = qa;
       out.hasil += '\n\nSTATUS QA BROWSER: Workflow Chrome DevTools MCP berhasil dipicu untuk ' + qa.target_url + '. Hasil pengujian belum boleh dianggap lulus sampai GitHub Actions selesai. Lihat: ' + qa.workflow_url;
       out.laporan = [out.laporan, 'Workflow QA browser Chrome DevTools MCP berhasil dikirim ke GitHub Actions; hasil menunggu penyelesaian runner.'].filter(Boolean).join(' ');
     }
@@ -455,6 +457,27 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
         const version = savedResult?.version ?? t.version ?? 1;
         const resultId = savedResult?.id;
         if (!resultId) throw new Error('ID hasil pekerjaan tidak ditemukan setelah penyimpanan.');
+        if (qaDispatch) {
+          const qaWorkflowUrl = 'https://github.com/harozero91-arch/Zore-ai/actions/workflows/' + qaDispatch.workflow_name;
+          const { error: qaRunError } = await db.from('office_build_runs').insert({
+            owner_id: t.owner_id, task_id: t.id, result_id: resultId, version,
+            workflow_name: qaDispatch.workflow_name, github_run_id: null, status: 'queued',
+            branch: null, commit_sha: null, log_url: qaWorkflowUrl,
+            started_at: new Date().toISOString(), finished_at: null,
+            details: { workflow_type: 'chrome-devtools-qa', employee: emp.name, target_url: qaDispatch.target_url,
+              report_artifact: 'chrome-devtools-qa-report', preview_lookup_complete: true, dispatch_status: 'accepted' }
+          });
+          if (qaRunError) throw qaRunError;
+          const { error: qaResultError } = await db.from('office_task_results').update({
+            build_status: 'queued', build_run_id: null, build_workflow_url: qaWorkflowUrl,
+            build_branch: null, build_commit_sha: null, build_error: null, build_updated_at: new Date().toISOString()
+          }).eq('id', resultId).eq('owner_id', t.owner_id);
+          if (qaResultError) throw qaResultError;
+          await db.from('office_reports').insert({ owner_id:t.owner_id, task_id:t.id, employee_idx:t.employee_idx, kind:'progress',
+            body:'QA browser Chrome DevTools MCP dikirim untuk '+qaDispatch.target_url+'. Status dan hasil akan diperbarui otomatis di Work Monitor.' });
+          await db.from('office_activity').insert({ owner_id:t.owner_id, employee_idx:t.employee_idx, task_id:t.id, kind:'qa_dispatched',
+            message:'Chrome DevTools MCP mulai memeriksa '+qaDispatch.target_url+' untuk tugas '+t.title+'.' });
+        }
         if (animationDispatch) {
           const animationBranch = 'zore-animation-' + t.id + '-v' + version;
           const animationWorkflow = 'employee-2d-animation-worker.yml';
