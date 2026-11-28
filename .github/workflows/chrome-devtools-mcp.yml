@@ -1,0 +1,40 @@
+name: Chrome DevTools MCP - ZORE AI smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: Website URL to test
+        required: false
+        default: https://zore-ai-web.vercel.app/
+  push:
+    branches: [main]
+    paths:
+      - "scripts/chrome-devtools-smoke.mjs"
+      - ".github/workflows/chrome-devtools-mcp.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  browser-smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install MCP client SDK
+        run: npm install --no-save @modelcontextprotocol/sdk
+
+      - name: Run Chrome DevTools MCP smoke test
+        env:
+          TARGET_URL: ${{ inputs.target_url || 'https://zore-ai-web.vercel.app/' }}
+        run: node scripts/chrome-devtools-smoke.mjs
+
