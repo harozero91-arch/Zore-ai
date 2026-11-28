@@ -29,30 +29,50 @@ try {
     return result;
   };
 
-  const pagesResult = await call("list_pages");
-  const pagesText = JSON.stringify(pagesResult.content || []);
-  let pageId;
-  const pageMatch = pagesText.match(/"id"\s*:\s*(\d+)/);
-  if (pageMatch) pageId = Number(pageMatch[1]);
+  const extractPageId = (result) => {
+    const candidates = [];
+    if (result?.structuredContent) candidates.push(JSON.stringify(result.structuredContent));
+    for (const item of result?.content || []) {
+      if (typeof item?.text === "string") candidates.push(item.text);
+      if (item?.type === "text" && typeof item.text === "string") candidates.push(item.text);
+    }
+    const raw = candidates.join("\\n");
+    const patterns = [
+      /"pageId"\\s*:\\s*(\\d+)/i,
+      /"id"\\s*:\\s*(\\d+)/i,
+      /\\bpage\\s*#?\\s*(\\d+)\\s*:/i,
+      /\\bpageId\\s*[:=]\\s*(\\d+)/i,
+    ];
+    for (const pattern of patterns) {
+      const match = raw.match(pattern);
+      if (match) return Number(match[1]);
+    }
+    return undefined;
+  };
 
+  // Prefer creating a dedicated tab: new_page returns the page identifier.
+  let pageId;
   if (toolNames.has("new_page")) {
     const created = await call("new_page", { url: targetUrl });
-    const createdText = JSON.stringify(created.content || []);
-    const createdMatch = createdText.match(/"id"\s*:\s*(\d+)/);
-    if (createdMatch) pageId = Number(createdMatch[1]);
-  } else {
-    if (!pageId && toolNames.has("list_pages")) {
-      throw new Error("Tidak dapat menentukan tab Chrome untuk diuji.");
-    }
-    if (pageId && toolNames.has("select_page")) await call("select_page", { pageId });
-    await call("navigate_page", { url: targetUrl });
+    pageId = extractPageId(created);
   }
+
+  if (!Number.isFinite(pageId)) {
+    const pagesResult = await call("list_pages");
+    pageId = extractPageId(pagesResult);
+  }
+  if (!Number.isFinite(pageId)) {
+    throw new Error("ID halaman Chrome tidak ditemukan. Output list_pages/new_page: " +
+      JSON.stringify({ pages: await call("list_pages"), tools: tools.map((tool) => tool.name) }));
+  }
+
+  if (toolNames.has("select_page")) await call("select_page", { pageId });
+  if (!toolNames.has("new_page")) await call("navigate_page", { pageId, url: targetUrl });
 
   if (toolNames.has("wait_for")) {
-    await call("wait_for", { text: "ZORE", timeout: 15000 }).catch(() => {});
+    await call("wait_for", { pageId, text: ["ZORE"], timeout: 15000 }).catch(() => {});
   }
 
-  if (!Number.isFinite(pageId)) throw new Error("ID halaman Chrome tidak ditemukan dari list_pages/new_page.");
   const snapshot = await call("take_snapshot", { pageId });
   const snapshotText = (snapshot.content || []).map((item) => item.text || "").join("\\n");
   if (!snapshotText.trim()) throw new Error("Snapshot halaman kosong; website tidak berhasil dirender.");
