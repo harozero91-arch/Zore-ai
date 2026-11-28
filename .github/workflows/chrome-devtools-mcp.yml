@@ -15,7 +15,9 @@ on:
     branches: [main]
     paths:
       - "scripts/chrome-devtools-smoke.mjs"
-      - ".github/workflows/chrome-devtools-mcp.yml"\n      - "index.html"\n      - "public/favicon.svg"
+      - ".github/workflows/chrome-devtools-mcp.yml"
+      - "index.html"
+      - "public/favicon.svg"
 
 permissions:
   contents: read
