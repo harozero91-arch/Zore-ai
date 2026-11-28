@@ -65,7 +65,7 @@ function toolAssistFor(employee: Employee, taskTitle: string, taskInstructions: 
     5: ["Gemini Notebook: analisis referensi lokasi, moodboard, dan dokumen lingkungan.", "Pomelli: opsional untuk materi promosi visual."],
     6: ["Blender Worker otomatis: buat skrip Python Blender yang aman, kirim tugas ke GitHub Actions melalui backend, lalu serahkan tautan workflow. CEO tidak perlu menyalin skrip atau menekan Run workflow setelah integrasi token diaktifkan.", "Antigravity hanya bantuan opsional untuk review kode; jangan mengalihkan eksekusi Blender kepada CEO."],
     7: ["Gemini Notebook: periksa panduan warna, continuity, dan catatan QC dari dokumen yang dilampirkan."],
-    8: ["Stitch: rancang UI/prototipe lalu ekspor hasil untuk implementasi.", "Antigravity: bantu coding, debugging, dan review di aplikasi komputer; proses tetap perlu dijalankan dan diverifikasi."],
+    8: ["Stitch: rancang UI/prototipe lalu ekspor hasil untuk implementasi.", "Antigravity: bantu coding, debugging, dan review di aplikasi komputer; proses tetap perlu dijalankan dan diverifikasi.", "Chrome DevTools MCP: untuk tugas yang secara eksplisit meminta QA/uji browser/website, backend akan memicu workflow GitHub Actions yang membuka URL target, mengambil snapshot halaman, dan memeriksa pesan Console. Hasil akhir hanya boleh disebut teruji setelah workflow selesai; tautan workflow dicantumkan pada laporan."],
   };
   const selected = map[employee.idx] ?? ["Gemini Notebook: analisis dokumen pendukung bila tersedia."];
   if (/website|web|aplikasi|dashboard|ui|ux|kode|coding|program|bug|html|css|javascript/.test(text) && !selected.some(x => x.startsWith("Stitch:"))) selected.push("Stitch: gunakan untuk rancangan UI jika pekerjaan membutuhkan antarmuka.");
@@ -332,6 +332,30 @@ async function dispatchBlenderTask(t: Task, emp: Employee, designBrief: string) 
   }
   return { workflow_url: 'https://github.com/harozero91-arch/Zore-ai/actions/workflows/' + workflow, script_length: script.length, production_type: is2D ? '2D Pillow + FFmpeg' : 'Blender 3D + FFmpeg' };
 }
+async function dispatchChromeDevToolsTask(t: Task) {
+  const token = Deno.env.get('GITHUB_ACTIONS_TOKEN') ?? '';
+  if (!token) throw new Error('Chrome DevTools MCP belum dapat dijalankan: secret GITHUB_ACTIONS_TOKEN tidak tersedia di Supabase.');
+  const source = t.title + '\n' + t.instructions;
+  const match = source.match(/https?:\/\/[^\s<>"']+/i);
+  const target = (match?.[0] ?? 'https://zore-ai-web.vercel.app/').replace(/[),.;]+$/, '');
+  let parsed: URL;
+  try { parsed = new URL(target); } catch { throw new Error('URL target QA tidak valid.'); }
+  if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
+    throw new Error('URL target QA harus berupa URL HTTP/HTTPS tanpa kredensial.');
+  }
+  const workflow = 'chrome-devtools-mcp.yml';
+  const api = 'https://api.github.com/repos/harozero91-arch/Zore-ai/actions/workflows/' + workflow;
+  const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' };
+  const check = await fetch(api, { method: 'GET', headers, signal: AbortSignal.timeout(10000) });
+  if (!check.ok) throw new Error('Tidak dapat memeriksa workflow Chrome DevTools MCP (' + check.status + '): ' + (await check.text()).slice(0, 300));
+  const response = await fetch(api + '/dispatches', {
+    method: 'POST', headers,
+    body: JSON.stringify({ ref: 'main', inputs: { target_url: parsed.toString(), task_id: t.id } }),
+    signal: AbortSignal.timeout(15000),
+  });
+  if (response.status !== 204) throw new Error('GitHub menolak QA browser (' + response.status + '): ' + (await response.text()).slice(0, 350));
+  return { workflow_url: 'https://github.com/harozero91-arch/Zore-ai/actions/workflows/' + workflow, target_url: parsed.toString() };
+}
 async function processTask(t: Task, workerId: string, staff: Employee[]) {
   try {
     const emp = staff.find(e => e.idx === t.employee_idx);
@@ -368,6 +392,12 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
     const prompt = (emp.idx === 1 && t.stage_order > 0 ? "INSTRUKSI PENGGABUNGAN AKHIR WAJIB: Sebagai manajer/pemeriksa akhir, jangan hanya menulis laporan bahwa pekerjaan sudah digabung. Periksa semua hasil tahap sebelumnya. Jika Fajar menyerahkan HTML lengkap, gunakan kode itu sebagai dasar dan keluarkan satu file HTML final yang utuh, mandiri, responsif, dengan CSS dan JavaScript tertanam bila diperlukan. Pertahankan fitur yang ada dan perbaiki bagian yang jelas rusak. Jangan bungkus kode dengan Markdown fence atau tambahkan laporan di luar kode. Jika bukan HTML, serahkan artefak akhir lengkap sesuai format tugas. Jika bahan tidak cukup, sebutkan kekurangannya dan jangan mengaku menghasilkan artefak.\n\n" : '') + `TUGAS TAHAP ${t.stage_order}: ${t.title}\nINSTRUKSI: ${t.instructions || '(tidak ada)'}\nCATATAN SERAH-TERIMA: Gunakan hasil di bawah sebagai input kerja wajib.\nHASIL TAHAP SEBELUMNYA:\n${previous.slice(0,16000)}\n` +
       (t.version > 1 ? `REVISI VERSI ${t.version}: ${t.revision_note || '(tanpa catatan)'}\n` : '');
     const out = parseOutput(await askGemini(system, prompt, emp));
+    const qaBrowserTask = /chrome devtools|browser qa|qa browser|uji browser|tes browser|uji website|tes website|audit website|cek website|debug website/i.test(t.title + ' ' + t.instructions);
+    if (emp.idx === 8 && qaBrowserTask) {
+      const qa = await dispatchChromeDevToolsTask(t);
+      out.hasil += '\n\nSTATUS QA BROWSER: Workflow Chrome DevTools MCP berhasil dipicu untuk ' + qa.target_url + '. Hasil pengujian belum boleh dianggap lulus sampai GitHub Actions selesai. Lihat: ' + qa.workflow_url;
+      out.laporan = [out.laporan, 'Workflow QA browser Chrome DevTools MCP berhasil dikirim ke GitHub Actions; hasil menunggu penyelesaian runner.'].filter(Boolean).join(' ');
+    }
     let animationDispatch: any = null;
     if (emp.idx === 6 && /animasi 2d|2d animation|animasi karakter|kartun|frame[- ]by[- ]frame|motion graphic|motion graphics|gif|mp4 2d/i.test(t.title + ' ' + t.instructions) && !/blender|model(ing)? 3d|aset 3d|animasi 3d|glb|blend/i.test(t.title + ' ' + t.instructions)) {
       animationDispatch = await dispatch2DAnimationTask(t, emp, out.hasil);
@@ -394,7 +424,8 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
       }
       out.laporan = [out.laporan, 'Lampiran lengkap seluruh hasil tahap sebelumnya disertakan tanpa menghilangkan naskah dan kontribusi tiap karyawan.'].filter(Boolean).join(' ');
     }
-    const codeTask = /website|web app|html|css|javascript|coding|source code|program|dashboard|aplikasi|software|build/i.test(t.title + ' ' + t.instructions);
+    const qaOnlyTask = /chrome devtools|browser qa|qa browser|uji browser|tes browser|uji website|tes website|audit website|cek website|debug website/i.test(t.title + ' ' + t.instructions);
+    const codeTask = !qaOnlyTask && /website|web app|html|css|javascript|coding|source code|program|dashboard|aplikasi|software|build/i.test(t.title + ' ' + t.instructions);
     if (codeTask && (!Array.isArray(out.files) || out.files.length === 0)) {
       throw new Error('Karyawan tidak menyerahkan file source code. Tugas coding tidak boleh diselesaikan hanya dengan laporan teks.');
     }
