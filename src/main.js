@@ -62,20 +62,23 @@ function previewHtmlFor(result){
   const htmlType=/^text\/html(?:\s*;|$)/i.test(String(result?.content_type||""));
   return looksLikeHtml||htmlFile||htmlType?content:null;
 }
-function renderResultToolbar(result){
-  const previewAllowed=["passed","not_required"].includes(result.build_status||"not_required");
-  const preview=previewHtmlFor(result)!==null&&previewAllowed
-    ?'<button type="button" class="secondary preview-result" data-preview-result="'+esc(result.id)+'">Lihat preview</button>'
-    :'';
+function renderResultToolbar(result, approved=false){
+  const fileReady=!!(result.storage_path&&result.file_name);
+  const canDownload=approved&&fileReady;
+  const preview=canDownload&&previewHtmlFor(result)!==null&&["passed","not_required"].includes(result.build_status||"not_required")
+    ?'<button type="button" class="secondary" data-preview-result="'+esc(result.id)+'">Lihat Pratinjau</button>':'';
   const buildStatus=result.build_status||"not_required";
   const buildLabels={queued:"MENUNGGU BUILD",in_progress:"BUILD BERJALAN",passed:"BUILD BERHASIL",failed:"BUILD GAGAL",cancelled:"BUILD DIBATALKAN",not_required:"BUILD TIDAK DIPERLUKAN"};
   const buildClass=buildStatus==="passed"?"passed":buildStatus==="failed"||buildStatus==="cancelled"?"failed":["queued","in_progress"].includes(buildStatus)?"pending":"neutral";
   const badge='<span class="build-status '+buildClass+'">'+(buildLabels[buildStatus]||esc(buildStatus))+'</span>';
   const fileCount=Array.isArray(result.files_manifest)?result.files_manifest.length:0;
-  const files=fileCount?'<button type="button" class="secondary" data-open-artifacts="'+esc(result.task_id)+'" data-artifact-version="'+esc(result.version)+'">File source ('+fileCount+')</button>':'';
+  const files=canDownload?'<button type="button" class="secondary" data-open-artifacts="'+esc(result.task_id)+'" data-artifact-version="'+esc(result.version)+'">Lihat File ('+(fileCount+1)+')</button>':'';
+  const download='<button type="button" class="secondary download-result" data-download-result="'+esc(result.id)+'" '+(canDownload?'':'disabled title="Aktif setelah file tersimpan dan hasil disetujui"')+'>Unduh File</button>';
+  const zip='<button type="button" class="secondary download-all-results" data-download-zip="'+esc(result.task_id)+'" data-zip-version="'+esc(result.version)+'" '+(canDownload?'':'disabled title="Aktif setelah file tersimpan dan hasil disetujui"')+'>Unduh Semua Hasil (ZIP)</button>';
   const logs=result.build_workflow_url?'<a class="secondary build-log-link" href="'+esc(result.build_workflow_url)+'" target="_blank" rel="noopener noreferrer">Lihat laporan build</a>':'';
   const error=result.build_error?'<small class="build-error-inline">'+esc(result.build_error)+'</small>':'';
-  return '<div class="result-toolbar"><small>Versi '+esc(result.version)+' · '+fmt(result.created_at)+'</small>'+badge+'<button type="button" class="secondary copy-report" data-copy-text="'+encodeURIComponent(result.content||"")+'">Salin hasil</button>'+files+preview+logs+'<button type="button" class="secondary download-result" data-download-result="'+esc(result.id)+'">Unduh '+esc(result.file_name||"hasil-pekerjaan.txt")+'</button>'+error+'</div>';
+  const state=!approved?'<small class="build-error-inline">Menunggu persetujuan pemilik.</small>':!fileReady?'<small class="build-error-inline">File belum berhasil disimpan.</small>':'';
+  return '<div class="result-toolbar"><small>Versi '+esc(result.version)+' · '+fmt(result.created_at)+'</small>'+badge+'<button type="button" class="secondary copy-report" data-copy-text="'+encodeURIComponent(result.content||"")+'">Salin Hasil</button>'+download+zip+preview+files+logs+state+error+'</div>';
 }
 async function openTaskArtifacts(taskId,version,button){
   const original=button.textContent;button.disabled=true;button.textContent="Memuat file…";
@@ -201,7 +204,7 @@ function renderEmployeeStage(stage){
   <p class="team-stage-instructions">${esc(stage.instructions||"Instruksi tahap tidak tersedia.")}</p>
   <div class="team-stage-meta"><span>Mulai: ${fmt(stage.started_at||stage.locked_at)}</span><span>Diserahkan: ${fmt(stage.completed_at)}</span><span>Versi: ${esc(stage.version||1)}</span></div>
   <section class="employee-report-block"><h5>Laporan karyawan</h5>${reports.length?reports.map(r=>`<div class="employee-report-entry"><div class="report-entry-head"><strong>${esc(r.kind==="final"?"Laporan hasil":r.kind==="issue"?"Kendala":r.kind==="revision"?"Catatan revisi":"Catatan sistem")}</strong><small>${fmt(r.created_at)} · ${esc(author)}</small></div><p>${esc(r.body)}</p><button type="button" class="secondary copy-report" data-copy-text="${encodeURIComponent(r.body)}">Salin laporan</button></div>`).join(""):'<p class="report-empty">Belum ada laporan dari tahap ini.</p>'}</section>
-  <section class="employee-deliverables"><h5>Hasil kerja yang diserahkan</h5>${results.length?results.map(r=>`<div class="result-body">${renderResultToolbar(r)}<pre>${esc(r.content)}</pre></div>`).join(""):'<p class="report-empty">Belum ada hasil kerja yang tersimpan.</p>'}</section>
+  <section class="employee-deliverables"><h5>Hasil kerja yang diserahkan</h5>${results.length?results.map(r=>`<div class="result-body">${renderResultToolbar(r,status==="approved")}<pre>${esc(r.content)}</pre></div>`).join(""):'<p class="report-empty">Belum ada hasil kerja yang tersimpan.</p>'}</section>
   <section class="employee-activity-block"><h5>Jejak aktivitas</h5>${activities.length?activities.map(a=>`<p><time>${fmt(a.created_at)}</time> · ${esc(a.message)}</p>`).join(""):'<p class="report-empty">Belum ada aktivitas tercatat untuk tahap ini.</p>'}</section>
   </details>${stage.last_error?'<p class="task-error">Kendala sistem: '+esc(stage.last_error)+'</p>':""}${Number(stage.employee_idx)===1&&/pemeriksaan akhir dan penggabungan hasil tim/i.test(stage.title||"")&&status==="submitted"?'<div class="review-actions"><button data-approve="'+esc(stage.id)+'" class="approve">Setujui hasil akhir</button><button data-revise="'+esc(stage.id)+'" class="secondary">Minta revisi akhir</button></div>':""}</article>`;
 }
@@ -445,17 +448,29 @@ async function handleWorkListClick(event){
   const downloadButton=target.closest("[data-download-result]");
   if(downloadButton){
     const result=resultRows.find(item=>String(item.id)===String(downloadButton.dataset.downloadResult));
-    if(!result||typeof result.content!=="string"){showNotice("Isi hasil belum tersedia untuk diunduh.","error");return;}
-    const original=downloadButton.textContent;downloadButton.disabled=true;downloadButton.textContent="Menyiapkan unduhan…";
+    if(!result||!result.storage_path||!result.file_name){showNotice("File hasil belum tersedia di penyimpanan.","error");return;}
+    const original=downloadButton.textContent;downloadButton.disabled=true;downloadButton.textContent="Memeriksa file…";
     try{
-      if(typeof result.content!=="string"||!result.content.length)throw new Error("Isi hasil belum tersedia untuk diunduh.");
-      const blob=new Blob([result.content],{type:result.content_type||"text/plain;charset=utf-8"});
-      const url=URL.createObjectURL(blob);
-      const link=document.createElement("a");link.href=url;link.download=result.file_name||"hasil-pekerjaan";document.body.appendChild(link);link.click();link.remove();
-      setTimeout(()=>URL.revokeObjectURL(url),30000);
-      downloadButton.textContent="Unduhan dimulai";showNotice("Berkas diunduh dari isi hasil terbaru yang tersimpan, termasuk lampiran gabungan.","success");
-    }catch(error){downloadButton.textContent=original;showNotice("Berkas belum dapat diunduh: "+(error?.message||"Kesalahan penyimpanan."),"error");}
-    finally{downloadButton.disabled=false;}
+      const {data,error}=await supabase.functions.invoke("office-artifact",{body:{task_id:result.task_id,version:Number(result.version)}});
+      if(error)throw new Error(error.message||"Gagal memeriksa file.");
+      if(!data?.ok||!data.file?.ready||!data.file?.download_url)throw new Error(data?.error||"File belum tersimpan atau tidak dapat diverifikasi.");
+      const link=document.createElement("a");link.href=data.file.download_url;link.download=data.file.name||result.file_name;link.rel="noopener";document.body.appendChild(link);link.click();link.remove();
+      showNotice("File hasil terverifikasi dan unduhan dimulai.","success");
+    }catch(error){showNotice("Unduhan gagal: "+(error?.message||"File tidak tersedia."),"error");}
+    finally{downloadButton.disabled=false;downloadButton.textContent=original;}
+    return;
+  }
+  const zipButton=target.closest("[data-download-zip]");
+  if(zipButton){
+    const original=zipButton.textContent;zipButton.disabled=true;zipButton.textContent="Menyusun ZIP…";
+    try{
+      const {data,error}=await supabase.functions.invoke("office-artifact",{body:{task_id:zipButton.dataset.downloadZip,version:Number(zipButton.dataset.zipVersion),create_zip:true}});
+      if(error)throw new Error(error.message||"Gagal membuat ZIP.");
+      if(!data?.ok||!data.zip?.ready||!data.zip?.download_url)throw new Error(data?.error||"ZIP belum berhasil dibuat dan diverifikasi.");
+      const link=document.createElement("a");link.href=data.zip.download_url;link.download=data.zip.name||"hasil-lengkap.zip";link.rel="noopener";document.body.appendChild(link);link.click();link.remove();
+      showNotice("ZIP berisi "+data.zip.file_count+" file berhasil disimpan dan diverifikasi.","success");
+    }catch(error){showNotice("ZIP gagal dibuat: "+(error?.message||"Kesalahan penyimpanan."),"error");}
+    finally{zipButton.disabled=false;zipButton.textContent=original;}
     return;
   }
   const artifactButton=target.closest("[data-open-artifacts]");
