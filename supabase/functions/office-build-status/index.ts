@@ -57,9 +57,11 @@ Deno.serve(async (req: Request) => {
       });
       if (listResponse.ok) {
         const list = await listResponse.json();
-        run = (list.workflow_runs || []).find((item: any) =>
-          String(item.display_title || '').includes(taskId) &&
-          String(item.display_title || '').includes('v' + version));
+        run = (list.workflow_runs || []).find((item: any) => {
+          const title = String(item.display_title || '');
+          if (build.details?.workflow_type === 'chrome-devtools-qa') return title.includes('Chrome QA') && title.includes(taskId) && title.includes('v' + version);
+          return title.includes(taskId) && title.includes('v' + version);
+        });
         if (run?.id) runId = Number(run.id);
       }
     }
