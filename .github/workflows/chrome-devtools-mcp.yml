@@ -1,4 +1,5 @@
 name: Chrome DevTools MCP - ZORE AI smoke test
+run-name: Chrome QA ${{ inputs.task_id || 'manual' }} v${{ inputs.version || '1' }}
 
 on:
   workflow_dispatch:
@@ -11,6 +12,10 @@ on:
         description: ZORE AI task identifier for traceability
         required: false
         default: manual
+      version:
+        description: ZORE AI task result version
+        required: false
+        default: '1'
   push:
     branches: [main]
     paths:
