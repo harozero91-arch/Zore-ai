@@ -89,14 +89,44 @@ try {
     /Uncaught (?:Error|TypeError|ReferenceError|SyntaxError)|(?:TypeError|ReferenceError|SyntaxError):|Failed to load resource:|net::ERR_/i.test(line)
   );
 
-  await mkdir("artifacts", { recursive: true });
-  if (toolNames.has("take_screenshot")) {
-    await call("take_screenshot", { pageId, filePath: "artifacts/zore-ai-home.png", fullPage: true }).catch((error) => {
-      console.warn("Screenshot tidak tersedia:", error?.message || error);
+  let networkOutput = [];
+  if (toolNames.has("list_network_requests")) {
+    const networkResult = await call("list_network_requests", { pageId }).catch((error) => {
+      console.warn("Network capture tidak tersedia:", error?.message || error);
+      return null;
     });
+    networkOutput = (networkResult?.content || []).map((item) => item.text || JSON.stringify(item));
   }
+  const failedNetworkCandidates = networkOutput.filter((line) =>
+    /\b(?:status|responseStatus)\s*[:=]\s*(?:4\d\d|5\d\d)\b|HTTP\s+(?:4\d\d|5\d\d)/i.test(line)
+  );
+
+  await mkdir("artifacts", { recursive: true });
+  let screenshotSaved = false;
+  if (toolNames.has("take_screenshot")) {
+    try {
+      // Let the MCP server choose its allowed screenshot location, then persist returned image bytes.
+      const screenshot = await call("take_screenshot", { pageId, fullPage: true });
+      for (const item of screenshot.content || []) {
+        if (item.type === "image" && item.data) {
+          const mime = item.mimeType || "image/png";
+          const extension = mime.includes("jpeg") ? "jpg" : "png";
+          await writeFile(`artifacts/zore-ai-home.${extension}`, Buffer.from(item.data, "base64"));
+          screenshotSaved = true;
+          break;
+        }
+      }
+      if (!screenshotSaved) console.warn("Screenshot MCP tidak mengembalikan image bytes yang dapat disimpan.");
+    } catch (error) {
+      console.warn("Screenshot tidak tersedia:", error?.message || error);
+    }
+  }
+  const failedChecks = [...consoleErrorCandidates, ...failedNetworkCandidates];
   const report = {
-    status: "passed",
+    status: failedChecks.length ? "failed" : "passed",
+    screenshotSaved,
+    networkMessageBlocks: networkOutput.length,
+    failedNetworkCandidates,
     taskId: taskId || null,
     targetUrl,
     checkedAt: new Date().toISOString(),
@@ -107,10 +137,13 @@ try {
     consoleMessageBlocks: consoleOutput.length,
     consoleErrorCandidates,
     consoleOutput,
+    networkOutput,
+    failedChecks,
     snapshotExcerpt: snapshotText.slice(0, 1200),
   };
   await writeFile("artifacts/chrome-devtools-report.json", JSON.stringify(report, null, 2));
   console.log(JSON.stringify(report, null, 2));
+  if (failedChecks.length) process.exitCode = 1;
 } catch (error) {
   console.error("Chrome DevTools MCP smoke test gagal:", error);
   if (stderrText) console.error("MCP server stderr:", stderrText.slice(-4000));
