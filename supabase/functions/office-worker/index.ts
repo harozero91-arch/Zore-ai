@@ -19,7 +19,7 @@ async function askGemini(system: string, prompt: string, employee?: Employee) {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
-        signal: AbortSignal.timeout(9000),
+        signal: AbortSignal.timeout(20000),
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -51,7 +51,7 @@ async function askGemini(system: string, prompt: string, employee?: Employee) {
       throw e;
     }
   }
-  throw new Error(`Semua model Gemini gagal dalam percobaan singkat (maksimal 9 detik per model): ${lastError}. Tugas tetap gagal secara eksplisit agar dapat dicoba ulang, bukan ditandai selesai.`);
+  throw new Error(`Semua model Gemini gagal dalam percobaan singkat (maksimal 20 detik per model): ${lastError}. Tugas tetap gagal secara eksplisit agar dapat dicoba ulang, bukan ditandai selesai.`);
 }
 // Tool Assistant gratis: memilih bantuan berdasarkan pekerjaan tanpa memanggil API eksternal berbayar.
 function toolAssistFor(employee: Employee, taskTitle: string, taskInstructions: string) {
