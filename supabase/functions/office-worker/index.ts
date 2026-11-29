@@ -604,7 +604,8 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
           }).eq('id', resultId).eq('owner_id', t.owner_id);
           if (animationResultError) throw animationResultError;
         }
-        if (requestedOutput === 'mp4') {
+        if (requestedOutput === 'mp4' && emp.idx === 6) {
+          // Only the designated render stage may treat MP4 as the primary deliverable. Other stages must save their own reviewable files.
           // A Markdown report is supporting evidence only; it must never masquerade as the requested MP4.
           const reportPath = t.owner_id + '/' + t.id + '/v' + version + '/support/production-report.md';
           const reportBlob = new Blob([out.hasil], { type:'text/markdown; charset=utf-8' });
