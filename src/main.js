@@ -619,7 +619,7 @@ function bindWorkMonitor(){
     const teamSummary=event.target.closest(".team-report-details > summary");
     if(teamSummary){
       const details=teamSummary.parentElement;
-      if(details.dataset.loaded==="true"){details.open=!details.open;return;}
+      if(details.dataset.loaded==="true"){event.preventDefault();details.open=!details.open;return;}
       event.preventDefault();
       const task=officeData.tasks.find(item=>String(item.id)===String(details.dataset.teamReportTask));
       if(!task)return;
