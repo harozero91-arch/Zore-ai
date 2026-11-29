@@ -1,0 +1,5 @@
+Tugas: UJI RENDER MP4 2D — Eksekusi Skrip dan Encoding 4 Detik
+Karyawan: Fajar Nugroho — AI Visual Reverse Engineer & Code Specialist
+Mesin: pillow
+Durasi target: 4 detik
+FPS: 24

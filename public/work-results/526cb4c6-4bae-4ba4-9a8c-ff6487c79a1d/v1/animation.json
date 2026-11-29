@@ -1,0 +1,13 @@
+{
+  "task_id": "526cb4c6-4bae-4ba4-9a8c-ff6487c79a1d",
+  "version": 1,
+  "task_name": "UJI RENDER MP4 2D — Eksekusi Skrip dan Encoding 4 Detik",
+  "employee": "Fajar Nugroho — AI Visual Reverse Engineer & Code Specialist",
+  "engine": "pillow",
+  "duration_seconds": 4,
+  "fps": 24,
+  "frame_count": 96,
+  "resolution": "1280x720",
+  "video_file": "video.mp4",
+  "preview_file": "preview.gif"
+}
