@@ -1,9 +1,10 @@
 import {
   Engine, Scene, ArcRotateCamera, Vector3, Color4, Color3,
   HemisphericLight, DirectionalLight, MeshBuilder, StandardMaterial,
-  DynamicTexture, GlowLayer, ActionManager, ExecuteCodeAction, TransformNode
+  DynamicTexture, GlowLayer, ActionManager, ExecuteCodeAction, TransformNode, SceneLoader
 } from "@babylonjs/core";
 import { supabase } from "./supabase.js";
+import "@babylonjs/loaders/glTF";
 
 const canvas = document.getElementById("zore-office-canvas");
 const engine = new Engine(canvas, true, { antialias: true, preserveDrawingBuffer: false, stencil: true });
@@ -268,6 +269,42 @@ function makeEmployeeCharacter(idx, name) {
 }
 for(let i=0;i<12;i++) makeEmployeeCharacter(i,"Karyawan "+(i+1));
 
+// Prefer Blender-authored rigged GLB characters; keep procedural actors as safe fallback.
+async function loadBlenderEmployeeModels(){
+  const results=await Promise.allSettled(avatarActors.map(async(actor,index)=>{
+    const file="employee-"+String(index+1).padStart(2,"0")+".glb";
+    const imported=await SceneLoader.ImportMeshAsync("", "/models/employees/", file, scene);
+    const modelRoot=new TransformNode("blender-model-root-"+index,scene);
+    const importRoot=imported.meshes.find(mesh=>mesh.name==="__root__")||imported.meshes[0];
+    if(importRoot)importRoot.parent=modelRoot;
+    modelRoot.parent=actor.root;
+    modelRoot.position.set(0,0,0);
+    for(const part of [actor.body,actor.head,actor.mouth,...actor.eyes,...actor.brows,...actor.arms,...actor.legs,...(actor.accessories||[])]){
+      if(part)part.setEnabled(false);
+    }
+    actor.modelRoot=modelRoot;
+    actor.glbAnimations=imported.animationGroups||[];
+    actor.activeGlbAnimation=null;
+    const idle=actor.glbAnimations.find(group=>/idle/i.test(group.name));
+    if(idle){idle.loopAnimation=true;idle.start(true);}
+    return file;
+  }));
+  const loaded=results.filter(result=>result.status==="fulfilled").length;
+  const failed=results.length-loaded;
+  const status=document.getElementById("office-live-status");
+  if(status)status.textContent=loaded+" karakter Blender aktif"+(failed?" · "+failed+" memakai karakter cadangan":"");
+  if(failed)console.warn("Sebagian model Blender belum tersedia; karakter prosedural tetap digunakan.",results.filter(result=>result.status==="rejected"));
+}
+function setActorGlbAnimation(actor,name){
+  if(!actor.glbAnimations?.length||actor.activeGlbAnimation===name)return;
+  const selected=actor.glbAnimations.find(group=>group.name.toLowerCase()===name.toLowerCase());
+  if(!selected)return;
+  actor.glbAnimations.forEach(group=>{if(group!==selected)group.stop();});
+  selected.start(true);
+  actor.activeGlbAnimation=name;
+}
+loadBlenderEmployeeModels().catch(error=>console.warn("Model Blender belum siap; karakter prosedural tetap aktif.",error));
+
 // Restore each employee's last position for this signed-in owner on this device.
 let restoredPositionOwner=null;
 let lastPositionSaveAt=0;
@@ -411,6 +448,7 @@ function updateLivingEmployees(dt,now){
   if(activePair && now-activePair.started>9000) endConversation();
   for(const actor of avatarActors){
     const moving=!!actor.target && !actor.conversation;
+    if(actor.glbAnimations?.length)setActorGlbAnimation(actor,actor.conversation?"Talk":moving?"Walk":"Idle");
     if(moving){
       const dx=actor.target.x-actor.root.position.x,dz=actor.target.z-actor.root.position.z;
       const distance=Math.hypot(dx,dz);
