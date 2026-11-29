@@ -6,16 +6,20 @@
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071321;color:#e8f7ff;font-family:Inter,Arial,sans-serif}
 #zore-office-canvas{width:100%;height:100%;display:block;touch-action:none;outline:none}
-.hud{position:fixed;z-index:2;left:16px;top:14px;padding:13px 16px;background:#071a2be8;border:1px solid #20b9ed;border-radius:13px;max-width:min(360px,calc(100vw - 32px));box-shadow:0 12px 36px #0008}
-.hud strong{display:block;color:#4bd8ff;letter-spacing:.12em;font-size:13px}.hud small{display:block;color:#a9c8d8;margin-top:7px;line-height:1.5}
-#office-info{position:fixed;z-index:2;right:16px;bottom:16px;max-width:340px;padding:14px 16px;background:#071a2bf0;border:1px solid #20b9ed;border-radius:12px}
+.hud{position:fixed;z-index:2;left:12px;top:12px;padding:11px 13px;background:#071a2be8;border:1px solid #20b9ed;border-radius:13px;width:min(430px,calc(100vw - 24px));max-height:42vh;overflow:auto;overscroll-behavior:contain;box-shadow:0 12px 36px #0008;backdrop-filter:blur(12px)}
+.hud strong{display:block;color:#4bd8ff;letter-spacing:.12em;font-size:13px}.hud small{display:block;color:#a9c8d8;margin-top:6px;line-height:1.45}
+.office-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:9px}
+.office-toolbar button{border:1px solid #26718d;background:#103047;color:#dff8ff;border-radius:8px;padding:7px 10px;font-size:11px;font-weight:700}
+#office-workforce-list{max-height:25vh;overflow:auto;overscroll-behavior:contain}
+#office-info{position:fixed;z-index:3;right:12px;bottom:12px;max-width:min(340px,calc(100vw - 24px));padding:12px 14px;background:#071a2bf0;border:1px solid #20b9ed;border-radius:12px;backdrop-filter:blur(12px)}
 #office-info strong,#office-info span{display:block}#office-info strong{color:#4bd8ff;margin-bottom:6px}#office-info span{font-size:13px;line-height:1.5;color:#d5e8f4}
-.back{color:#8de6ff;text-decoration:none;display:inline-block;margin-top:8px;font-size:12px}
+.back{color:#8de6ff;text-decoration:none;display:inline-block;margin-top:7px;font-size:12px}
+@media(max-width:600px){.hud{left:8px;top:8px;width:calc(100vw - 16px);padding:9px 11px;max-height:38vh}.hud strong{font-size:12px}.hud small{font-size:11px}.office-toolbar button{padding:7px 9px}#office-info{right:8px;bottom:8px}}
 </style>
 </head>
 <body>
 <canvas id="zore-office-canvas"></canvas>
-<div class="hud"><strong>ZORE AI · VIRTUAL OFFICE</strong><small>Babylon.js · Isometric interactive campus<br>Geser untuk memutar · Cubit/scroll untuk zoom · Ketuk ruangan untuk detail</small><a class="back" href="/">← Kembali ke dashboard ZORE AI</a></div>
+<div class="hud"><strong>ZORE AI · VIRTUAL OFFICE</strong><small>Babylon.js · Kampus 3D interaktif<br>Geser untuk memutar · Cubit untuk zoom · Ketuk ruangan untuk detail</small><a class="back" href="/">← Kembali ke dashboard ZORE AI</a><div class="office-toolbar"><button id="office-staff-toggle" type="button" aria-expanded="false">Tampilkan karyawan</button><button id="office-fullscreen" type="button">Layar penuh</button></div></div>
 <div id="office-info" hidden><strong>ZORE AI</strong><span>Pilih salah satu ruangan untuk melihat detail.</span></div>
 <script type="module" src="/src/virtual-office.js"></script>
 </body></html>
