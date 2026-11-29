@@ -527,6 +527,7 @@ jobs:
           fi
 
       - name: MENYIMPAN ARTEFAK MP4 DAN ASET PROYEK
+        if: ${{ always() && hashFiles('output/video.mp4') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: zore-video-${{ github.run_number }}
