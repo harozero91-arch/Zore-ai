@@ -151,63 +151,117 @@ function makeEmployeeCharacter(idx, name) {
   const hair = lifeMat("hair-"+idx, hairTones[idx % hairTones.length]);
   const dark = lifeMat("face-dark-"+idx, "#30232b");
   const white = lifeMat("eye-white-"+idx, "#fff4e9");
-  const iris = lifeMat("iris-"+idx, "#493d38");
-  const body = MeshBuilder.CreateCapsule("employee-body-"+idx,{height:0.9,radius:0.29, tessellation:12},scene);
+  const iris = lifeMat("iris-"+idx, ["#493d38","#304f68","#4b6542","#65415d"][idx%4]);
+  const trouser = lifeMat("trousers-"+idx, idx%2?"#26364a":"#344052");
+  const accent = lifeMat("accent-"+idx, ["#43d7e8","#e5b65c","#d98ba9","#80c7a0"][idx%4]);
+  const accessories=[];
+  const attach=(mesh)=>{mesh.parent=root;accessories.push(mesh);return mesh;};
+  const body = MeshBuilder.CreateCapsule("employee-body-"+idx,{height:0.9,radius:0.29,tessellation:20,subdivisions:8},scene);
   body.parent=root; body.position.y=0.83; body.scaling.set(1.0,1.0,0.78); body.material=clothing;
-  const neck=MeshBuilder.CreateCylinder("employee-neck-"+idx,{height:0.16,diameter:0.18},scene);
+  const neck=MeshBuilder.CreateCylinder("employee-neck-"+idx,{height:0.16,diameter:0.18,tessellation:16},scene);
   neck.parent=root; neck.position.y=1.28; neck.material=skin;
-  const head=MeshBuilder.CreateSphere("employee-head-"+idx,{diameter:0.68,segments:20},scene);
+  const head=MeshBuilder.CreateSphere("employee-head-"+idx,{diameter:0.68,segments:24},scene);
   head.parent=root; head.position.set(0,1.62,0); head.scaling.set(0.92,1.02,0.88); head.material=skin;
-  const hairCap=MeshBuilder.CreateSphere("employee-hair-"+idx,{diameter:0.72,segments:16},scene);
+  const hairCap=MeshBuilder.CreateSphere("employee-hair-"+idx,{diameter:0.72,segments:20},scene);
   hairCap.parent=root; hairCap.position.set(0,1.87,0.045); hairCap.scaling.set(1.0,0.52,0.94); hairCap.material=hair;
-  const eyes=[]; const brows=[];
+  // Twelve distinct hair silhouettes: fringe, side part, curls, bun, bob, and short cuts.
+  const hairStyle=idx%6;
+  if(hairStyle===0){
+    const fringe=attach(MeshBuilder.CreateSphere("hair-fringe-"+idx,{diameter:0.43,segments:16},scene));
+    fringe.position.set(-0.13,1.79,-0.22);fringe.scaling.set(1.15,0.35,0.38);fringe.material=hair;
+  }else if(hairStyle===1){
+    const side=attach(MeshBuilder.CreateSphere("hair-side-"+idx,{diameter:0.3,segments:14},scene));
+    side.position.set(0.28,1.65,0.02);side.scaling.set(0.52,1.05,0.8);side.material=hair;
+  }else if(hairStyle===2){
+    for(let n=0;n<3;n++){const curl=attach(MeshBuilder.CreateSphere("hair-curl-"+idx+"-"+n,{diameter:0.22,segments:12},scene));curl.position.set(-0.2+n*0.2,1.91,-0.18);curl.material=hair;}
+  }else if(hairStyle===3){
+    const bun=attach(MeshBuilder.CreateSphere("hair-bun-"+idx,{diameter:0.3,segments:16},scene));
+    bun.position.set(0,2.02,0.27);bun.material=hair;
+  }else if(hairStyle===4){
+    const bob=attach(MeshBuilder.CreateSphere("hair-bob-"+idx,{diameter:0.76,segments:18},scene));
+    bob.position.set(0,1.63,0.05);bob.scaling.set(1.04,0.72,0.94);bob.material=hair;
+  }else{
+    const crest=attach(MeshBuilder.CreateBox("hair-crest-"+idx,{width:0.48,height:0.16,depth:0.32},scene));
+    crest.position.set(0,1.99,0.04);crest.rotation.z=0.12;crest.material=hair;
+  }
+  const eyes=[], brows=[];
   for(const side of [-1,1]){
     const eye=MeshBuilder.CreateSphere("employee-eye-"+idx+"-"+side,{diameter:0.105,segments:12},scene);
-    eye.parent=root; eye.position.set(side*0.145,1.66,-0.285); eye.scaling.set(1,1.18,0.48); eye.material=white; eyes.push(eye);
+    eye.parent=root;eye.position.set(side*0.145,1.66,-0.285);eye.scaling.set(1,1.18,0.48);eye.material=white;eyes.push(eye);
     const pupil=MeshBuilder.CreateSphere("employee-pupil-"+idx+"-"+side,{diameter:0.052,segments:10},scene);
-    pupil.parent=root; pupil.position.set(side*0.145,1.655,-0.315); pupil.material=iris;
+    pupil.parent=root;pupil.position.set(side*0.145,1.655,-0.315);pupil.material=iris;
     const brow=MeshBuilder.CreateCapsule("employee-brow-"+idx+"-"+side,{height:0.17,radius:0.022},scene);
-    brow.parent=root; brow.position.set(side*0.145,1.77,-0.29); brow.rotation.z=side*0.12; brow.material=hair; brows.push(brow);
+    brow.parent=root;brow.position.set(side*0.145,1.77,-0.29);brow.rotation.z=side*0.12;brow.material=hair;brows.push(brow);
   }
   const mouth=MeshBuilder.CreateSphere("employee-mouth-"+idx,{diameter:0.11,segments:12},scene);
-  mouth.parent=root; mouth.position.set(0,1.49,-0.302); mouth.scaling.set(1.35,0.25,0.35); mouth.material=dark;
-  const arms=[], legs=[];
+  mouth.parent=root;mouth.position.set(0,1.49,-0.302);mouth.scaling.set(1.35,0.25,0.35);mouth.material=dark;
+  // Tailored outfit layers, collar, badge and footwear details.
+  const collar=attach(MeshBuilder.CreateBox("shirt-collar-"+idx,{width:0.34,height:0.12,depth:0.12},scene));
+  collar.position.set(0,1.24,-0.25);collar.material=white;
+  const badge=attach(MeshBuilder.CreateBox("employee-badge-"+idx,{width:0.16,height:0.19,depth:0.035},scene));
+  badge.position.set(idx%2?0.18:-0.18,0.99,-0.255);badge.material=accent;
+  const seam=attach(MeshBuilder.CreateBox("jacket-seam-"+idx,{width:0.035,height:0.55,depth:0.025},scene));
+  seam.position.set(0,0.88,-0.254);seam.material=accent;
+  if(idx%3===0){
+    const tie=attach(MeshBuilder.CreateCylinder("employee-tie-"+idx,{height:0.42,diameterTop:0.045,diameterBottom:0.15,tessellation:4},scene));
+    tie.position.set(0,0.98,-0.285);tie.rotation.x=Math.PI/2;tie.material=accent;
+  }else if(idx%3===1){
+    const scarf=attach(MeshBuilder.CreateBox("employee-scarf-"+idx,{width:0.38,height:0.13,depth:0.09},scene));
+    scarf.position.set(0,1.2,-0.29);scarf.material=accent;
+  }else{
+    const pocket=attach(MeshBuilder.CreateBox("employee-pocket-"+idx,{width:0.17,height:0.2,depth:0.035},scene));
+    pocket.position.set(-0.17,0.88,-0.27);pocket.material=accent;
+  }
+  if(idx%4===0){
+    for(const side of [-1,1]){
+      const lens=attach(MeshBuilder.CreateTorus("employee-glasses-"+idx+"-"+side,{diameter:0.19,thickness:0.025,tessellation:20},scene));
+      lens.position.set(side*0.145,1.66,-0.325);lens.material=accent;
+    }
+    const bridge=attach(MeshBuilder.CreateBox("glasses-bridge-"+idx,{width:0.12,height:0.025,depth:0.025},scene));
+    bridge.position.set(0,1.66,-0.325);bridge.material=accent;
+  }else if(idx%4===1){
+    const band=attach(MeshBuilder.CreateTorus("headset-band-"+idx,{diameter:0.72,thickness:0.045,arc:0.5,tessellation:24},scene));
+    band.position.set(0,1.85,0.03);band.rotation.z=Math.PI;band.material=accent;
+    for(const side of [-1,1]){const cup=attach(MeshBuilder.CreateCylinder("headset-cup-"+idx+"-"+side,{height:0.13,diameter:0.18},scene));cup.position.set(side*0.34,1.67,0.02);cup.rotation.z=Math.PI/2;cup.material=accent;}
+  }
+  if(idx%5===2){
+    const hat=attach(MeshBuilder.CreateCylinder("employee-cap-"+idx,{height:0.14,diameterTop:0.5,diameterBottom:0.64,tessellation:20},scene));
+    hat.position.set(0,2.02,0.02);hat.material=accent;
+    const brim=attach(MeshBuilder.CreateBox("employee-cap-brim-"+idx,{width:0.55,height:0.045,depth:0.26},scene));
+    brim.position.set(0,1.98,-0.24);brim.material=hair;
+  }
+  const arms=[],legs=[];
   for(const side of [-1,1]){
-    const arm=MeshBuilder.CreateCapsule("employee-arm-"+idx+"-"+side,{height:0.58,radius:0.105},scene);
-    arm.parent=root; arm.position.set(side*0.34,0.91,-0.005); arm.rotation.z=side*0.24; arm.material=clothing; arms.push(arm);
-    const hand=MeshBuilder.CreateSphere("employee-hand-"+idx+"-"+side,{diameter:0.17,segments:10},scene);
-    hand.parent=root; hand.position.set(side*0.43,0.61,-0.01); hand.material=skin;
-    const leg=MeshBuilder.CreateCapsule("employee-leg-"+idx+"-"+side,{height:0.48,radius:0.105},scene);
-    leg.parent=root; leg.position.set(side*0.15,0.29,0.015); leg.material=lifeMat("trousers-"+idx,idx%2?"#26364a":"#344052"); legs.push(leg);
+    const arm=MeshBuilder.CreateCapsule("employee-arm-"+idx+"-"+side,{height:0.58,radius:0.105,tessellation:16},scene);
+    arm.parent=root;arm.position.set(side*0.34,0.91,-0.005);arm.rotation.z=side*0.24;arm.material=clothing;arms.push(arm);
+    const cuff=attach(MeshBuilder.CreateCylinder("employee-cuff-"+idx+"-"+side,{height:0.12,diameter:0.22},scene));
+    cuff.position.set(side*0.43,0.66,-0.005);cuff.rotation.z=Math.PI/2;cuff.material=accent;
+    const hand=MeshBuilder.CreateSphere("employee-hand-"+idx+"-"+side,{diameter:0.17,segments:12},scene);
+    hand.parent=root;hand.position.set(side*0.43,0.61,-0.01);hand.material=skin;
+    const leg=MeshBuilder.CreateCapsule("employee-leg-"+idx+"-"+side,{height:0.48,radius:0.105,tessellation:16},scene);
+    leg.parent=root;leg.position.set(side*0.15,0.29,0.015);leg.material=trouser;legs.push(leg);
     const shoe=MeshBuilder.CreateBox("employee-shoe-"+idx+"-"+side,{width:0.22,height:0.12,depth:0.34},scene);
-    shoe.parent=root; shoe.position.set(side*0.15,0.07,-0.075); shoe.material=dark;
+    shoe.parent=root;shoe.position.set(side*0.15,0.07,-0.075);shoe.material=dark;
+    const sole=attach(MeshBuilder.CreateBox("employee-sole-"+idx+"-"+side,{width:0.23,height:0.035,depth:0.35},scene));
+    sole.position.set(side*0.15,0.015,-0.075);sole.material=accent;
   }
   const spawn=departments[idx % departments.length];
   root.position.set(spawn[1],0.12,spawn[2]-2.65);
-  // Speech bubble is a real 3D billboard attached to the employee, so it follows the head.
   const bubbleTexture=new DynamicTexture("employee-bubble-texture-"+idx,{width:640,height:180},scene,false);
   bubbleTexture.hasAlpha=true;
   const bubbleMat=new StandardMaterial("employee-bubble-material-"+idx,scene);
-  bubbleMat.diffuseTexture=bubbleTexture;
-  bubbleMat.opacityTexture=bubbleTexture;
-  bubbleMat.emissiveColor=new Color3(1,1,1);
-  bubbleMat.disableLighting=true;
-  bubbleMat.backFaceCulling=false;
+  bubbleMat.diffuseTexture=bubbleTexture;bubbleMat.opacityTexture=bubbleTexture;
+  bubbleMat.emissiveColor=new Color3(1,1,1);bubbleMat.disableLighting=true;bubbleMat.backFaceCulling=false;
   const bubble=MeshBuilder.CreatePlane("employee-speech-bubble-"+idx,{width:2.9,height:0.82},scene);
-  bubble.parent=root;
-  bubble.position.set(0,2.55,0);
-  bubble.billboardMode=Mesh.BILLBOARDMODE_ALL;
-  bubble.material=bubbleMat;
-  bubble.isPickable=false;
-  bubble.setEnabled(false);
-  const actor={index:idx,employeeIdx:idx,name:name||("Karyawan "+(idx+1)),root,body,head,mouth,eyes,brows,arms,legs,bubble,bubbleTexture,
+  bubble.parent=root;bubble.position.set(0,2.65,0);bubble.billboardMode=Mesh.BILLBOARDMODE_ALL;
+  bubble.material=bubbleMat;bubble.isPickable=false;bubble.setEnabled(false);
+  const actor={index:idx,employeeIdx:idx,name:name||("Karyawan "+(idx+1)),root,body,head,mouth,eyes,brows,arms,legs,accessories,bubble,bubbleTexture,
     phase:idx*0.83,status:"available",taskTitle:"",emotion:"senang",activity:"idle",
     target:null,walkNode:(idx*2)%safeWalkNodes.length,conversation:null,conversationUntil:0,
     speed:1.05+((idx%3)*0.08),baseX:root.position.x,baseZ:root.position.z};
-  body.metadata={employeeActor:actor}; body.isPickable=true;
-  body.actionManager=new ActionManager(scene);
+  body.metadata={employeeActor:actor};body.isPickable=true;body.actionManager=new ActionManager(scene);
   body.actionManager.registerAction(new ExecuteCodeAction(ActionManager.OnPickTrigger,()=>showEmployee(actor)));
-  head.metadata={employeeActor:actor}; head.isPickable=true; head.actionManager=new ActionManager(scene);
+  head.metadata={employeeActor:actor};head.isPickable=true;head.actionManager=new ActionManager(scene);
   head.actionManager.registerAction(new ExecuteCodeAction(ActionManager.OnPickTrigger,()=>showEmployee(actor)));
   avatarActors.push(actor);
   return actor;
@@ -277,7 +331,7 @@ function setSpeechBubble(actor,message,visible=true){
     ctx.font="bold 31px Arial";
     ctx.textAlign="center";
     ctx.textBaseline="middle";
-    const words=String(message||"").split(/\\s+/);
+    const words=String(message||"").split(/\s+/);
     const rows=[];let line="";
     for(const word of words){
       const next=line?line+" "+word:word;
