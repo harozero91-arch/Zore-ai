@@ -3,7 +3,7 @@
 Integrasi frontend menggunakan Motion dan Lenis pada aplikasi Vite berbasis JavaScript biasa.
 
 ## Peran pustaka
-- Motion (`motion`): animasi elemen saat masuk viewport dan umpan balik hover pada kartu karyawan, tahap tim, kartu tugas, serta panel utama.
+- Motion (`motion`): animasi judul dashboard per kata saat masuk viewport, animasi elemen saat masuk viewport, dan umpan balik hover pada kartu karyawan, tahap tim, kartu tugas, serta panel utama.
 - Lenis (`lenis`): smooth scrolling untuk navigasi halaman dan tautan anchor.
 
 ## Keputusan teknis
