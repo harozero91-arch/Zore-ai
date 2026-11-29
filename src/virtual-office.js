@@ -272,41 +272,65 @@ function makeEmployeeCharacter(idx, name) {
 }
 for(let i=0;i<12;i++) makeEmployeeCharacter(i,"Karyawan "+(i+1));
 
-// Prefer Blender-authored rigged GLB characters; keep procedural actors as safe fallback.
+// Load authored GLB characters and report asset/rig/animation health per employee.
+function resolveGlbAnimation(groups, action) {
+  const patterns = {
+    Idle: /idle|stand|breath|rest/i,
+    Walk: /walk|run|locomotion|move/i,
+    Talk: /talk|speak|conversation|gesture/i
+  };
+  const pattern = patterns[action] || patterns.Idle;
+  return groups.find(group => pattern.test(group.name)) || (action === "Idle" ? groups[0] : null);
+}
 async function loadBlenderEmployeeModels(){
   const results=await Promise.allSettled(avatarActors.map(async(actor,index)=>{
     const file="employee-"+String(index+1).padStart(2,"0")+".glb";
     const imported=await SceneLoader.ImportMeshAsync("", "/models/employees/", file, scene);
+    const importedMeshes=imported.meshes.filter(mesh=>mesh!==imported.meshes[0] || mesh.name!=="__root__");
     const modelRoot=new TransformNode("blender-model-root-"+index,scene);
     const importRoot=imported.meshes.find(mesh=>mesh.name==="__root__")||imported.meshes[0];
     if(importRoot)importRoot.parent=modelRoot;
     modelRoot.parent=actor.root;
     modelRoot.position.set(0,0,0);
-    for(const part of [actor.body,actor.head,actor.mouth,...actor.eyes,...actor.brows,...actor.arms,...actor.legs,...(actor.accessories||[])]){
+    const renderableMeshes=importedMeshes.filter(mesh=>mesh.getTotalVertices?.()>0);
+    if(!renderableMeshes.length) throw new Error(file+" berhasil dibaca tetapi tidak memiliki mesh render.");
+    for(const part of [actor.body,actor.head,actor.mouth,...actor.eyes,...actor.brows,...actor.arms,...actor.legs,...(actor.accessories||[])]) {
       if(part)part.setEnabled(false);
     }
     actor.modelRoot=modelRoot;
     actor.glbAnimations=imported.animationGroups||[];
+    actor.glbSkeletons=imported.skeletons||[];
+    actor.glbAsset=file;
+    actor.glbHealth={meshes:renderableMeshes.length,skeletons:actor.glbSkeletons.length,animations:actor.glbAnimations.length};
     actor.activeGlbAnimation=null;
-    const idle=actor.glbAnimations.find(group=>/idle/i.test(group.name));
-    if(idle){idle.loopAnimation=true;idle.start(true);}
-    return file;
+    const idle=resolveGlbAnimation(actor.glbAnimations,"Idle");
+    if(idle){idle.loopAnimation=true;idle.start(true);actor.activeGlbAnimation=idle.name;}
+    return {file,meshes:renderableMeshes.length,skeletons:actor.glbSkeletons.length,animations:actor.glbAnimations.map(group=>group.name)};
   }));
   const loaded=results.filter(result=>result.status==="fulfilled").length;
-  const failed=results.length-loaded;
+  const failed=results.filter(result=>result.status==="rejected");
+  const animationCount=results.filter(result=>result.status==="fulfilled").reduce((sum,result)=>sum+result.value.animations.length,0);
   const status=document.getElementById("office-live-status");
-  if(status)status.textContent=loaded+" karakter Blender aktif"+(failed?" · "+failed+" memakai karakter cadangan":"");
-  if(failed)console.warn("Sebagian model Blender belum tersedia; karakter prosedural tetap digunakan.",results.filter(result=>result.status==="rejected"));
+  if(status)status.textContent=loaded+"/12 model GLB aktif · "+animationCount+" klip animasi"+(failed.length?" · "+failed.length+" fallback":"");
+  if(failed.length)console.warn("Model GLB gagal dimuat; fallback prosedural dipertahankan.",failed.map((result,index)=>({employee:result.reason?.message||String(result.reason),index})));
+  window.zoreEmployeeAssetReport=results.map((result,index)=>result.status==="fulfilled"
+    ? {employee:index+1,status:"loaded",...result.value}
+    : {employee:index+1,status:"fallback",error:result.reason?.message||String(result.reason)});
 }
-function setActorGlbAnimation(actor,name){
-  if(!actor.glbAnimations?.length||actor.activeGlbAnimation===name)return;
-  const selected=actor.glbAnimations.find(group=>group.name.toLowerCase()===name.toLowerCase());
-  if(!selected)return;
+function setActorGlbAnimation(actor,action){
+  if(!actor.glbAnimations?.length)return;
+  const selected=resolveGlbAnimation(actor.glbAnimations,action);
+  if(!selected||actor.activeGlbAnimation===selected.name)return;
   actor.glbAnimations.forEach(group=>{if(group!==selected)group.stop();});
+  selected.loopAnimation=true;
   selected.start(true);
-  actor.activeGlbAnimation=name;
+  actor.activeGlbAnimation=selected.name;
 }
-loadBlenderEmployeeModels().catch(error=>console.warn("Model Blender belum siap; karakter prosedural tetap aktif.",error));
+loadBlenderEmployeeModels().catch(error=>{
+  const status=document.getElementById("office-live-status");
+  if(status)status.textContent="Model GLB gagal dimuat · karakter cadangan aktif";
+  console.error("Gagal memuat model karakter Blender.",error);
+});
 
 // Restore each employee's last position for this signed-in owner on this device.
 let restoredPositionOwner=null;
