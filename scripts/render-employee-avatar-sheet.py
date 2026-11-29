@@ -45,7 +45,7 @@ for index in range(1,13):
     add_area_light("ZORE_FILL",center+Vector((-3.0,-1.0,1.8)),320,3.5)
     add_area_light("ZORE_RIM",center+Vector((0.5,2.5,2.8)),450,3.0)
     scene=bpy.context.scene
-    scene.render.engine="BLENDER_EEVEE_NEXT"
+    engine_ids={item.identifier for item in scene.render.bl_rna.properties["engine"].enum_items}\n    scene.render.engine="BLENDER_EEVEE_NEXT" if "BLENDER_EEVEE_NEXT" in engine_ids else ("BLENDER_EEVEE" if "BLENDER_EEVEE" in engine_ids else "CYCLES")
     scene.render.resolution_x=512
     scene.render.resolution_y=512
     scene.render.resolution_percentage=100
