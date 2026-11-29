@@ -269,6 +269,62 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
   if (updateError) throw updateError;
   return { status, run_id:run?.id ?? null, workflow_url:logUrl, branch, file_count:clean.length, total_bytes:total };
 }
+
+async function collectVerifiedTeamVideo(t: Task) {
+  if (!t.chain_id || Number(t.stage_order) < 2) throw new Error('Tahap penggabungan akhir tidak memiliki rantai produksi video.');
+  const { data: stages, error: stageError } = await db.from('office_tasks')
+    .select('id,employee_idx,stage_order,status').eq('owner_id',t.owner_id)
+    .eq('chain_id',t.chain_id).lt('stage_order',t.stage_order).order('stage_order');
+  if (stageError) throw stageError;
+  const stageIds=(stages||[]).map((x:any)=>x.id);
+  if (!stageIds.length) throw new Error('Tidak ada hasil tahap spesialis yang dapat digabungkan.');
+  const { data: results, error: resultError } = await db.from('office_task_results')
+    .select('id,task_id,version,content_type,storage_path,file_name,build_status')
+    .eq('owner_id',t.owner_id).in('task_id',stageIds).eq('content_type','video/mp4')
+    .eq('build_status','passed').order('created_at',{ascending:false});
+  if (resultError) throw resultError;
+  const source=(results||[]).find((r:any)=>r.storage_path&&r.file_name);
+  if (!source) throw new Error('Produk MP4 dari tahap produksi tim belum lolos validasi atau belum tersimpan. Manajer belum boleh menyerahkan laporan sebagai pengganti MP4.');
+  const { data: blob, error: blobError } = await db.storage.from('zore-work-results').download(source.storage_path);
+  if (blobError||!blob||blob.size<1024) throw new Error('File MP4 sumber tidak ditemukan atau kosong pada Supabase Storage.');
+  const bytes=new Uint8Array(await blob.arrayBuffer());
+  if (String.fromCharCode(...bytes.slice(4,8))!=='ftyp') throw new Error('Signature file produk utama bukan MP4 yang valid.');
+  const sourceStage=(stages||[]).find((x:any)=>x.id===source.task_id);
+  const sourceResultIds=(results||[]).map((x:any)=>x.id);
+  const { data: artifactRows, error: artifactError } = await db.from('office_task_artifacts')
+    .select('id,result_id,task_id,relative_path,file_name,content_type,storage_path,size_bytes,sha256,version')
+    .eq('owner_id',t.owner_id).in('task_id',stageIds).in('result_id',sourceResultIds);
+  if (artifactError) throw artifactError;
+  const stageById=new Map((stages||[]).map((x:any)=>[x.id,x]));
+  const support=(artifactRows||[]).filter((a:any)=>a.content_type!=='video/mp4'&&a.storage_path)
+    .map((a:any)=>({...a,source_stage:stageById.get(a.task_id)}));
+  return { bytes, source, source_stage:sourceStage, support };
+}
+async function copyTeamSupportArtifacts(t:Task,version:number,resultId:string,items:any[]) {
+  for (const item of items) {
+    const stage=item.source_stage;
+    if (!stage) continue;
+    const { data: blob, error: readError } = await db.storage.from('zore-work-results').download(item.storage_path);
+    if (readError||!blob||blob.size<=0) throw new Error('Arsip tim tidak dapat dibaca: '+item.relative_path);
+    const prefix='team/stage-'+String(stage.stage_order)+'-employee-'+String(stage.employee_idx)+'/';
+    const relative=prefix+String(item.relative_path||item.file_name).replace(/^\/+/, '');
+    const destination=t.owner_id+'/'+t.id+'/v'+version+'/'+relative;
+    const bytes=new Uint8Array(await blob.arrayBuffer());
+    const { error: uploadError }=await db.storage.from('zore-work-results').upload(destination,new Blob([bytes],{type:item.content_type||'application/octet-stream'}),{contentType:item.content_type||'application/octet-stream',upsert:true});
+    if(uploadError)throw new Error('Gagal menggabungkan arsip tim '+item.file_name+': '+uploadError.message);
+    const { data: check,error: checkError}=await db.storage.from('zore-work-results').download(destination);
+    if(checkError||!check||check.size!==bytes.length)throw new Error('Verifikasi arsip tim gagal: '+item.file_name);
+    const digest=await crypto.subtle.digest('SHA-256',bytes);
+    const sha=Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('');
+    const { error: rowError}=await db.from('office_task_artifacts').upsert({
+      owner_id:t.owner_id,task_id:t.id,result_id:resultId,version,relative_path:relative,
+      file_name:item.file_name,content_type:item.content_type||'application/octet-stream',
+      storage_path:destination,size_bytes:bytes.length,sha256:sha
+    },{onConflict:'result_id,relative_path'});
+    if(rowError)throw new Error('Metadata arsip tim gagal disimpan: '+rowError.message);
+  }
+}
+
 function detectArtifact(content: string, title: string) {
   const trimmed = content.trim();
   if (/^(?:<!doctype\s+html|<html\b)/i.test(trimmed)) return { content: trimmed, extension: 'html', contentType: 'text/html; charset=utf-8', kind: 'web-page' };
@@ -837,18 +893,24 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
             .normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70) || 'hasil-pekerjaan';
           const requestSpec = requestSpecFor(t);
           const binaryFormats = ['gif','png','jpg','pdf','docx','mp3','wav','zip'];
+          const videoProduct = requestSpec.requested_format==='mp4' && emp.idx===1 && t.stage_order>0
+            ? await collectVerifiedTeamVideo(t) : null;
           const primary = binaryFormats.includes(requestSpec.requested_format)
             ? await buildPrimaryProduct(requestSpec, out.files || [], out.hasil || '')
             : null;
           const detected = primary
             ? { content: '', extension: requestSpec.primary_extension, contentType: primary.content_type, kind: primary.kind }
-            : detectArtifact(out.hasil, t.title || '');
-          const fileName = primary ? primary.file_name : `${safeName}-v${version}.${detected.extension}`;
+            : videoProduct
+              ? { content: '', extension: 'mp4', contentType: 'video/mp4', kind: 'verified-team-video' }
+              : detectArtifact(out.hasil, t.title || '');
+          const fileName = primary ? primary.file_name : videoProduct ? requestSpec.final_filename : `${safeName}-v${version}.${detected.extension}`;
           const relativePath = 'hasil/' + fileName;
           const path = `${t.owner_id}/${t.id}/v${version}/${relativePath}`;
           const blob = primary
             ? new Blob([primary.data], { type: primary.content_type })
-            : new Blob([detected.content], { type: detected.contentType });
+            : videoProduct
+              ? new Blob([videoProduct.bytes], { type: 'video/mp4' })
+              : new Blob([detected.content], { type: detected.contentType });
           const { error: uploadError } = await db.storage.from('zore-work-results').upload(path, blob, { contentType: detected.contentType, upsert: true });
           if (uploadError) throw new Error('Gagal menyimpan file utama: ' + uploadError.message);
           const { data: storedBlob, error: verifyError } = await db.storage.from('zore-work-results').download(path);
@@ -864,6 +926,10 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
           const { error: metadataError } = await db.from('office_task_results').update({ storage_path:path, file_name:fileName, content_type:detected.contentType }).eq('id',resultId).eq('task_id',t.id).eq('owner_id',t.owner_id).eq('version',version);
           if (metadataError) throw new Error('Metadata hasil gagal disimpan: ' + metadataError.message);
           artifact = { path, file_name:fileName, kind:detected.kind, content_type:detected.contentType, verified:true, size_bytes:storedBytes.length, sha256:mainSha };
+          if (videoProduct?.support?.length) {
+            await copyTeamSupportArtifacts(t,version,resultId,videoProduct.support);
+            artifact = { ...artifact, team_archive_files: videoProduct.support.length, source_video_task_id: videoProduct.source.task_id };
+          }
           if (out.files?.length) {
             const build = await persistAndBuildFiles(t, emp, resultId, version, out.files);
             artifact = { ...artifact, build };
