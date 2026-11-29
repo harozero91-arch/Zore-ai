@@ -30,6 +30,11 @@ Deno.test("PDF output requires a real PDF binary, not markdown text",async()=>{
   await assertRejects(()=>buildPrimaryProduct({requested_format:"pdf",final_filename:"palsu.pdf",primary_extension:"pdf",primary_content_type:"application/pdf"},[{path:"palsu.pdf",content:"# Ini bukan PDF"}]));
 });
 
+Deno.test("PDF can be rendered from the final team's document text",async()=>{
+  const result=await buildPrimaryProduct({requested_format:"pdf",final_filename:"dokumen-final.pdf",primary_extension:"pdf",primary_content_type:"application/pdf"},[],"# Dokumen final ZORE AI\n\nIsi dokumen akhir yang sudah digabungkan dari seluruh karyawan.");
+  assertEquals(new TextDecoder().decode(result.data.slice(0,5)),"%PDF-");
+  assertEquals(result.kind,"generated-pdf-document");
+});
 Deno.test("ZIP rejects unsafe paths and duplicate paths",async()=>{
   const spec={requested_format:"zip",final_filename:"hasil.zip",primary_extension:"zip",primary_content_type:"application/zip"};
   await assertRejects(()=>buildPrimaryProduct(spec,[{path:"../secret.txt",content:"x"}]));
