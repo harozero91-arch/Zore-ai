@@ -89,10 +89,12 @@ const zoreMotionObserver=new MutationObserver(records=>{
       if(node.nodeType===Node.ELEMENT_NODE)applyZoreMotion(node);
     }
   }
+  requestZoreParallax();
 });
 if(app){
   zoreMotionObserver.observe(app,{childList:true,subtree:true});
   applyZoreMotion(app);
+  requestZoreParallax();
 }
 const OWNER_EMAIL="rendareza83@gmail.com";
 
