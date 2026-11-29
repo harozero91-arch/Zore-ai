@@ -706,7 +706,10 @@ export function mountZoreVirtualOffice(host, options = {}) {
     "AI Background Artist": "latar dan atmosfer visual",
     "AI 2D Animator": "animasi 2D/3D senior, rigging, creative coding, dubbing karakter, voice direction, lip-sync, dan audio-visual editing",
     "AI Cleanup & Color Artist": "cleanup dan konsistensi warna",
-    "AI Graphic Designer & Video Editor": "aset grafis, kode, dan editing video"
+    "AI Visual Reverse Engineer & Code Specialist": "analisis referensi visual, rekayasa balik layout, gerakan, dan spesifikasi kode",
+    "AI Programmer & Self-Healing Engineer": "diagnosis bug, perbaikan kode, integrasi, dan otomasi teknis",
+    "AI QA & Test Automation Engineer": "pengujian independen, regresi, dan verifikasi hasil",
+    "AI Frontend & UI/UX Designer": "user flow, design system, antarmuka responsif, dan pengalaman pengguna"
   };
   const collabRoles = {
     "CEO": ["AI Creative Manager"],
@@ -717,7 +720,10 @@ export function mountZoreVirtualOffice(host, options = {}) {
     "AI Background Artist": ["AI Character Designer", "AI 2D Animator"],
     "AI 2D Animator": ["AI Background Artist", "AI Cleanup & Color Artist"],
     "AI Cleanup & Color Artist": ["AI 2D Animator", "AI Graphic Designer & Video Editor"],
-    "AI Graphic Designer & Video Editor": ["AI Cleanup & Color Artist", "AI Creative Manager"]
+    "AI Visual Reverse Engineer & Code Specialist": ["AI Programmer & Self-Healing Engineer", "AI QA & Test Automation Engineer", "AI Frontend & UI/UX Designer", "AI Creative Manager"],
+    "AI Programmer & Self-Healing Engineer": ["AI Visual Reverse Engineer & Code Specialist", "AI QA & Test Automation Engineer", "AI Frontend & UI/UX Designer", "AI Creative Manager"],
+    "AI QA & Test Automation Engineer": ["AI Programmer & Self-Healing Engineer", "AI Frontend & UI/UX Designer", "AI Visual Reverse Engineer & Code Specialist", "AI Creative Manager"],
+    "AI Frontend & UI/UX Designer": ["AI Visual Reverse Engineer & Code Specialist", "AI Programmer & Self-Healing Engineer", "AI QA & Test Automation Engineer", "AI Creative Manager"]
   };
   const makeBubble = (message) => {
     // Render at 2K resolution so dialogue stays crisp on mobile and desktop.
@@ -765,9 +771,9 @@ export function mountZoreVirtualOffice(host, options = {}) {
     sprite.userData.texture = texture;
     return sprite;
   };
-  employees.slice(0, 9).forEach((employee, i) => {
+  employees.slice(0, 12).forEach((employee, i) => {
     const group = new THREE.Group();
-    const staffSpots = [[-13,-8],[-8,-7],[-13,0],[-8,1],[8,-8],[13,-8],[8,0],[13,1],[-4,7]];
+    const staffSpots = [[-13,-8],[-8,-7],[-13,0],[-8,1],[8,-8],[13,-8],[8,0],[13,1],[-4,7],[-5.4,-8.5],[0,-8.5],[5.4,-8.5]];
     const [staffX, staffZ] = staffSpots[i] || [0,0];
     group.position.set(staffX, 0.12, staffZ);
     const outfitColor = employee.accent || (i % 2 ? "#345c50" : "#70513a");
@@ -795,7 +801,7 @@ export function mountZoreVirtualOffice(host, options = {}) {
     const bodyBuilds = [
       [1.02,1.00,1.00],[1.00,1.00,0.98],[0.98,1.00,0.98],
       [0.98,1.00,0.98],[1.06,1.00,1.02],[1.00,1.00,1.00],
-      [1.04,1.00,1.02],[0.98,1.00,0.98],[1.02,1.00,1.00]
+      [1.04,1.00,1.02],[0.98,1.00,0.98],[1.02,1.00,1.00],[1.00,1.02,1.00],[0.98,1.00,0.98],[1.02,1.00,1.02]
     ];
     body.scale.set(...(bodyBuilds[i] || [1,1,1]));
     body.position.y = 0.92; body.castShadow = true; body.receiveShadow = true; group.add(body);
@@ -819,7 +825,7 @@ export function mountZoreVirtualOffice(host, options = {}) {
       const innerEar = new THREE.Mesh(new THREE.SphereGeometry(0.035,10,8), material(0xb97868,0.82));
       innerEar.scale.set(0.5,0.9,0.4); innerEar.position.set(side*0.292,1.62,0.045); group.add(innerEar);
     }
-    const hairPalette = [0x29201c,0x30251f,0x211b19,0x3b2922,0x251d1b,0x3a2a22,0x29221e,0x2a2025,0x252329];
+    const hairPalette = [0x29201c,0x30251f,0x211b19,0x3b2922,0x251d1b,0x3a2a22,0x29221e,0x2a2025,0x252329,0x292522,0x382a31,0x302a3e];
     const hairMat = new THREE.MeshPhysicalMaterial({
       color: hairPalette[i] || 0x29201c, roughness: 0.7,
       metalness: 0.0, clearcoat: 0.12, clearcoatRoughness: 0.58,
