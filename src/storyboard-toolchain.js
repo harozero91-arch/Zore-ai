@@ -45,10 +45,10 @@ export function bindStoryboardToolchain(root=document){
     instructions.value=[
       "Buat storyboard lengkap berdasarkan brief/naskah yang saya berikan.",
       "Sinta Maharani wajib menjadi spesialis pertama dan menyusun scene breakdown, story beats, shot list, panel per panel, framing, sudut kamera, komposisi, blocking, pose/ekspresi, gerak kamera, durasi, dialog/SFX, transisi, continuity, prompt visual, dan catatan produksi.",
-      "Setelah hasil Sinta selesai, teruskan otomatis melalui antrean berurutan kepada Bima untuk desain karakter dan Laras untuk desain latar. Jika brief memerlukan 3D, libatkan Maya; jika memerlukan animasi, libatkan Dimas; jika memerlukan video/editing, libatkan Fajar sesuai relevansi.",
+      "Setelah hasil Sinta selesai, teruskan otomatis melalui antrean berurutan kepada Bima untuk desain karakter dan Laras untuk desain latar. Tahap produksi tambahan dipilih otomatis hanya jika kebutuhan itu memang tertulis pada brief proyek.",
       "Setiap karyawan wajib membaca hasil tahap sebelumnya dan menyerahkan deliverable konkret untuk tahap berikutnya. Nadia melakukan pemeriksaan dan penggabungan akhir.",
       "Arah visual/gaya: [isi gaya visual]. Target durasi: [isi durasi]. Audiens: [isi audiens]. Format akhir: storyboard panel dan shot list.",
-      "Jangan mengaku membuat file gambar, animatic, BLEND, GLB, atau video jika artefaknya belum benar-benar dihasilkan. Sertakan daftar aset dan format ekspor yang disarankan."
+      "Jangan mengaku membuat artefak yang belum benar-benar dihasilkan. Sertakan daftar aset dan format ekspor yang disarankan."
     ].join("\n");
     employee.value="3";
     root.querySelector("#task-panel")?.scrollIntoView({behavior:"smooth",block:"start"});
