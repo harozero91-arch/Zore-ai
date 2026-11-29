@@ -120,7 +120,7 @@ function showNotice(message,type="info"){
   const el=document.querySelector("#global-notice"); if(el){el.textContent=message;el.className="notice "+type;el.hidden=false;}
 }
 function renderAuth(message=""){
-  app.innerHTML=`<main class="auth-shell"><section class="auth-card"><div class="auth-brand">ZORE <span>AI</span></div><p class="eyebrow">WORKFORCE MANAGEMENT</p><h1>Masuk ke kantor ZORE AI</h1><p class="auth-copy">Masuk menggunakan akun Google pemilik yang sudah ditetapkan untuk ZORE AI. Jangan membuat akun baru dengan email lain karena data perusahaan hanya dapat dibuka oleh anggota yang berwenang.</p><div class="auth-actions"><button class="primary" id="google-login" type="button">Masuk dengan Google</button></div><p id="auth-message" class="auth-message" role="status" aria-live="polite">${esc(message)}</p><p class="auth-foot">Akses kantor dan data karyawan diperiksa oleh server. Akun Google yang belum diberi peran CEO/anggota tidak akan memperoleh akses. Sembilan profil karyawan dan data pekerjaan tidak dibuat ulang oleh halaman login ini.</p></section></main>`;
+  app.innerHTML=`<main class="auth-shell"><section class="auth-card"><div class="auth-brand">ZORE <span>AI</span></div><p class="eyebrow">WORKFORCE MANAGEMENT</p><h1>Masuk ke kantor ZORE AI</h1><p class="auth-copy">Masuk menggunakan akun Google pemilik yang sudah ditetapkan untuk ZORE AI. Jangan membuat akun baru dengan email lain karena data perusahaan hanya dapat dibuka oleh anggota yang berwenang.</p><div class="auth-actions"><button class="primary" id="google-login" type="button">Masuk dengan Google</button></div><p id="auth-message" class="auth-message" role="status" aria-live="polite">${esc(message)}</p><p class="auth-foot">Akses kantor dan data karyawan diperiksa oleh server. Akun Google yang belum diberi peran CEO/anggota tidak akan memperoleh akses. Seluruh 12 profil karyawan dan data pekerjaan tetap terjaga; halaman login tidak membuat ulang data perusahaan.</p></section></main>`;
   document.querySelector("#google-login").addEventListener("click",async()=>{
     const button=document.querySelector("#google-login");
     const message=document.querySelector("#auth-message");
@@ -148,7 +148,11 @@ function renderOrganization(){
     </article>`;
   };
   const departments=ORG_DEPARTMENTS.filter(d=>!["Direksi","Manajemen Operasional"].includes(d.name));
-  const specialistIds=departments.flatMap(d=>d.members);
+  const specialistProfiles=EMPLOYEE_PROFILES.filter(e=>e.level>=2);
+  const assignedIds=new Set(departments.flatMap(d=>d.members));
+  const unassigned=specialistProfiles.filter(e=>!assignedIds.has(e.id));
+  if(unassigned.length)departments.push({name:"Belum Dikelompokkan",description:"Karyawan spesialis yang belum memiliki unit khusus",members:unassigned.map(e=>e.id)});
+  const specialistIds=new Set(specialistProfiles.map(e=>e.id));
   const manager=EMPLOYEE_PROFILES.find(e=>e.id==="office-employee-1");
   return `<section class="org-section">
     <div class="section-heading"><div><span>ORGANIZATION CHART</span><h2>Struktur Organisasi Karyawan</h2></div><span>${EMPLOYEE_PROFILES.length} PERSONEL · ${departments.length} DIVISI PRODUKSI</span></div>
@@ -162,7 +166,7 @@ function renderOrganization(){
       </div>
       <div class="org-connector" aria-hidden="true"></div>
       <div class="org-departments">${departments.map(d=>{
-        const members=d.members.filter(id=>specialistIds.includes(id));
+        const members=d.members.filter(id=>specialistIds.has(id));
         return `<div class="org-unit"><h3>${esc(d.name)}</h3><p>${esc(d.description)}</p><span class="org-unit-count">${members.length} anggota</span><div>${members.map(card).join("")}</div></div>`;
       }).join("")}</div>
     </div>
