@@ -1,0 +1,59 @@
+{
+  "language": "id-ID",
+  "segments": [
+    {
+      "speaker": "Dimas Kurniawan",
+      "voice_gender": "male",
+      "text": "Masuk ke Tahap 2. Saya memilih Konsep Urban Genesis untuk produksi gerak Blender 3D iklan Adidas.",
+      "start_time_seconds": 0,
+      "emotion": "semangat",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Sinta Maharani",
+      "voice_gender": "female",
+      "text": "Rentang waktu nol hingga sepuluh detik: Fokus pada pembuka surealis dan material sepatu dari partikel cahaya.",
+      "start_time_seconds": 5,
+      "emotion": "analitis",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Dimas Kurniawan",
+      "voice_gender": "male",
+      "text": "Aset 3D dan rig disiapkan. Kamera bergerak dinamis mengikuti sol sepatu menyentuh aspal retak kota.",
+      "start_time_seconds": 10,
+      "emotion": "fokus",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Sinta Maharani",
+      "voice_gender": "female",
+      "text": "Rentang sepuluh hingga dua puluh detik: Pelari melompati arsitektur brutalist dengan pencahayaan neon.",
+      "start_time_seconds": 16,
+      "emotion": "kagum",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Dimas Kurniawan",
+      "voice_gender": "male",
+      "text": "Timeline animasi diatur presisi. Simulasi partikel dinamik diaktifkan untuk memperlihatkan fleksibilitas bantalan.",
+      "start_time_seconds": 22,
+      "emotion": "serius",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Sinta Maharani",
+      "voice_gender": "female",
+      "text": "Sepuluh detik terakhir: Pendaratan sempurna di puncak gedung, tagline Impossible is Nothing menyala.",
+      "start_time_seconds": 26,
+      "emotion": "inspiratif",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    }
+  ]
+}

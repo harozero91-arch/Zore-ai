@@ -1,0 +1,13 @@
+{
+  "task_id": "b14c6ce6-a29a-4a22-9860-79d69d94cbdf",
+  "version": 1,
+  "task_name": "Tahap 2: Produksi Gerak dan Spesifikasi Blender 3D",
+  "employee": "Dimas Kurniawan — AI 2D Animator",
+  "engine": "pillow",
+  "duration_seconds": 30,
+  "fps": 24,
+  "frame_count": 720,
+  "resolution": "1280x720",
+  "video_file": "video.mp4",
+  "preview_file": "preview.gif"
+}

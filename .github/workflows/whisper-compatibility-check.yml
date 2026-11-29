@@ -1,0 +1,48 @@
+name: ZORE Whisper Compatibility Check
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/whisper-compatibility-check.yml"
+      - ".github/workflows/employee-video-production-worker.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  whisper-smoke-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install audio tools and pinned Whisper dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg espeak-ng
+          python -m pip install --upgrade pip
+          python -m pip install faster-whisper "av<19"
+          python -m pip check
+      - name: Generate Indonesian test voice
+        run: |
+          espeak-ng -v id -s 135 -w /tmp/zore-whisper-test.wav "Ini adalah pengujian subtitle otomatis Zore AI."
+          ffprobe -v error -show_streams /tmp/zore-whisper-test.wav
+      - name: Transcribe with Whisper and verify subtitle output
+        run: |
+          python - <<'PY'
+          from faster_whisper import WhisperModel
+          from pathlib import Path
+          model = WhisperModel("tiny", device="cpu", compute_type="int8")
+          segments, info = model.transcribe("/tmp/zore-whisper-test.wav", language="id", vad_filter=False)
+          rows = list(segments)
+          assert rows, "Whisper tidak menghasilkan segmen subtitle."
+          text = " ".join((row.text or "").strip() for row in rows).strip()
+          assert text, "Teks subtitle kosong."
+          Path("subtitles-id.srt").write_text(
+              "1\\n00:00:00,000 --> 00:00:10,000\\n" + text + "\\n",
+              encoding="utf-8"
+          )
+          assert Path("subtitles-id.srt").stat().st_size > 20
+          print({"language": info.language, "segments": len(rows), "text": text})
+          PY
