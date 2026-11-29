@@ -428,6 +428,80 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - name: OPSIONAL - MENGUNGGAH HASIL KE TIGRIS OBJECT STORAGE
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.TIGRIS_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.TIGRIS_SECRET_ACCESS_KEY }}
+          TIGRIS_BUCKET: ${{ secrets.TIGRIS_BUCKET }}
+          TIGRIS_ENDPOINT: https://t3.storage.dev
+        run: |
+          set -euo pipefail
+          if [ -z "${AWS_ACCESS_KEY_ID}" ] || [ -z "${AWS_SECRET_ACCESS_KEY}" ] || [ -z "${TIGRIS_BUCKET}" ]; then
+            echo "Tigris belum dikonfigurasi; unggah dilewati. Penyimpanan GitHub yang lama tetap digunakan."
+            exit 0
+          fi
+          .venv/bin/python -m pip install --disable-pip-version-check boto3
+          .venv/bin/python - <<'PY'
+          import os, json, mimetypes
+          from pathlib import Path
+          from datetime import datetime, timezone
+          import boto3
+          from botocore.config import Config
+
+          bucket = os.environ["TIGRIS_BUCKET"].strip()
+          if not bucket or "/" in bucket:
+              raise SystemExit("TIGRIS_BUCKET tidak valid.")
+          meta = json.loads(Path("task-meta.json").read_text(encoding="utf-8"))
+          task_id, version = meta["task_id"], meta["version"]
+          prefix = f"zore-ai/{task_id}/v{version}"
+          files = [
+              "video.mp4", "video-optimized.mp4", "preview.gif", "storyboard.png",
+              "project-assets.zip", "production.py", "animation.json",
+              "video-qa-report.json", "optimized-video-report.json",
+              "subtitles-id.srt", "subtitle-report.json", "audio.wav",
+              "voice-script.json", "dubbing-report.json", "dubbing-audio-probe.json"
+          ]
+          client = boto3.client(
+              "s3",
+              endpoint_url=os.environ.get("TIGRIS_ENDPOINT", "https://t3.storage.dev"),
+              region_name="auto",
+              aws_access_key_id=os.environ["AWS_ACCESS_KEY_ID"],
+              aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
+              config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"})
+          )
+          uploaded = []
+          for name in files:
+              path = Path("output") / name
+              if not path.is_file() or path.stat().st_size == 0:
+                  continue
+              key = f"{prefix}/{name}"
+              content_type = mimetypes.guess_type(name)[0] or "application/octet-stream"
+              with path.open("rb") as body:
+                  client.put_object(
+                      Bucket=bucket, Key=key, Body=body,
+                      ContentType=content_type,
+                      Metadata={"zore-task-id": task_id, "zore-version": str(version)}
+                  )
+              uploaded.append({"file": name, "key": key, "size_bytes": path.stat().st_size,
+                               "content_type": content_type})
+          required = {"video.mp4", "video-qa-report.json", "project-assets.zip"}
+          if not required.issubset({item["file"] for item in uploaded}):
+              raise SystemExit("Unggahan Tigris tidak lengkap: MP4, QA report, atau ZIP tidak ada.")
+          manifest = {
+              "provider": "Tigris",
+              "bucket": bucket,
+              "prefix": prefix,
+              "task_id": task_id,
+              "version": version,
+              "uploaded_at": datetime.now(timezone.utc).isoformat(),
+              "files": uploaded
+          }
+          Path("output/tigris-upload-manifest.json").write_text(
+              json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8"
+          )
+          print(f"Tigris upload verified: {len(uploaded)} files under {prefix}")
+          PY
+
       - name: MENERBITKAN HASIL VIDEO YANG SUDAH TERVERIFIKASI
         run: |
           set -euo pipefail
