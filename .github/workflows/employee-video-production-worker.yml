@@ -206,6 +206,12 @@ jobs:
                   z.write(out / name, arcname=name)
               for p in out.glob("*.blend"):
                   z.write(p, arcname=p.name)
+              audio = out / "audio.wav"
+              if audio.is_file(): z.write(audio, arcname="audio.wav")
+              assets = out / "assets"
+              if assets.exists():
+                  for p in assets.rglob("*"):
+                      if p.is_file(): z.write(p, arcname=str(p.relative_to(out)))
           print(f"Encoded {expected} frames to {mp4} and project package {project}")
           PY
 
@@ -277,7 +283,8 @@ jobs:
           BRANCH="zore-video-$TASK_ID-v$VERSION"
           TARGET="public/work-results/$TASK_ID/v$VERSION"
           mkdir -p "$TARGET"
-          cp output/video.mp4 output/preview.gif output/storyboard.png output/project-assets.zip output/production.py output/animation.json output/video-qa-report.json "$TARGET/"\n          if [ -f output/audio.wav ]; then cp output/audio.wav "$TARGET/"; fi
+          cp output/video.mp4 output/preview.gif output/storyboard.png output/project-assets.zip output/production.py output/animation.json output/video-qa-report.json "$TARGET/"
+          if [ -f output/audio.wav ]; then cp output/audio.wav "$TARGET/"; fi
           cp task-info.txt "$TARGET/"
           git config user.name "zore-ai-build[bot]"
           git config user.email "zore-ai-build[bot]@users.noreply.github.com"
