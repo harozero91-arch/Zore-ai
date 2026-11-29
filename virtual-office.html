@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#071321"><title>ZORE AI — Virtual Office</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071321;color:#e8f7ff;font-family:Inter,Arial,sans-serif}
+#zore-office-canvas{width:100%;height:100%;display:block;touch-action:none;outline:none}
+.hud{position:fixed;z-index:2;left:16px;top:14px;padding:13px 16px;background:#071a2be8;border:1px solid #20b9ed;border-radius:13px;max-width:min(360px,calc(100vw - 32px));box-shadow:0 12px 36px #0008}
+.hud strong{display:block;color:#4bd8ff;letter-spacing:.12em;font-size:13px}.hud small{display:block;color:#a9c8d8;margin-top:7px;line-height:1.5}
+#office-info{position:fixed;z-index:2;right:16px;bottom:16px;max-width:340px;padding:14px 16px;background:#071a2bf0;border:1px solid #20b9ed;border-radius:12px}
+#office-info strong,#office-info span{display:block}#office-info strong{color:#4bd8ff;margin-bottom:6px}#office-info span{font-size:13px;line-height:1.5;color:#d5e8f4}
+.back{color:#8de6ff;text-decoration:none;display:inline-block;margin-top:8px;font-size:12px}
+</style>
+</head>
+<body>
+<canvas id="zore-office-canvas"></canvas>
+<div class="hud"><strong>ZORE AI · VIRTUAL OFFICE</strong><small>Babylon.js · Isometric interactive campus<br>Geser untuk memutar · Cubit/scroll untuk zoom · Ketuk ruangan untuk detail</small><a class="back" href="/">← Kembali ke dashboard ZORE AI</a></div>
+<div id="office-info" hidden><strong>ZORE AI</strong><span>Pilih salah satu ruangan untuk melihat detail.</span></div>
+<script type="module" src="/src/virtual-office.js"></script>
+</body></html>
