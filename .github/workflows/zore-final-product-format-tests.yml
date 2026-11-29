@@ -69,6 +69,10 @@ jobs:
           im=Image.open("tests/fixtures/sample.png"); im.verify()
           print("PNG decode passed")
           PY
+      - name: Setup Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
       - name: Test final product assembly and ZIP archive
         run: deno test --allow-read supabase/functions/office-worker/final-product.test.ts
       - name: Publish test products for inspection
