@@ -1,0 +1,147 @@
+import {
+  Engine, Scene, ArcRotateCamera, Vector3, Color4, Color3,
+  HemisphericLight, DirectionalLight, MeshBuilder, StandardMaterial,
+  DynamicTexture, GlowLayer, ActionManager, ExecuteCodeAction
+} from "@babylonjs/core";
+
+const canvas = document.getElementById("zore-office-canvas");
+const engine = new Engine(canvas, true, { antialias: true, preserveDrawingBuffer: false, stencil: true });
+const scene = new Scene(engine);
+scene.clearColor = new Color4(0.018, 0.035, 0.06, 1);
+
+const camera = new ArcRotateCamera("ZORE-Isometric", -Math.PI / 4, 1.08, 42, new Vector3(0, 0, 1), scene);
+camera.attachControl(canvas, true);
+camera.lowerRadiusLimit = 19;
+camera.upperRadiusLimit = 65;
+camera.wheelPrecision = 38;
+camera.panningSensibility = 85;
+
+new HemisphericLight("ambient", new Vector3(0, 1, 0), scene).intensity = 0.85;
+const key = new DirectionalLight("key", new Vector3(-0.5, -1, -1), scene);
+key.position = new Vector3(12, 18, 24);
+key.intensity = 1.15;
+const glow = new GlowLayer("cyan-glow", scene);
+glow.intensity = 0.45;
+
+function material(name, hex, emissive = false, alpha = 1) {
+  const m = new StandardMaterial(name, scene);
+  m.diffuseColor = Color3.FromHexString(hex);
+  m.specularColor = new Color3(0.25, 0.35, 0.45);
+  m.alpha = alpha;
+  if (emissive) m.emissiveColor = Color3.FromHexString(hex);
+  return m;
+}
+const mats = {
+  ground: material("Obsidian floor", "#172737"),
+  floor: material("Department floor", "#344657"),
+  wall: material("Graphite wall", "#24394b"),
+  cyan: material("Neon cyan", "#12bdf4", true),
+  glass: material("Blue glass", "#26789b", true, 0.42),
+  desk: material("Walnut", "#79502f"),
+  seat: material("Seat", "#142b40"),
+  screen: material("Monitor glow", "#16aee8", true),
+  white: material("Porcelain", "#c9dce8")
+};
+
+function box(name, x, y, z, w, h, d, mat, pickInfo) {
+  const mesh = MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
+  mesh.position.set(x, y, z);
+  mesh.material = mat;
+  if (pickInfo) {
+    mesh.metadata = pickInfo;
+    mesh.isPickable = true;
+    mesh.actionManager = new ActionManager(scene);
+    mesh.actionManager.registerAction(new ExecuteCodeAction(ActionManager.OnPickTrigger, () => showInfo(pickInfo)));
+  }
+  return mesh;
+}
+function label(text, x, y, z, width = 3.6) {
+  const plane = MeshBuilder.CreatePlane("label-" + text.replace(/\W/g, "-"), { width, height: 0.62 }, scene);
+  plane.position.set(x, y, z);
+  plane.rotation.x = Math.PI / 2;
+  const tex = new DynamicTexture("label-texture", { width: 1024, height: 180 }, scene, false);
+  tex.hasAlpha = true;
+  const ctx = tex.getContext();
+  ctx.clearRect(0, 0, 1024, 180);
+  ctx.fillStyle = "#dff8ff";
+  ctx.font = "bold 66px Arial";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, 512, 90, 980);
+  tex.update();
+  const m = new StandardMaterial("label-mat", scene);
+  m.diffuseTexture = tex;
+  m.emissiveColor = new Color3(0.5, 0.8, 1);
+  m.opacityTexture = tex;
+  m.disableLighting = true;
+  plane.material = m;
+  return plane;
+}
+function showInfo(info) {
+  const panel = document.getElementById("office-info");
+  panel.innerHTML = "<strong>" + info.name + "</strong><span>" + info.description + "</span>";
+  panel.hidden = false;
+}
+box("campus-plinth", 0, -0.38, 0, 36, 0.55, 29, mats.ground);
+box("main-floor", 0, -0.12, 0, 33.5, 0.22, 26, mats.floor);
+
+const departments = [
+  ["PROGRAMMING", -11, 8, "Pengembangan aplikasi, sistem, dan otomasi."],
+  ["QA & AUTOMATION", -4, 8, "Pengujian kualitas dan pemeriksaan hasil kerja."],
+  ["UI / UX DESIGN", 4, 8, "Desain pengalaman pengguna dan design system."],
+  ["AI RESEARCH", 11, 8, "Riset model, prompt, dan kemampuan AI."],
+  ["CREATIVE STUDIO", -11, 1, "Produksi aset visual dan konsep kreatif."],
+  ["VIDEO PRODUCTION", -11, -6, "Produksi video, audio, dan media."],
+  ["INNOVATION LAB", 11, 1, "Pengembangan ide dan eksperimen produk."],
+  ["DATA & INFRA", 11, -6, "Data, server, integrasi, dan infrastruktur."],
+  ["OPERATIONS", -11, -10, "Koordinasi dan pemantauan operasional."],
+  ["HR & PEOPLE", -4, -10, "Pengelolaan profil dan kolaborasi karyawan."],
+  ["ADMINISTRATION", 4, -10, "Administrasi dan dokumentasi perusahaan."],
+  ["MEETING HUB", 11, -10, "Rapat, evaluasi, dan perencanaan tim."]
+];
+
+departments.forEach(([name, x, z, description], index) => {
+  const info = { name, description };
+  box("floor-" + index, x, 0.12, z, 4.8, 0.22, 3.7, mats.floor, info);
+  box("back-" + index, x, 0.92, z + 1.84, 4.8, 1.55, 0.13, mats.wall, info);
+  box("left-" + index, x - 2.4, 0.92, z, 0.13, 1.55, 3.7, mats.wall, info);
+  box("right-" + index, x + 2.4, 0.92, z, 0.13, 1.55, 3.7, mats.wall, info);
+  box("neon-" + index, x, 1.08, z - 1.84, 4.8, 0.07, 0.055, mats.cyan, info);
+  label(name, x, 1.82, z + 1.18, 4.1);
+  [-0.9, 0.9].forEach((dx, j) => {
+    box("desk-" + index + "-" + j, x + dx, 0.66, z - 0.35, 1.15, 0.12, 0.62, mats.desk);
+    box("monitor-" + index + "-" + j, x + dx, 1.05, z - 0.08, 0.58, 0.48, 0.10, mats.seat);
+    box("screen-" + index + "-" + j, x + dx, 1.06, z - 0.137, 0.46, 0.34, 0.015, mats.screen);
+    box("chair-" + index + "-" + j, x + dx, 0.48, z - 0.98, 0.48, 0.48, 0.46, mats.seat);
+    const body = MeshBuilder.CreateCapsule("avatar-body-" + index + "-" + j, { height: 0.85, radius: 0.18 }, scene);
+    body.position.set(x + dx, 0.95, z - 0.98);
+    body.material = mats.glass;
+    const head = MeshBuilder.CreateSphere("avatar-head-" + index + "-" + j, { diameter: 0.34, segments: 12 }, scene);
+    head.position.set(x + dx, 1.52, z - 0.98);
+    head.material = mats.white;
+  });
+});
+
+box("command-base", 0, 0.22, -0.5, 8, 0.38, 7.2, mats.ground, {
+  name: "COMMAND CENTER", description: "Pusat kendali dan pemantauan pekerjaan seluruh unit ZORE AI."
+});
+box("hologram-table", 0, 0.68, -0.7, 3.2, 0.28, 1.45, mats.glass);
+box("command-wall", 0, 1.62, 2.7, 6.7, 2.25, 0.16, mats.ground);
+for (let i = 0; i < 6; i++) box("command-screen-" + i, -2.75 + i * 1.1, 1.72, 2.59, 0.88, 1.25, 0.035, mats.screen);
+label("ZORE AI COMMAND CENTER", 0, 2.88, 2.52, 6.8);
+
+box("lobby-floor", 0, 0.12, -12.2, 7.4, 0.25, 2, mats.ground);
+box("reception", 0, 0.68, -12.35, 2.8, 0.72, 0.72, mats.desk);
+label("ZORE AI • LOBBY", 0, 1.35, -13.1, 4.8);
+
+box("mezzanine", 0, 3.05, 10.2, 13, 0.22, 3, mats.ground);
+box("glass-rail", 0, 3.55, 8.68, 12.8, 0.85, 0.08, mats.glass);
+box("meeting-table", 0, 3.48, 10.15, 4.2, 0.15, 1.1, mats.desk);
+label("STRATEGY GALLERY", 0, 4.05, 8.5, 4.4);
+
+[-14.2, 13].forEach(z => box("perimeter-light-" + z, 0, 0, z, 32, 0.045, 0.045, mats.cyan));
+[-16.5, 16.5].forEach(x => box("perimeter-light-" + x, x, 0, 0, 0.045, 0.045, 27, mats.cyan));
+
+engine.runRenderLoop(() => scene.render());
+window.addEventListener("resize", () => engine.resize());
+window.addEventListener("beforeunload", () => { scene.dispose(); engine.dispose(); });
