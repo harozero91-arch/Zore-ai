@@ -478,7 +478,7 @@ async function dispatchVideoProductionTask(t: Task, emp: Employee, designBrief: 
   const taskText = (t.title + ' ' + t.instructions + ' ' + designBrief).toLowerCase();
   const is2D = /\b2d\b|dua dimensi|2 dimensi/.test(taskText);
   const isKrita = /\bkrita\b|ilustrasi digital|digital painting|lukisan digital|gambar vektor berurutan/.test(taskText);
-  const engine = isKrita ? 'krita' : (!is2D && /\bblender\b|\b3d\b|model(?:ing)? 3d|animasi 3d/.test(taskText) ? 'blender' : 'pillow');
+  const engine = !is2D && isKrita ? 'krita' : (!is2D && /\\bblender\\b|\\b3d\\b|model(?:ing)? 3d|animasi 3d/.test(taskText) ? 'blender' : 'pillow');
   const durationMatch = taskText.match(/(\d{1,3})\s*(?:detik|seconds?|secs?)/);
   const duration = Math.max(1, Math.min(120, Number(durationMatch?.[1] || 8)));
   const fps = 24;
