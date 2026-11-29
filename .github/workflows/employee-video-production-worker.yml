@@ -1,0 +1,274 @@
+name: ZORE AI Video Production MP4
+run-name: ZORE VIDEO ${{ inputs.task_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_name:
+        description: "Judul tugas beserta metadata task/version ZORE"
+        required: true
+        type: string
+      employee:
+        description: "Karyawan produksi"
+        required: true
+        type: string
+      production_engine:
+        description: "Mesin produksi"
+        required: true
+        type: choice
+        options:
+          - blender
+          - pillow
+      production_script:
+        description: "Skrip produksi Python Blender atau Pillow"
+        required: true
+        type: string
+      duration_seconds:
+        description: "Durasi target video dalam detik"
+        required: true
+        default: "8"
+        type: string
+      fps:
+        description: "Frame per detik"
+        required: true
+        default: "24"
+        type: string
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: zore-video-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  produce-mp4:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Blender, FFmpeg and Python dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y blender ffmpeg python3 python3-pip python3-venv
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install Pillow
+          blender --version | head -n 1
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
+      - name: Prepare task metadata and production script
+        env:
+          TASK_NAME: ${{ inputs.task_name }}
+          EMPLOYEE: ${{ inputs.employee }}
+          ENGINE: ${{ inputs.production_engine }}
+          SCRIPT: ${{ inputs.production_script }}
+          DURATION: ${{ inputs.duration_seconds }}
+          FPS: ${{ inputs.fps }}
+        run: |
+          set -euo pipefail
+          .venv/bin/python - <<'PY'
+          import os, re, json, pathlib
+          raw = os.environ.get("TASK_NAME", "")
+          task = re.search(r"ZORE_TASK_ID:([0-9a-fA-F-]{36})", raw)
+          version = re.search(r"ZORE_VERSION:(\d+)", raw)
+          if not task or not version:
+              raise SystemExit("task_id/version ZORE tidak ditemukan.")
+          script = os.environ.get("SCRIPT", "")
+          if not script.strip() or len(script) > 30000:
+              raise SystemExit("Skrip produksi kosong atau melebihi 30.000 karakter.")
+          engine = os.environ.get("ENGINE", "")
+          if engine not in ("blender", "pillow"):
+              raise SystemExit("Mesin produksi harus blender atau pillow.")
+          duration = int(os.environ.get("DURATION", "8"))
+          fps = int(os.environ.get("FPS", "24"))
+          if not 1 <= duration <= 120 or not 12 <= fps <= 60:
+              raise SystemExit("Durasi/FPS di luar batas yang didukung (1-120 detik, 12-60 fps).")
+          clean = re.sub(r"\s*\[ZORE_(?:TASK_ID|VERSION):[^]]+\]", "", raw).strip()
+          pathlib.Path("output").mkdir(exist_ok=True)
+          pathlib.Path("output/production.py").write_text(script, encoding="utf-8")
+          pathlib.Path("task-meta.json").write_text(json.dumps({
+              "task_id": task.group(1), "version": int(version.group(1)),
+              "task_name": clean, "employee": os.environ.get("EMPLOYEE", ""),
+              "engine": engine, "duration_seconds": duration, "fps": fps
+          }, ensure_ascii=False, indent=2), encoding="utf-8")
+          pathlib.Path("task-info.txt").write_text(
+              f"Tugas: {clean}\nKaryawan: {os.environ.get('EMPLOYEE','')}\n"
+              f"Mesin: {engine}\nDurasi target: {duration} detik\nFPS: {fps}\n",
+              encoding="utf-8")
+          PY
+
+      - name: Render animation with Blender
+        if: inputs.production_engine == 'blender'
+        env:
+          ZORE_OUTPUT_DIR: ${{ github.workspace }}/output
+        run: |
+          set -euo pipefail
+          mkdir -p output/frames
+          blender --background --python output/production.py 2>&1 | tee output/render.log
+          test -n "$(find output/frames -type f -name '*.png' -print -quit)" || {
+            echo "Blender tidak menghasilkan frame PNG. MP4 tidak akan dibuat." | tee -a output/render.log
+            exit 1
+          }
+          test -n "$(find output -maxdepth 1 -type f -name '*.blend' -print -quit)" || {
+            echo "File proyek .blend tidak dibuat." | tee -a output/render.log
+            exit 1
+          }
+
+      - name: Render animation with Pillow
+        if: inputs.production_engine == 'pillow'
+        env:
+          ZORE_OUTPUT_DIR: ${{ github.workspace }}/output
+        run: |
+          set -euo pipefail
+          mkdir -p output/frames
+          .venv/bin/python output/production.py 2>&1 | tee output/render.log
+          test -n "$(find output/frames -type f -name '*.png' -print -quit)" || {
+            echo "Pillow tidak menghasilkan frame PNG. MP4 tidak akan dibuat." | tee -a output/render.log
+            exit 1
+          }
+
+      - name: Normalize frames, encode MP4 and create preview/project package
+        id: encode
+        run: |
+          set -euo pipefail
+          .venv/bin/python - <<'PY'
+          from pathlib import Path
+          from PIL import Image, ImageOps, ImageDraw
+          import json, subprocess, shutil, zipfile, os, re
+          out = Path("output")
+          meta = json.loads(Path("task-meta.json").read_text())
+          fps, duration = meta["fps"], meta["duration_seconds"]
+          expected = fps * duration
+          candidates = sorted((out / "frames").glob("*.png"))
+          if len(candidates) < expected:
+              raise SystemExit(f"Frame tidak cukup: {len(candidates)}; wajib {expected} untuk {duration}s @ {fps}fps.")
+          normalized = out / "normalized"
+          normalized.mkdir(exist_ok=True)
+          for p in normalized.iterdir():
+              if p.is_file(): p.unlink()
+          for i, source in enumerate(candidates[:expected]):
+              with Image.open(source) as im:
+                  im.verify()
+              with Image.open(source) as im:
+                  frame = ImageOps.fit(im.convert("RGB"), (1280, 720))
+                  frame.save(normalized / f"frame_{i:06d}.png", optimize=True)
+          mp4 = out / "video.mp4"
+          subprocess.run([
+              "ffmpeg", "-hide_banner", "-y", "-framerate", str(fps),
+              "-i", str(normalized / "frame_%06d.png"), "-frames:v", str(expected),
+              "-t", str(duration), "-an", "-c:v", "libx264", "-preset", "medium",
+              "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(mp4)
+          ], check=True)
+          preview = out / "preview.gif"
+          subprocess.run([
+              "ffmpeg", "-hide_banner", "-y", "-i", str(mp4),
+              "-vf", "fps=8,scale=640:-1:flags=lanczos", "-loop", "0", str(preview)
+          ], check=True)
+          thumbs = []
+          for i in range(0, expected, max(1, expected // 12)):
+              p = normalized / f"frame_{i:06d}.png"
+              with Image.open(p) as im:
+                  tile = ImageOps.fit(im.convert("RGB"), (320, 180))
+              canvas = Image.new("RGB", (340, 210), "white")
+              canvas.paste(tile, (10, 5))
+              ImageDraw.Draw(canvas).text((10, 188), f"Frame {i}", fill="black")
+              thumbs.append(canvas)
+          cols = 3
+          rows = (len(thumbs) + cols - 1) // cols
+          sheet = Image.new("RGB", (cols * 340, rows * 210), (230,230,230))
+          for i, tile in enumerate(thumbs): sheet.paste(tile, ((i%cols)*340, (i//cols)*210))
+          sheet.save(out / "storyboard.png")
+          (out / "animation.json").write_text(json.dumps({
+              **meta, "frame_count": expected, "resolution": "1280x720",
+              "video_file": "video.mp4", "preview_file": "preview.gif"
+          }, ensure_ascii=False, indent=2))
+          project = out / "project-assets.zip"
+          with zipfile.ZipFile(project, "w", zipfile.ZIP_DEFLATED) as z:
+              for name in ["production.py", "animation.json", "storyboard.png"]:
+                  z.write(out / name, arcname=name)
+              for p in out.glob("*.blend"):
+                  z.write(p, arcname=p.name)
+          print(f"Encoded {expected} frames to {mp4} and project package {project}")
+          PY
+
+      - name: Validate MP4 container, codec, duration, resolution and full decode
+        id: validate
+        run: |
+          set -euo pipefail
+          .venv/bin/python - <<'PY'
+          from pathlib import Path
+          import json, subprocess
+          out = Path("output")
+          mp4 = out / "video.mp4"
+          if not mp4.is_file() or mp4.stat().st_size < 1024:
+              raise SystemExit("MP4 tidak tersedia atau ukurannya tidak valid.")
+          probe = json.loads(subprocess.check_output([
+              "ffprobe", "-v", "error", "-show_format", "-show_streams", "-of", "json", str(mp4)
+          ], text=True))
+          video = next((s for s in probe.get("streams", []) if s.get("codec_type") == "video"), None)
+          if not video:
+              raise SystemExit("Stream video tidak ditemukan dalam file MP4.")
+          fmt = probe.get("format", {})
+          names = str(fmt.get("format_name", ""))
+          codec = str(video.get("codec_name", ""))
+          duration = float(fmt.get("duration", 0) or 0)
+          width, height = int(video.get("width", 0)), int(video.get("height", 0))
+          if "mp4" not in names:
+              raise SystemExit("Container tidak terdeteksi sebagai MP4: " + names)
+          if codec not in ("h264", "hevc", "av1", "mpeg4"):
+              raise SystemExit("Codec video tidak didukung: " + codec)
+          if duration <= 0 or width <= 0 or height <= 0:
+              raise SystemExit("Durasi atau resolusi video tidak valid.")
+          decode = subprocess.run(["ffmpeg", "-v", "error", "-i", str(mp4), "-f", "null", "-"],
+                                  capture_output=True, text=True)
+          if decode.returncode != 0:
+              raise SystemExit("Full video decode gagal: " + decode.stderr[-2000:])
+          report = {
+              "valid": True, "container": names, "codec": codec,
+              "duration_seconds": duration, "width": width, "height": height,
+              "size_bytes": mp4.stat().st_size, "fps": video.get("r_frame_rate"),
+              "decode_check": True, "playable": True
+          }
+          (out / "video-qa-report.json").write_text(json.dumps(report, indent=2))
+          print(json.dumps(report))
+          PY
+
+      - name: Upload MP4, preview, project files and QA report
+        uses: actions/upload-artifact@v4
+        with:
+          name: zore-video-${{ github.run_number }}
+          path: |
+            output/video.mp4
+            output/preview.gif
+            output/storyboard.png
+            output/project-assets.zip
+            output/production.py
+            output/animation.json
+            output/video-qa-report.json
+            output/render.log
+            task-info.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Publish validated video to task branch
+        run: |
+          set -euo pipefail
+          TASK_ID=$(.venv/bin/python -c "import json;print(json.load(open('task-meta.json'))['task_id'])")
+          VERSION=$(.venv/bin/python -c "import json;print(json.load(open('task-meta.json'))['version'])")
+          BRANCH="zore-video-$TASK_ID-v$VERSION"
+          TARGET="public/work-results/$TASK_ID/v$VERSION"
+          mkdir -p "$TARGET"
+          cp output/video.mp4 output/preview.gif output/storyboard.png output/project-assets.zip output/production.py output/animation.json output/video-qa-report.json "$TARGET/"
+          cp task-info.txt "$TARGET/"
+          git config user.name "zore-ai-build[bot]"
+          git config user.email "zore-ai-build[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add "$TARGET"
+          git commit -m "Publish validated ZORE AI MP4 $TASK_ID v$VERSION"
+          git push origin "HEAD:refs/heads/$BRANCH"
