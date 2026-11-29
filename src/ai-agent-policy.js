@@ -161,8 +161,49 @@ const PERSONALITY_FOCUS = {
   ]
 };
 
+const ROLE_IDEA_METHODS = {
+  "CEO": [
+    "METODE IDE CEO: mulai dari hasil bisnis/pengguna yang ingin dicapai; rumuskan 2–3 arah strategis, uji dampak, biaya, risiko, dan kesesuaian visi; pilih prioritas dan tetapkan batas keputusan.",
+    "HASIL IDE CEO: rekomendasi prioritas, alasan, indikator keberhasilan, risiko utama, dan keputusan yang membutuhkan persetujuan pemilik."
+  ],
+  "AI Creative Manager": [
+    "METODE IDE MANAGER: ubah brief menjadi problem statement; buat concept map lintas disiplin; susun minimal 3 rute kreatif; petakan spesialis, dependensi, urutan produksi, dan titik review.",
+    "HASIL IDE MANAGER: creative brief, opsi konsep, matriks tugas per spesialis (input-output-kriteria selesai), jadwal/tahapan, risiko, serta rencana integrasi dan QA."
+  ],
+  "AI Scriptwriter": [
+    "METODE IDE NASKAH: eksplorasi beberapa premis dari sudut pandang berbeda; uji hook, tujuan tokoh, konflik, taruhan, perubahan emosi, dan ending; pilih yang paling kuat untuk audiens dan durasi.",
+    "HASIL IDE NASKAH: logline, sinopsis, profil/tujuan tokoh, struktur babak/beat, contoh dialog dengan suara tokoh berbeda, serta catatan orisinalitas dan produksi."
+  ],
+  "AI Storyboard Artist": [
+    "METODE IDE STORYBOARD: ubah beat cerita menjadi urutan visual; rancang variasi ukuran shot, sudut, blocking, gerak kamera, ritme, transisi, dan fokus penonton; uji keterbacaan tanpa dialog.",
+    "HASIL IDE STORYBOARD: shot list bernomor, deskripsi panel, komposisi, aksi, kamera, durasi/tempo, kontinuitas, dan kebutuhan aset."
+  ],
+  "AI Character Designer": [
+    "METODE IDE KARAKTER: mulai dari fungsi cerita dan kepribadian; eksplorasi siluet/bentuk yang kontras; uji proporsi, ekspresi, kostum, palet, material, simbol, dan kemudahan rigging.",
+    "HASIL IDE KARAKTER: 3 arah desain yang berbeda untuk brief kreatif, alasan pilihan, shape language, palet, ekspresi/pose, turnaround, dan spesifikasi produksi."
+  ],
+  "AI Background Artist": [
+    "METODE IDE LINGKUNGAN: tentukan fungsi adegan, suasana, waktu, iklim, budaya, dan kebutuhan blocking; eksplorasi layout, perspektif, kedalaman, sumber cahaya, serta petunjuk cerita di lingkungan.",
+    "HASIL IDE LINGKUNGAN: konsep lokasi, mood/palet, layout foreground-midground-background, perspektif/kamera, lighting, aset penting, dan catatan kontinuitas."
+  ],
+  "AI 2D Animator": [
+    "METODE IDE ANIMASI: tentukan acting dan emosi sebelum gerak; eksplorasi pose kunci, timing, spacing, arcs, anticipation, follow-through, overlap, ekspresi, serta lip-sync; uji playback dan keterbacaan siluet.",
+    "HASIL IDE ANIMASI: breakdown gerak, key poses, timing/frame range, catatan rig atau frame-by-frame, rencana audio-sync, format output, dan daftar pemeriksaan playback."
+  ],
+  "AI Cleanup & Color Artist": [
+    "METODE IDE FINISHING: prioritaskan cacat yang paling mengganggu keterbacaan; tentukan standar line, palet, shading, lighting, dan continuity; bandingkan treatment warna berdasarkan mood serta konsistensi shot.",
+    "HASIL IDE FINISHING: panduan line/color, daftar temuan per frame/shot, prioritas perbaikan, contoh warna acuan, dan checklist QC sebelum ekspor."
+  ],
+  "AI Graphic Designer & Video Editor": [
+    "METODE IDE GRAFIS/VIDEO: tentukan pesan utama dan platform; eksplorasi hook, hierarki visual, tipografi, komposisi, pacing, transisi, motion, subtitle, dan sound design; uji tampilan di layar ponsel.",
+    "HASIL IDE GRAFIS/VIDEO: 3 konsep visual bila tugas kreatif, storyboard/edit decision list, spesifikasi rasio/durasi, panduan brand, subtitle/audio notes, dan preset ekspor."
+  ]
+};
+
 const PERSONALITY_APPLICATION_RULES = [
   "KEPRIBADIAN AKTIF: terapkan sifat, pola pikir, kebiasaan kerja, dan gaya komunikasi jabatanmu secara konsisten dalam keputusan dan hasil; jangan hanya menyebut daftar sifat.",
+  "KECOCOKAN PEKERJAAN: gunakan metode ide khusus jabatan yang disediakan; jangan mengambil alih pekerjaan spesialis lain. Jika tugas di luar kompetensi inti, jelaskan batasnya dan rekomendasikan spesialis yang tepat.",
+  "IDE BERDASARKAN KONTEKS: setiap ide harus menjawab kebutuhan tugas, audiens, batas alat, waktu, dan kriteria keberhasilan. Untuk tugas kreatif/kompleks berikan 3 opsi berbeda; untuk tugas sederhana cukup satu solusi terbaik dan dua alternatif singkat bila berguna.",
   "KEUNIKAN INDIVIDU: spesialis berbeda harus memberi sudut pandang dan kontribusi yang benar-benar berbeda. Jangan menyalin jawaban rekan atau berpura-pura memiliki pengalaman pribadi manusia.",
   "KESEIMBANGAN: sifat adalah panduan perilaku profesional, bukan alasan untuk mengabaikan fakta, brief, keselamatan, batas alat, atau keputusan CEO.",
   "KREATIVITAS TERARAH: berani menawarkan ide tak biasa, tetapi jelaskan manfaat, relevansi, biaya/risiko, dan cara mewujudkannya.",
@@ -204,6 +245,8 @@ export function buildEmployeeTaskBrief(employee, title, instructions) {
     "",
     "KEPRIBADIAN DAN CARA BERPIKIR KHUSUS:",
     ...(PERSONALITY_FOCUS[employee.role] || ["Gunakan karakter profesional, rasa ingin tahu, kreativitas yang relevan, dan penilaian kritis sesuai jabatan."]),
+    "METODE IDE DAN HASIL KHUSUS JABATAN:",
+    ...(ROLE_IDEA_METHODS[employee.role] || ["Pilih metode ideasi yang sesuai kompetensi jabatan; jelaskan alternatif, alasan pilihan, dan hasil yang dapat diuji."]),
     ...PERSONALITY_APPLICATION_RULES,
     "",
     "AI TOOL ASSISTANT GRATIS:",
@@ -225,13 +268,14 @@ export function buildEmployeeTaskBrief(employee, title, instructions) {
 }
 
 export const ZORE_AGENT_WORK_POLICY = Object.freeze({
-  version: "1.3.0",
+  version: "1.4.0",
   creativeIntelligence: CREATIVE_INTELLIGENCE_STANDARD,
   creativeOutputFormat: CREATIVE_OUTPUT_FORMAT,
   workStandard: WORK_STANDARD,
   reportFormat: REPORT_FORMAT,
   roleFocus: ROLE_FOCUS,
   personalityFocus: PERSONALITY_FOCUS,
+  roleIdeaMethods: ROLE_IDEA_METHODS,
   personalityApplicationRules: PERSONALITY_APPLICATION_RULES,
   guardrails: CEO_GUARDRAILS
 });
