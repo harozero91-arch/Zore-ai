@@ -54,13 +54,15 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y blender ffmpeg python3 python3-pip python3-venv
+          sudo apt-get install -y blender ffmpeg inkscape krita python3 python3-pip python3-venv
           python3 -m venv .venv
           .venv/bin/python -m pip install --upgrade pip
           .venv/bin/python -m pip install Pillow
           blender --version | head -n 1
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
+          inkscape --version | head -n 1
+          krita --version | head -n 1
 
       - name: Prepare task metadata and production script
         env:
@@ -159,12 +161,21 @@ jobs:
                   frame = ImageOps.fit(im.convert("RGB"), (1280, 720))
                   frame.save(normalized / f"frame_{i:06d}.png", optimize=True)
           mp4 = out / "video.mp4"
-          subprocess.run([
+          command = [
               "ffmpeg", "-hide_banner", "-y", "-framerate", str(fps),
-              "-i", str(normalized / "frame_%06d.png"), "-frames:v", str(expected),
-              "-t", str(duration), "-an", "-c:v", "libx264", "-preset", "medium",
-              "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(mp4)
-          ], check=True)
+              "-i", str(normalized / "frame_%06d.png")
+          ]
+          audio = out / "audio.wav"
+          if audio.is_file() and audio.stat().st_size > 44:
+              command += ["-i", str(audio), "-frames:v", str(expected), "-t", str(duration),
+                          "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+                          "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k",
+                          "-shortest", "-movflags", "+faststart", str(mp4)]
+          else:
+              command += ["-frames:v", str(expected), "-t", str(duration), "-an",
+                          "-c:v", "libx264", "-preset", "medium", "-crf", "20",
+                          "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(mp4)]
+          subprocess.run(command, check=True)
           preview = out / "preview.gif"
           subprocess.run([
               "ffmpeg", "-hide_banner", "-y", "-i", str(mp4),
@@ -264,7 +275,7 @@ jobs:
           BRANCH="zore-video-$TASK_ID-v$VERSION"
           TARGET="public/work-results/$TASK_ID/v$VERSION"
           mkdir -p "$TARGET"
-          cp output/video.mp4 output/preview.gif output/storyboard.png output/project-assets.zip output/production.py output/animation.json output/video-qa-report.json "$TARGET/"
+          cp output/video.mp4 output/preview.gif output/storyboard.png output/project-assets.zip output/production.py output/animation.json output/video-qa-report.json "$TARGET/"\n          if [ -f output/audio.wav ]; then cp output/audio.wav "$TARGET/"; fi
           cp task-info.txt "$TARGET/"
           git config user.name "zore-ai-build[bot]"
           git config user.email "zore-ai-build[bot]@users.noreply.github.com"
