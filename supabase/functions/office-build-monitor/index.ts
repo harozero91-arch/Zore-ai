@@ -24,7 +24,8 @@ async function importVideoProductionArtifacts(build: any, run: any) {
     { path:'project-assets.zip', type:'application/zip' },
     { path:'production.py', type:'text/x-python' },
     { path:'animation.json', type:'application/json' },
-    { path:'video-qa-report.json', type:'application/json' },\n    { path:'audio.wav', type:'audio/wav', optional:true },
+    { path:'video-qa-report.json', type:'application/json' },
+    { path:'audio.wav', type:'audio/wav', optional:true },
   ];
   const files: any[] = [];
   for (const spec of specs) {
