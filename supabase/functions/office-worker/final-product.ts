@@ -1,4 +1,5 @@
 import JSZip from 'npm:jszip@3.10.1';
+import { PDFDocument, StandardFonts, rgb } from 'npm:pdf-lib@1.17.1';
 export type OutputContract = {
   requested_format:string; final_filename:string; primary_extension:string; primary_content_type:string;
 };
@@ -29,7 +30,37 @@ function safePath(value:string){
   if(!path||path.split('/').some(p=>!p||p==='.'||p==='..')||path.includes('\0'))throw new Error('Path arsip tidak aman: '+value);
   return path;
 }
-export async function buildPrimaryProduct(contract:OutputContract,files:OutputFile[]){
+
+async function createPdfFromText(text:string,title:string){
+  if(!text.trim())throw new Error('Isi dokumen PDF kosong.');
+  const pdf=await PDFDocument.create();
+  pdf.setTitle(title.slice(0,200));
+  pdf.setCreator('ZORE AI Final Product Coordinator');
+  const regular=await pdf.embedFont(StandardFonts.Helvetica);
+  const bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+  const margin=48,pageWidth=595.28,pageHeight=841.89,fontSize=10.5,lineHeight=15;
+  let page=pdf.addPage([pageWidth,pageHeight]),y=pageHeight-margin;
+  const safe=(value:string)=>value.normalize('NFKD').replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2013\u2014]/g,'-').replace(/\u2022/g,'-').replace(/[^\x20-\x7E]/g,' ');
+  for(let paragraph of safe(text).split(/\r?\n/)){
+    paragraph=paragraph.trim();
+    if(!paragraph){y-=lineHeight/2;continue;}
+    const isHeading=/^#{1,3}\s/.test(paragraph);
+    paragraph=paragraph.replace(/^#{1,6}\s*/,'').replace(/\*\*(.*?)\*\*/g,'$1').replace(/\*(.*?)\*/g,'$1');
+    const font=isHeading?bold:regular,size=isHeading?13:fontSize,maxWidth=pageWidth-margin*2;
+    let line='';
+    for(const word of paragraph.split(/\s+/)){
+      const candidate=line?line+' '+word:word;
+      if(font.widthOfTextAtSize(candidate,size)>maxWidth&&line){
+        if(y<margin+lineHeight){page=pdf.addPage([pageWidth,pageHeight]);y=pageHeight-margin;}
+        page.drawText(line,{x:margin,y,size,font,color:rgb(0.12,0.14,0.18)});y-=lineHeight;line=word;
+      }else line=candidate;
+    }
+    if(line){if(y<margin+lineHeight){page=pdf.addPage([pageWidth,pageHeight]);y=pageHeight-margin;}page.drawText(line,{x:margin,y,size,font,color:rgb(0.12,0.14,0.18)});y-=lineHeight;}
+  }
+  return new Uint8Array(await pdf.save());
+}
+
+export async function buildPrimaryProduct(contract:OutputContract,files:OutputFile[],fallbackText=''){
   const ext=String(contract.primary_extension||'').toLowerCase();
   const expectedMime=mimeByExt[ext];
   if(!expectedMime||contract.primary_content_type!==expectedMime)throw new Error('Kontrak format utama tidak didukung atau MIME tidak cocok.');
@@ -49,6 +80,11 @@ export async function buildPrimaryProduct(contract:OutputContract,files:OutputFi
     return {data,file_name:contract.final_filename,content_type:expectedMime,kind:'project-archive',file_count:names.size};
   }
   const candidate=files.find(f=>String(f.path||'').toLowerCase().endsWith('.'+ext)&&typeof f.content_base64==='string');
+  if(!candidate&&ext==='pdf'&&fallbackText.trim()){
+    const data=await createPdfFromText(fallbackText,contract.final_filename);
+    signature(ext,data);
+    return {data,file_name:contract.final_filename,content_type:expectedMime,kind:'generated-pdf-document',file_count:1};
+  }
   if(!candidate)throw new Error('File biner produk utama .'+ext+' tidak diserahkan. Laporan atau source teks tidak boleh menggantikannya.');
   const data=decodeBase64(candidate.content_base64!);
   signature(ext,data);
