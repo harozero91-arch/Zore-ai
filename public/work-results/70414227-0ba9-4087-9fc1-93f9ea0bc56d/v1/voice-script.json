@@ -1,0 +1,59 @@
+{
+  "language": "id-ID",
+  "segments": [
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "Di antara riuh bising kota, ada satu ritme yang tak pernah berdusta.",
+      "start_time_seconds": 0,
+      "emotion": "calm",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "Langkah demi langkah,",
+      "start_time_seconds": 5,
+      "emotion": "focused",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "kita menempa takdir di atas aspal dingin.",
+      "start_time_seconds": 10,
+      "emotion": "energetic",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "Bukan tentang seberapa cepat kau berlari...",
+      "start_time_seconds": 15,
+      "emotion": "dramatic",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "tapi seberapa dalam kau meninggalkan jejak.",
+      "start_time_seconds": 22,
+      "emotion": "inspiring",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "Adidas. Temukan duniamu.",
+      "start_time_seconds": 25,
+      "emotion": "confident",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "task_id": "70414227-0ba9-4087-9fc1-93f9ea0bc56d",
+  "version": 1,
+  "task_name": "Rendering Visual, Kompilasi, dan Ekspor MP4",
+  "employee": "Fajar Nugroho — AI Visual Reverse Engineer & Code Specialist",
+  "engine": "pillow",
+  "duration_seconds": 30,
+  "fps": 24,
+  "frame_count": 720,
+  "resolution": "1280x720",
+  "video_file": "video.mp4",
+  "preview_file": "preview.gif"
+}
