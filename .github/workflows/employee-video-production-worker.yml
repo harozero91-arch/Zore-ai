@@ -121,6 +121,11 @@ jobs:
           engine = os.environ.get("ENGINE", "")
           if engine not in ("blender", "pillow", "krita"):
               raise SystemExit("Mesin produksi harus blender, pillow, atau krita.")
+          # Normalize AI-generated output path placeholders for Krita.
+          if engine == "krita":
+              output_dir = str(pathlib.Path("output").resolve())
+              script = script.replace("ZORE_OUTPUT_DIR", output_dir)
+              compile(script, "production.py", "exec")
           duration = int(os.environ.get("DURATION", "8"))
           fps = int(os.environ.get("FPS", "24"))
           if not 1 <= duration <= 120 or not 12 <= fps <= 60:
