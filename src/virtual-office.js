@@ -444,13 +444,8 @@ staffList?.addEventListener("click", event => {
   const button = event.target.closest("[data-office-employee]");
   if (!button) return;
   const idx = Number(button.dataset.officeEmployee);
-  const task = employeeTasks.get(idx);
-  const name = employeeNames.get(idx) || "Karyawan";
-  officeInfoPanel.hidden = false;
-  officeInfoPanel.querySelector("strong").textContent = name;
-  officeInfoPanel.querySelector("span").textContent = task
-    ? `${statusText[task.status] || task.status} · ${task.title || "Tugas aktif"} · progres ${Math.round(Number(task.progress || 0))}%`
-    : "Tidak ada tugas aktif saat ini.";
+  const actor = avatarActors.find(item => item.employeeIdx === idx);
+  if (actor) showEmployee(actor);
   setDrawer(false);
 });
 loadOfficeWorkforce();
@@ -473,6 +468,22 @@ scene.onBeforeRenderObservable.add(() => {
   const now=performance.now();
   const dt=Math.min((now-previousFrame)/1000,0.05); previousFrame=now;
   updateLivingEmployees(dt,now);
+});
+document.getElementById("office-talk-to-employee")?.addEventListener("click",()=>{
+  const actor=window.selectedOfficeActor;
+  if(!actor)return;
+  const partner=avatarActors.filter(item=>item!==actor&&!item.conversation).sort((a,b)=>Vector3.Distance(actor.root.position,a.root.position)-Vector3.Distance(actor.root.position,b.root.position))[0];
+  if(partner){pendingPair=null;activePair=null;beginConversation(actor,partner);}
+  const feed=document.getElementById("office-social-feed");
+  if(feed)feed.textContent=partner?actor.name+" mengajak "+partner.name+" berbicara.":"Belum ada rekan yang tersedia untuk diajak bicara.";
+});
+document.getElementById("office-call-employee")?.addEventListener("click",()=>{
+  const actor=window.selectedOfficeActor;
+  if(!actor)return;
+  if(actor.conversation)endConversation();
+  actor.target=new Vector3(0,0.12,-6.2);actor.activity="walking to command center";
+  actor.emotion="antusias";
+  if(officeInfoPanel)officeInfoPanel.hidden=true;
 });
 window.addEventListener("beforeunload", () => {
   if (workforceChannel && supabase) supabase.removeChannel(workforceChannel);
