@@ -46,8 +46,8 @@ for path in files:
     animation_names=[item.get('name',f'animation-{i+1}') for i,item in enumerate(animations)]
     channel_count=sum(len(item.get('channels',[])) for item in animations)
     rows.append((path.name,len(data),len(nodes),len(meshes),primitives,len(skins),len(animations),channel_count,', '.join(animation_names)))
-print("| Employee GLB | Size (bytes) | Nodes | Meshes | Primitives | Skins | Animations |")
-print("|---|---:|---:|---:|---:|---:|---:|")
+print("| Employee GLB | Size (bytes) | Nodes | Meshes | Primitives | Skins | Animations | Channels | Clip names |")
+print("|---|---:|---:|---:|---:|---:|---:|---:|---|")
 for row in rows:
     print("| "+" | ".join(map(str,row))+" |")
 print()
