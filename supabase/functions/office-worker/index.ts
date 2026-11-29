@@ -130,7 +130,8 @@ async function startPipeline(t: Task, manager: Employee, staff: Employee[], work
   const preferred = staff.find(e => e.idx === t.employee_idx && e.idx > 1);
   const prompt = `TUGAS PEMILIK: ${t.title}\nINSTRUKSI: ${t.instructions || '(tidak ada)'}\nSPESIALIS PRIORITAS PILIHAN PEMILIK: ${preferred ? `${preferred.name} (${preferred.role})` : 'Tidak ditentukan; pilih berdasarkan keahlian.'}\nKARYAWAN YANG TERSEDIA:\n${JSON.stringify(roster)}\nBuat urutan kerja yang paling relevan. Jika ini tugas naskah/cerita/video/konten, rancang Creative Room dengan tahap konsep multi-ide, penulisan naskah, kritik silang/editor, revisi penulis, lalu pemeriksaan akhir manajer (maksimal 5 spesialis). Minimal 3 spesialis jika roster memungkinkan. Setiap tahap harus memakai hasil tahap sebelumnya dan menyebutkan deliverable konkret. Jika spesialis prioritas sesuai, tempatkan pada tahap pertama.`;
   const raw = await askGemini(system, prompt, manager);
-  const creativeWritingTask = /naskah|skenario|script|storytelling|cerita|dialog|copywriting|iklan|konten video|film pendek|short film|youtube|reels|tiktok|narasi/i.test(t.title + ' ' + t.instructions);\n  const plan = buildPlan(raw, staff, creativeWritingTask);
+  const creativeWritingTask = /naskah|skenario|script|storytelling|cerita|dialog|copywriting|iklan|konten video|film pendek|short film|youtube|reels|tiktok|narasi/i.test(t.title + ' ' + t.instructions);
+  const plan = buildPlan(raw, staff, creativeWritingTask);
   const managerContent = `RINGKASAN RENCANA: ${plan.summary}\n\nALUR SERAH-TERIMA:\n${plan.stages.map((s: any, i: number) => `${i + 1}. ${staff.find(e => e.idx === s.employee_idx)?.name ?? 'Karyawan'} — ${s.title}: ${s.instructions}`).join('\n')}\n\nTugas sudah dibagi. Setiap tahap baru akan dimulai setelah tahap sebelumnya menyerahkan hasil.`;
   const { data: chainId, error } = await db.rpc('office_start_task_chain', {
     p_task: t.id, p_worker: workerId, p_plan: plan.stages,
