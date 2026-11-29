@@ -247,6 +247,45 @@ jobs:
           print(json.dumps(report,ensure_ascii=False))
           PY
 
+      - name: PEMROSESAN AUDIO OTOMATIS (NOISE REDUCTION & LOUDNESS)
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ ! -s output/audio.wav ]; then
+            echo "Audio tidak tersedia; pemrosesan audio dilewati."
+            exit 0
+          fi
+          mkdir -p output
+          ffmpeg -hide_banner -y -i output/audio.wav \
+            -af "highpass=f=70,afftdn=nf=-30,loudnorm=I=-16:TP=-1.5:LRA=11" \
+            -ar 48000 -ac 2 -c:a pcm_s16le output/audio-mastered.wav
+          test -s output/audio-mastered.wav
+          ffprobe -v error -show_entries stream=codec_type,sample_rate,channels -show_entries format=duration -of json output/audio-mastered.wav > output/audio-mastered-probe.json
+          .venv/bin/python - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("output/audio-mastered-probe.json")
+          data = json.loads(p.read_text())
+          audio = next((s for s in data.get("streams", []) if s.get("codec_type") == "audio"), None)
+          duration = float(data.get("format", {}).get("duration", 0) or 0)
+          if not audio or duration <= 0 or audio.get("sample_rate") != "48000":
+              raise SystemExit("Validasi audio hasil pemrosesan gagal.")
+          Path("output/audio-processing-report.json").write_text(json.dumps({
+              "engine": "FFmpeg audio filters",
+              "noise_reduction": "afftdn (gentle)",
+              "high_pass_hz": 70,
+              "loudness_target_lufs": -16,
+              "true_peak_limit_dbtp": -1.5,
+              "sample_rate": 48000,
+              "channels": audio.get("channels"),
+              "duration_seconds": duration,
+              "output": "audio-mastered.wav",
+              "validated": True
+          }, ensure_ascii=False, indent=2))
+          PY
+          mv output/audio-mastered.wav output/audio.wav
+          echo "Audio dibersihkan dan dinormalisasi; audio.wav sekarang berisi hasil final."
+          
       - name: MEMBUAT SUBTITLE OTOMATIS DENGAN WHISPER
         if: always()
         run: |
