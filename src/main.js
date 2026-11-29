@@ -441,6 +441,7 @@ function renderWorkspace(){
   document.querySelector("#profile-panel").addEventListener("click",()=>{});
   document.querySelector("#task-form").addEventListener("submit",assignTask);
   bindWorkMonitor();
+  bindInnovationLab();
   const presets={
     video:{title:"Pembuatan video animasi",instructions:"Buat konsep video lengkap dengan ide cerita, naskah, storyboard per adegan, desain karakter dan latar, arahan animasi, serta hasil akhir yang siap ditinjau. Sertakan struktur adegan dan detail visual."},
     website:{title:"Perancangan website",instructions:"Rancang website yang modern, sederhana, responsif untuk ponsel dan desktop. Jelaskan struktur halaman, navigasi, fitur utama, tampilan UI, dan implementasi teknis. Sertakan kode yang lengkap bila memungkinkan."},
