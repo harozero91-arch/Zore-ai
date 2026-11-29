@@ -121,6 +121,13 @@ jobs:
           engine = os.environ.get("ENGINE", "")
           if engine not in ("blender", "pillow", "krita"):
               raise SystemExit("Mesin produksi harus blender, pillow, atau krita.")
+          clean = re.sub(r"\\s*\\[ZORE_(?:TASK_ID|VERSION):[^]]+\\]", "", raw).strip()
+          requires_blender = re.search(r"\\bBlender\\s*3D\\b", clean, re.I)
+          if requires_blender and engine != "blender":
+              raise SystemExit(
+                  f"Tugas '{clean}' meminta Blender 3D, tetapi engine yang dipilih '{engine}'. "
+                  "Produksi dihentikan agar video placeholder 2D tidak dinyatakan sebagai hasil 3D."
+              )
           # Normalize AI-generated output path placeholders for Krita.
           if engine == "krita":
               output_dir = str(pathlib.Path("output").resolve())
@@ -486,6 +493,8 @@ jobs:
           if not video:
               raise SystemExit("Stream video tidak ditemukan dalam file MP4.")
           audio = next((s for s in probe.get("streams", []) if s.get("codec_type") == "audio"), None)
+          if Path("output/voice-script.json").is_file() and not audio:
+              raise SystemExit("Cue sheet narasi tersedia tetapi MP4 tidak memiliki audio. Hasil tidak boleh dinyatakan lulus.")
           fmt = probe.get("format", {})
           names = str(fmt.get("format_name", ""))
           codec = str(video.get("codec_name", ""))
@@ -508,7 +517,10 @@ jobs:
               "audio_present": bool(audio),
               "audio_codec": audio.get("codec_name") if audio else None,
               "audio_sample_rate": audio.get("sample_rate") if audio else None,
-              "decode_check": True, "playable": True
+              "decode_check": True, "playable": True,
+              "quality_scope": "technical_integrity_only",
+              "content_review_required": True,
+              "production_engine": json.loads(Path("task-meta.json").read_text()).get("engine")
           }
           (out / "video-qa-report.json").write_text(json.dumps(report, indent=2))
           print(json.dumps(report))
