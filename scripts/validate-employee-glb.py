@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Inspect GLB container and glTF scene metadata for ZORE AI employee avatars."""
+import json, pathlib, struct, sys
+
+ROOT = pathlib.Path("public/models/employees")
+files = sorted(ROOT.glob("employee-*.glb"))
+if len(files) != 12:
+    print(f"ERROR: expected 12 employee GLBs, found {len(files)}")
+    sys.exit(1)
+
+rows=[]
+errors=[]
+for path in files:
+    data=path.read_bytes()
+    if len(data)<20:
+        errors.append(f"{path.name}: file too small")
+        continue
+    magic, version, total_length = struct.unpack_from("<4sII", data, 0)
+    if magic != b"glTF" or version != 2 or total_length != len(data):
+        errors.append(f"{path.name}: invalid GLB header/version/length")
+        continue
+    offset=12
+    document=None
+    while offset+8 <= len(data):
+        chunk_len, chunk_type = struct.unpack_from("<II", data, offset)
+        offset += 8
+        chunk=data[offset:offset+chunk_len]
+        if len(chunk)!=chunk_len:
+            errors.append(f"{path.name}: truncated GLB chunk")
+            break
+        if chunk_type == 0x4E4F534A:
+            try: document=json.loads(chunk.decode("utf-8").rstrip(" \\0"))
+            except Exception as exc: errors.append(f"{path.name}: invalid glTF JSON: {exc}")
+            break
+        offset += chunk_len
+    if document is None:
+        errors.append(f"{path.name}: missing JSON chunk")
+        continue
+    meshes=document.get("meshes",[])
+    primitives=sum(len(mesh.get("primitives",[])) for mesh in meshes)
+    skins=document.get("skins",[])
+    animations=document.get("animations",[])
+    nodes=document.get("nodes",[])
+    if not meshes or primitives==0:
+        errors.append(f"{path.name}: no renderable mesh primitives")
+    rows.append((path.name,len(data),len(nodes),len(meshes),primitives,len(skins),len(animations)))
+print("| Employee GLB | Size (bytes) | Nodes | Meshes | Primitives | Skins | Animations |")
+print("|---|---:|---:|---:|---:|---:|---:|")
+for row in rows:
+    print("| "+" | ".join(map(str,row))+" |")
+print()
+print(f"VALID={len(rows)} / 12")
+print(f"RIGGED={sum(r[5]>0 for r in rows)} / 12")
+print(f"ANIMATED={sum(r[6]>0 for r in rows)} / 12")
+for row in rows:
+    if row[5]==0 or row[6]==0:
+        print(f"WARNING: {row[0]} skins={row[5]} animations={row[6]}")
+for error in errors: print("ERROR:",error)
+if errors: sys.exit(1)
