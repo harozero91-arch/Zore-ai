@@ -58,7 +58,7 @@ export function bindStoryboardToolchain(root=document){
     button.addEventListener("click",()=>{
       const kind=button.dataset.toolchainDownload;
       const panels=[{shot:1,scene:"Scene 01",duration_seconds:4,shot_size:"MS",camera_angle:"eye-level",composition:"",character_position:"",pose_expression:"",action:"",camera_movement:"static",dialogue:"",sfx:"",transition:"cut",visual_prompt:"",production_notes:""}];
-      const handoff={project:"Nama proyek",owner:"Sinta Maharani",apps:STORYBOARD_TOOLCHAIN.apps,handoffs:STORYBOARD_TOOLCHAIN.handoffs,asset_rules:{2d:["PNG","JPG","PDF","KRA","ORA"],3d:["BLEND","GLB","GLTF","FBX"],planning:["JSON","CSV","PDF"]}};
+      const handoff={project:"Nama proyek",owner:"Sinta Maharani",apps:STORYBOARD_TOOLCHAIN.apps,handoffs:STORYBOARD_TOOLCHAIN.handoffs,asset_rules:{"2d":["PNG","JPG","PDF","KRA","ORA"],"3d":["BLEND","GLB","GLTF","FBX"],planning:["JSON","CSV","PDF"]}};
       const csvHeader="shot,scene,duration_seconds,shot_size,camera_angle,composition,character_position,pose_expression,action,camera_movement,dialogue,sfx,transition,visual_prompt,production_notes";
       const csvRow="1,Scene 01,4,MS,eye-level,,,,,static,,,cut,,";
       const content=kind==="csv"?csvHeader+"\n"+csvRow:JSON.stringify(kind==="handoff"?handoff:{project:"Nama proyek",version:1,owner:"Sinta Maharani",visual_direction:"",scenes:[{scene:"Scene 01",purpose:"",location:"",time_of_day:"",panels}]},null,2);
