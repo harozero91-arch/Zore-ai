@@ -1,0 +1,13 @@
+{
+  "task_id": "8a5818ee-5424-438c-82fd-77dd4795c913",
+  "version": 3,
+  "task_name": "Tahap 1: Eksekusi Kode Skrip Animasi dan Rendering Pipeline MP4",
+  "employee": "Fajar Nugroho — AI Visual Reverse Engineer & Code Specialist",
+  "engine": "pillow",
+  "duration_seconds": 4,
+  "fps": 24,
+  "frame_count": 96,
+  "resolution": "1280x720",
+  "video_file": "video.mp4",
+  "preview_file": "preview.gif"
+}

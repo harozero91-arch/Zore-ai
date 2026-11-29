@@ -1,0 +1,12 @@
+{
+  "valid": true,
+  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+  "codec": "h264",
+  "duration_seconds": 4.0,
+  "width": 1280,
+  "height": 720,
+  "size_bytes": 43911,
+  "fps": "24/1",
+  "decode_check": true,
+  "playable": true
+}

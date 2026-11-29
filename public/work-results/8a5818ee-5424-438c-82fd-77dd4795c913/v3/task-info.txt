@@ -1,0 +1,5 @@
+Tugas: Tahap 1: Eksekusi Kode Skrip Animasi dan Rendering Pipeline MP4
+Karyawan: Fajar Nugroho — AI Visual Reverse Engineer & Code Specialist
+Mesin: pillow
+Durasi target: 4 detik
+FPS: 24
