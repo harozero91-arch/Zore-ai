@@ -79,20 +79,29 @@ Deno.serve(async (req: Request) => {
     if (run.status === 'completed') status = run.conclusion === 'success' ? 'passed' : run.conclusion === 'cancelled' ? 'cancelled' : 'failed';
 
     let errorMessage: string | null = null;
-    let failedSteps: string[] = [];
+    const jobsResponse = await fetch('https://api.github.com/repos/harozero91-arch/Zore-ai/actions/runs/' + run.id + '/jobs?per_page=30', {
+      headers, signal: AbortSignal.timeout(12000),
+    });
+    let jobs: any[] = [];
+    if (jobsResponse.ok) {
+      const jobsData = await jobsResponse.json();
+      jobs = (jobsData.jobs || []).map((job: any) => ({
+        name: job.name, status: job.status, conclusion: job.conclusion,
+        steps: (job.steps || []).map((step: any) => ({ name:step.name, status:step.status, conclusion:step.conclusion }))
+      }));
+    }
+    const failedSteps = jobs.flatMap((job:any) => job.steps.filter((step:any) => step.conclusion === 'failure')
+      .map((step:any) => job.name + ' / ' + step.name));
     if (status === 'failed' || status === 'cancelled') {
-      const jobsResponse = await fetch('https://api.github.com/repos/harozero91-arch/Zore-ai/actions/runs/' + run.id + '/jobs?per_page=30', {
-        headers, signal: AbortSignal.timeout(12000),
-      });
-      if (jobsResponse.ok) {
-        const jobsData = await jobsResponse.json();
-        failedSteps = (jobsData.jobs || []).flatMap((job: any) =>
-          (job.steps || []).filter((step: any) => step.conclusion === 'failure')
-            .map((step: any) => job.name + ' / ' + step.name));
-      }
       errorMessage = 'GitHub Actions ' + (run.conclusion || 'gagal') +
         (failedSteps.length ? ': ' + failedSteps.join('; ') : '. Buka log workflow untuk rincian.');
     }
+    const activeStep = jobs.flatMap((job:any) => job.steps.map((step:any) => ({...step, job:job.name})))
+      .find((step:any) => step.status === 'in_progress' && !step.conclusion);
+    const currentStage = status === 'queued' ? 'MENUNGGU PRODUKSI'
+      : status === 'passed' ? 'BERHASIL'
+      : status === 'failed' || status === 'cancelled' ? 'GAGAL'
+      : activeStep?.name || 'MENYIAPKAN PRODUKSI';
 
     const logUrl = run.html_url || build.log_url;
     // The scheduled office-build-monitor is the single writer for persisted build state
@@ -101,7 +110,7 @@ Deno.serve(async (req: Request) => {
       ok: true, status, conclusion: run.conclusion, run_id: Number(run.id),
       log_url: logUrl, branch: build.branch, preview_url: build.preview_url || null,
       commit_sha: run.head_sha || build.commit_sha, error: errorMessage,
-      failed_steps: failedSteps,
+      failed_steps: failedSteps, jobs, current_stage:currentStage,
     });
   } catch (error) {
     console.error('office-build-status error', error);
