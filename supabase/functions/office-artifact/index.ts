@@ -53,7 +53,7 @@ Deno.serve(async (req: Request) => {
       .select('id,status,approved_at').eq('owner_id', ownerId).eq('id', taskId).maybeSingle();
     if (taskError) throw taskError;
     if (!task) return reply({ error: 'Tugas tidak ditemukan.' }, 404);
-    if (task.status !== 'approved') return reply({ error: 'Unduhan baru aktif setelah hasil disetujui pemilik.' }, 409);
+    if (!['approved','submitted'].includes(task.status)) return reply({ error: 'Unduhan hanya tersedia untuk hasil yang sudah diserahkan karyawan atau disetujui pemilik.' }, 409);
 
     const { data: result, error: resultError } = await admin.from('office_task_results')
       .select('id,task_id,owner_id,version,file_name,content_type,storage_path,created_at,build_status,build_error,build_workflow_url,build_branch,build_commit_sha')
