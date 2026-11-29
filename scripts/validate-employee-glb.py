@@ -38,6 +38,8 @@ for path in files:
         continue
     meshes=document.get("meshes",[])
     primitives=sum(len(mesh.get("primitives",[])) for mesh in meshes)
+    morph_targets=sum(len(primitive.get("targets",[])) for mesh in meshes for primitive in mesh.get("primitives",[]))
+    skin_joints=sum(len(skin.get("joints",[])) for skin in skins)
     skins=document.get("skins",[])
     animations=document.get("animations",[])
     nodes=document.get("nodes",[])
@@ -45,17 +47,17 @@ for path in files:
         errors.append(f"{path.name}: no renderable mesh primitives")
     animation_names=[item.get('name',f'animation-{i+1}') for i,item in enumerate(animations)]
     channel_count=sum(len(item.get('channels',[])) for item in animations)
-    rows.append((path.name,len(data),len(nodes),len(meshes),primitives,len(skins),len(animations),channel_count,', '.join(animation_names)))
-print("| Employee GLB | Size (bytes) | Nodes | Meshes | Primitives | Skins | Animations | Channels | Clip names |")
-print("|---|---:|---:|---:|---:|---:|---:|---:|---|")
+    rows.append((path.name,len(data),len(nodes),len(meshes),primitives,len(skins),skin_joints,morph_targets,len(animations),channel_count,', '.join(animation_names)))
+print("| Employee GLB | Size (bytes) | Nodes | Meshes | Primitives | Skins | Joints | Morph targets | Animations | Channels | Clip names |")
+print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|")
 for row in rows:
     print("| "+" | ".join(map(str,row))+" |")
 print()
 print(f"VALID={len(rows)} / 12")
 print(f"RIGGED={sum(r[5]>0 for r in rows)} / 12")
-print(f"ANIMATED={sum(r[6]>0 for r in rows)} / 12")
+print(f"ANIMATED={sum(r[8]>0 for r in rows)} / 12")
 for row in rows:
-    if row[5]==0 or row[6]==0:
-        print(f"WARNING: {row[0]} skins={row[5]} animations={row[6]}")
+    if row[5]==0 or row[8]==0:
+        print(f"WARNING: {row[0]} skins={row[5]} animations={row[8]} morph_targets={row[7]}")
 for error in errors: print("ERROR:",error)
 if errors: sys.exit(1)
