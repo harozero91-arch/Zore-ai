@@ -1,0 +1,56 @@
+name: ZORE Employee Avatar Visual Audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - "public/models/employees/**"
+      - "scripts/render-employee-avatar-sheet.py"
+      - ".github/workflows/employee-avatar-visual-audit.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender and image tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-pil
+      - name: Render all 12 employee models
+        env:
+          ZORE_MODEL_DIR: public/models/employees
+          ZORE_PREVIEW_DIR: output/avatar-previews
+        run: |
+          mkdir -p output/avatar-previews
+          blender --background --python scripts/render-employee-avatar-sheet.py
+      - name: Build 4 by 3 contact sheet
+        run: |
+          python3 - <<'PY'
+          from PIL import Image, ImageDraw, ImageFont
+          from pathlib import Path
+          folder=Path("output/avatar-previews")
+          tile_w,tile_h=512,548
+          sheet=Image.new("RGB",(tile_w*4,tile_h*3),(13,20,31))
+          draw=ImageDraw.Draw(sheet)
+          try: font=ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",22)
+          except: font=ImageFont.load_default()
+          for i in range(1,13):
+              p=folder/f"employee-{i:02d}.png"
+              if not p.exists(): raise SystemExit(f"Missing preview {p}")
+              im=Image.open(p).convert("RGB").resize((tile_w,tile_w))
+              x=((i-1)%4)*tile_w; y=((i-1)//4)*tile_h
+              sheet.paste(im,(x,y))
+              draw.text((x+14,y+tile_w+8),f"KARYAWAN {i:02d}",font=font,fill=(235,245,255))
+          sheet.save("output/zore-employee-avatar-contact-sheet.png")
+          print("CONTACT_SHEET=output/zore-employee-avatar-contact-sheet.png")
+          PY
+      - name: Upload visual audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: zore-employee-avatar-visual-audit
+          path: output/avatar-previews/*.png
+          if-no-files-found: error
+          retention-days: 7
