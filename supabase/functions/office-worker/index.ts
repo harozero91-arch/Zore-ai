@@ -497,8 +497,8 @@ async function dispatchVideoProductionTask(t: Task, emp: Employee, designBrief: 
         ' file SVG berurutan bernama frame_0000.svg sampai frame_' + String(duration * fps - 1).padStart(4, '0') +
         '.svg. Setiap SVG berukuran 1280x720, adegan berubah antar-frame dengan gerakan nyata, subjek dan latar konsisten. Gunakan SVG murni tanpa aset eksternal. Jangan gunakan jaringan, subprocess, shell, eval, exec, requests, urllib, socket. Runner akan mengekspor setiap SVG dengan Krita headless menjadi PNG lalu FFmpeg membuat MP4.'
       : 'Buat HANYA skrip Python Pillow. ' + brief +
-        '\\nWAJIB: buat karakter/objek konsisten bergerak dengan easing, latar detail, minimal 4 adegan. Simpan tepat ' + (duration * fps) +
-        ' PNG 1280x720 di os.path.join(os.environ["ZORE_OUTPUT_DIR"],"frames") dengan nama frame_0000.png dst. Gerakan nyata, jangan gambar diam. Jangan membuat MP4 sendiri; runner meng-encode dengan FFmpeg.';
+        '\\nWAJIB: buat film pendek dengan minimal 4 adegan berbeda sesuai brief, bukan objek oval/geometris generik. Karakter utama harus ilustratif dan mudah dikenali, memiliki anatomi serta detail permukaan yang relevan, konsisten bentuk dan proporsinya di semua frame. Buat latar berlapis foreground/midground/background, pencahayaan sinematik, tekstur, partikel, bayangan, pantulan, dan palet warna terarah. Animasi wajib memiliki pose berbeda dan gerakan berkelanjutan (anticipation, action, follow-through, easing), gerak bagian tubuh, kamera/panning/parallax, serta transisi antarscene. Simpan scene plan di output/animation.json dengan scenes array (start/end, action, subject, background, camera, transition) dan metadata character/background/motion/sound_effects. Baca os.environ["VOICE_SCRIPT"] bila tersedia dan tampilkan subtitle per segmen pada rentang waktunya di bagian bawah dengan panel kontras, teks persis dari cue sheet. Simpan tepat ' + (duration * fps) +
+        ' PNG 1280x720 di os.path.join(os.environ["ZORE_OUTPUT_DIR"],"frames") bernama frame_0000.png dst. Buat sound.wav ambience dan efek suara procedural yang sinkron bila belum ada audio narasi. Jangan membuat MP4 sendiri; runner meng-encode dengan FFmpeg.';
   const voicePrompt = `Bertindak sebagai sutradara dubbing Bahasa Indonesia. Buat naskah audio untuk video berikut. Pisahkan dialog per karakter dan narasi. Gunakan paling sedikit 2 karakter suara berbeda bila cerita memiliki 2 tokoh; pilih voice_gender male atau female untuk tiap speaker. Buat narator bila dibutuhkan. Jangan mengubah isi cerita. Pecah menjadi segmen singkat yang nyaman diucapkan, dengan start_time_seconds yang berurutan dan sesuai durasi video ${duration} detik. Setiap segmen berisi speaker, voice_gender (male/female), text, start_time_seconds (angka), emotion, rate (misalnya +0%, +8%, -5%), pitch (misalnya +0Hz, +10Hz, -8Hz). Keluaran JSON valid saja dengan bentuk {"segments":[...]}. Maksimal 60 segmen, jangan ada segmen di luar durasi. Jika tugas tidak menyediakan dialog, buat narasi Bahasa Indonesia yang relevan. Hindari meniru suara orang nyata atau meniru tokoh/aktor tertentu.\n\n${brief}`;
   const voiceRaw = await askGemini('Kamu adalah dialog director dan dubbing scriptwriter ZORE AI. Buat cue sheet TTS terstruktur, akurat, dan siap diproduksi.', voicePrompt, emp);
   const voiceParsed = parseJson(voiceRaw);
@@ -514,59 +514,9 @@ async function dispatchVideoProductionTask(t: Task, emp: Employee, designBrief: 
   if (!voiceSegments.length) throw new Error('Naskah dubbing AI kosong; produksi MP4 dihentikan agar video tidak dinyatakan selesai tanpa audio.');
   const voiceScript = JSON.stringify({ language:'id-ID', segments:voiceSegments });
   if (voiceScript.length > 18000) throw new Error('Cue sheet dubbing melebihi batas 18.000 karakter.');
-  // Generate the actual multi-speaker audio with Gemini TTS using the existing Gemini key.
-  const hasMale = voiceSegments.some((seg:any) => seg.voice_gender === 'male');
-  const hasFemale = voiceSegments.some((seg:any) => seg.voice_gender === 'female');
-  const ttsParts = voiceSegments.map((seg:any) => ({
-    text: seg.text,
-    speechMetadata: { speaker: seg.voice_gender === 'female' ? 'SpeakerFemale' : 'SpeakerMale' }
-  }));
-  const speechConfig: Record<string, unknown> = hasMale && hasFemale ? {
-    multiSpeakerVoiceConfig: { speakerVoiceConfigs: [
-      { speaker:'SpeakerMale', voiceConfig:{ prebuiltVoiceConfig:{ voiceName:'Puck' } } },
-      { speaker:'SpeakerFemale', voiceConfig:{ prebuiltVoiceConfig:{ voiceName:'Kore' } } }
-    ] }
-  } : {
-    voiceConfig: { prebuiltVoiceConfig: { voiceName: hasFemale ? 'Kore' : 'Puck' } }
-  };
-  const ttsResponse = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent', {
-    method:'POST',
-    headers:{'Content-Type':'application/json','x-goog-api-key':GEMINI_KEY},
-    signal:AbortSignal.timeout(90000),
-    body:JSON.stringify({
-      contents:[{parts:ttsParts}],
-      generationConfig:{responseModalities:['AUDIO'],speechConfig}
-    })
-  });
-  if (!ttsResponse.ok) throw new Error('Gemini TTS gagal ('+ttsResponse.status+'): '+(await ttsResponse.text()).slice(0,500));
-  const ttsData = await ttsResponse.json();
-  const audioPart = (ttsData?.candidates?.[0]?.content?.parts ?? []).find((part:any) => part?.inlineData?.data || part?.inline_data?.data);
-  const audioB64 = audioPart?.inlineData?.data ?? audioPart?.inline_data?.data;
-  if (typeof audioB64 !== 'string' || !audioB64) throw new Error('Gemini TTS tidak mengembalikan data audio.');
-  let pcm = Uint8Array.from(atob(audioB64), (c) => c.charCodeAt(0));
-  const mimeType = String(audioPart?.inlineData?.mimeType ?? audioPart?.inline_data?.mime_type ?? 'audio/pcm').toLowerCase();
-  let wavBytes = pcm;
-  if (!(pcm.length > 44 && String.fromCharCode(...pcm.slice(0,4)) === 'RIFF')) {
-    if (mimeType.includes('l16')) {
-      for (let i=0;i+1<pcm.length;i+=2) { const b=pcm[i]; pcm[i]=pcm[i+1]; pcm[i+1]=b; }
-    }
-    const sampleRate = Number(mimeType.match(/rate=(\\d+)/)?.[1] ?? 24000);
-    const header = new ArrayBuffer(44);
-    const view = new DataView(header);
-    const put = (offset:number, value:string) => { for(let i=0;i<value.length;i++) view.setUint8(offset+i,value.charCodeAt(i)); };
-    put(0,'RIFF'); view.setUint32(4,36+pcm.length,true); put(8,'WAVE'); put(12,'fmt ');
-    view.setUint32(16,16,true); view.setUint16(20,1,true); view.setUint16(22,1,true);
-    view.setUint32(24,sampleRate,true); view.setUint32(28,sampleRate*2,true);
-    view.setUint16(32,2,true); view.setUint16(34,16,true); put(36,'data'); view.setUint32(40,pcm.length,true);
-    wavBytes = new Uint8Array(44+pcm.length); wavBytes.set(new Uint8Array(header)); wavBytes.set(pcm,44);
-  }
-  const audioPath = t.owner_id+'/'+t.id+'/v'+String(t.version||1)+'/dubbing/audio.wav';
-  const { error: audioUploadError } = await db.storage.from('zore-work-results').upload(audioPath,new Blob([wavBytes],{type:'audio/wav'}),{contentType:'audio/wav',upsert:true});
-  if (audioUploadError) throw new Error('Gagal menyimpan audio dubbing ke Supabase Storage: '+audioUploadError.message);
-  const { data: audioSigned, error: audioSignedError } = await db.storage.from('zore-work-results').createSignedUrl(audioPath,86400);
-  if (audioSignedError || !audioSigned?.signedUrl) throw new Error('Gagal membuat URL audio dubbing: '+(audioSignedError?.message||'URL tidak tersedia.'));
-  const voiceAudioUrl = audioSigned.signedUrl;
-
+  // Audio narasi dibuat di runner dengan espeak-ng gratis dari cue sheet.
+  // Kuota Gemini TTS (HTTP 429) tidak boleh menggagalkan keseluruhan render.
+  const voiceAudioUrl = '';
   const smokeTest = /^uji render mp4 2d/i.test(t.title);
   const smokeScript = `import os, math
 from pathlib import Path
