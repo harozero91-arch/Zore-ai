@@ -20,7 +20,7 @@ function taskStatusLabel(task){
   const status=task.status||"queued";
   const latest=resultRows.filter(r=>String(r.task_id)===String(task.id)).sort((a,b)=>Number(b.version)-Number(a.version))[0];
   if(status==="submitted"&&latest?.build_status==="queued")return String(latest.build_workflow_url||"").includes("employee-video-production-worker")?"MENUNGGU PRODUKSI MP4":"Menunggu build";
-  if(status==="submitted"&&latest?.build_status==="in_progress")return String(latest.build_workflow_url||"").includes("employee-video-production-worker")?"PRODUKSI VIDEO BERJALAN":"Build sedang berjalan";
+  if(status==="submitted"&&latest?.build_status==="in_progress")return String(latest.build_workflow_url||"").includes("employee-video-production-worker")?(latest.build_progress?.current_stage||"PRODUKSI VIDEO BERJALAN"):"Build sedang berjalan";
   if(latest?.build_status==="failed"&&["revision","failed"].includes(status))return "Build gagal · perlu perbaikan";
   if(status!=="submitted")return statusLabel[status]||status;
   if(!task.chain_id||Number(task.stage_order||0)===0)return "Menunggu persetujuan awal";
@@ -80,9 +80,9 @@ function renderResultToolbar(result, approved=false){
   const download='<button type="button" class="secondary download-result" data-download-result="'+esc(result.id)+'" '+(canDownload?'':'disabled title="Aktif setelah file tersimpan dan hasil disetujui"')+'>'+(isVideoProduction?"Unduh MP4":"Unduh File")+'</button>';
   const zip='<button type="button" class="secondary download-all-results" data-download-zip="'+esc(result.task_id)+'" data-zip-version="'+esc(result.version)+'" '+(canDownload?'':'disabled title="Aktif setelah file tersimpan dan hasil disetujui"')+'>Unduh Semua Hasil (ZIP)</button>';
   const logs=result.build_workflow_url?'<a class="secondary build-log-link" href="'+esc(result.build_workflow_url)+'" target="_blank" rel="noopener noreferrer">'+(isBrowserQA?"Lihat laporan QA":"Lihat laporan build")+'</a>':'';
-  const error=result.build_error?'<small class="build-error-inline">'+esc(result.build_error)+'</small>':'';
+  const progressStage=isVideoProduction&&result.build_progress?.current_stage?'<small class="build-stage-inline">'+esc(result.build_progress.current_stage)+'</small>':"";\n  const error=result.build_error?'<small class="build-error-inline">'+esc(result.build_error)+'</small>':'';
   const state=!approved?'<small class="build-error-inline">Menunggu persetujuan pemilik.</small>':!fileReady?'<small class="build-error-inline">File belum berhasil disimpan.</small>':'';
-  return '<div class="result-toolbar"><small>Versi '+esc(result.version)+' · '+fmt(result.created_at)+'</small>'+badge+'<button type="button" class="secondary copy-report" data-copy-text="'+encodeURIComponent(result.content||"")+'">Salin Hasil</button>'+download+zip+videoPlay+preview+files+logs+state+error+'</div>';
+  return '<div class="result-toolbar"><small>Versi '+esc(result.version)+' · '+fmt(result.created_at)+'</small>'+badge+'<button type="button" class="secondary copy-report" data-copy-text="'+encodeURIComponent(result.content||"")+'">Salin Hasil</button>'+download+zip+videoPlay+preview+files+logs+state+progressStage+error+'</div>';
 }
 async function openTaskArtifacts(taskId,version,button){
   const original=button.textContent;button.disabled=true;button.textContent="Memuat file…";
@@ -324,8 +324,13 @@ async function syncOffice(redraw=false){
     const {data:rows,error:resultError}=await resultQuery();if(!resultError)resultRows=rows||[];
     const pendingBuilds=resultRows.filter(r=>["queued","in_progress"].includes(r.build_status)).slice(0,8);
     if(pendingBuilds.length){
-      await Promise.allSettled(pendingBuilds.map(r=>supabase.functions.invoke("office-build-status",{body:{task_id:r.task_id,version:r.version}})));
-      const {data:refreshed,error:refreshError}=await resultQuery();if(!refreshError)resultRows=refreshed||[];
+      const progressMap=new Map();
+      await Promise.allSettled(pendingBuilds.map(async r=>{
+        const {data,error}=await supabase.functions.invoke("office-build-status",{body:{task_id:r.task_id,version:r.version}});
+        if(!error&&data?.ok)progressMap.set(r.id,{current_stage:data.current_stage||null,jobs:data.jobs||[]});
+      }));
+      const {data:refreshed,error:refreshError}=await resultQuery();
+      if(!refreshError)resultRows=(refreshed||[]).map(r=>progressMap.has(r.id)?{...r,build_progress:progressMap.get(r.id)}:r);
     }
   } else resultRows=[];
   if(googleNotebookAccessToken&&!notebookAutoSyncPaused)void syncFinalWorkToNotebook(true);
