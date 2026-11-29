@@ -85,9 +85,25 @@ jobs:
           version = re.search(r"ZORE_VERSION:(\d+)", raw)
           if not task or not version:
               raise SystemExit("task_id/version ZORE tidak ditemukan.")
-          script = os.environ.get("SCRIPT", "")
-          if not script.strip() or len(script) > 30000:
+          script = os.environ.get("SCRIPT", "").strip()
+          # Kompatibilitas: Gemini kadang mengembalikan JSON { "script": "..." }.
+          if script.startswith("{"):
+              try:
+                  wrapped = json.loads(script)
+                  if isinstance(wrapped, dict):
+                      candidate = next((wrapped.get(k) for k in ("script", "code", "python", "source", "hasil", "content") if isinstance(wrapped.get(k), str) and wrapped.get(k).strip()), None)
+                      if candidate:
+                          script = candidate.strip()
+              except json.JSONDecodeError:
+                  pass
+          script = re.sub(r"^\x60\x60\x60(?:python|py)?\s*", "", script, flags=re.I)
+          script = re.sub(r"\s*\x60\x60\x60$", "", script).strip()
+          if not script or len(script) > 30000:
               raise SystemExit("Skrip produksi kosong atau melebihi 30.000 karakter.")
+          try:
+              compile(script, "production.py", "exec")
+          except SyntaxError as exc:
+              raise SystemExit(f"Sintaks skrip produksi tidak valid pada baris {exc.lineno}: {exc.msg}")
           engine = os.environ.get("ENGINE", "")
           if engine not in ("blender", "pillow", "krita"):
               raise SystemExit("Mesin produksi harus blender, pillow, atau krita.")
