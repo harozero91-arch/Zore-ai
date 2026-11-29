@@ -110,9 +110,6 @@ Deno.serve(async (req: Request) => {
     if (body.create_zip === true) {
       const zip = new JSZip();
       const included = new Set<string>();
-      const mainData = new Uint8Array(await mainBlob.arrayBuffer());
-      zip.file('hasil/' + result.file_name, mainData);
-      included.add(result.storage_path);
       for (const row of rows || []) {
         if (!row.storage_path.startsWith(ownerId + '/' + taskId + '/') || row.storage_path === result.storage_path || String(row.relative_path).startsWith('exports/')) continue;
         const { data: blob, error: blobError } = await admin.storage.from('zore-work-results').download(row.storage_path);
@@ -120,8 +117,9 @@ Deno.serve(async (req: Request) => {
         zip.file(row.relative_path, new Uint8Array(await blob.arrayBuffer()));
         included.add(row.storage_path);
       }
+      if (included.size === 0) throw new Error('Arsip pendukung belum tersedia. Produk utama tidak dimasukkan ke arsip pekerjaan tim.');
       const zipBytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 } });
-      if (!zipBytes.length) throw new Error('ZIP kosong; tidak ada hasil untuk diunduh.');
+      if (zipBytes.length < 22 || zipBytes[0] !== 80 || zipBytes[1] !== 75) throw new Error('ZIP arsip pendukung kosong atau tidak valid.');
       const zipName = 'hasil-lengkap-v' + version + '.zip';
       const zipPath = ownerId + '/' + taskId + '/v' + version + '/exports/' + zipName;
       const { error: zipUploadError } = await admin.storage.from('zore-work-results').upload(zipPath, new Blob([zipBytes], { type: 'application/zip' }), { contentType: 'application/zip', upsert: true });
