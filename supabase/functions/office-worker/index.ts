@@ -67,6 +67,20 @@ function parseJson(raw: string) {
   const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
   return JSON.parse(cleaned);
 }
+function extractGeneratedCode(raw: string): string {
+  let value = String(raw ?? '').trim();
+  try {
+    const parsed = parseJson(value);
+    if (typeof parsed === 'string') value = parsed;
+    else if (parsed && typeof parsed === 'object') {
+      const candidate = [parsed.script, parsed.code, parsed.python, parsed.source, parsed.hasil, parsed.content]
+        .find((item: unknown) => typeof item === 'string' && item.trim());
+      if (typeof candidate === 'string') value = candidate.trim();
+    }
+  } catch {}
+  value = value.replace(/^\x60\x60\x60(?:python|py)?\s*/i, '').replace(/\s*\x60\x60\x60$/, '').trim();
+  return value;
+}
 function parseOutput(raw: string) {
   try {
     const o = parseJson(raw);
@@ -263,7 +277,7 @@ async function dispatch2DAnimationTask(t: Task, emp: Employee, designBrief: stri
   const missingWorkflowInputs = requiredWorkflowInputs.filter(name => !yaml.includes('      ' + name + ':'));
   if (missingWorkflowInputs.length) throw new Error('Workflow animasi 2D belum mendefinisikan input wajib: ' + missingWorkflowInputs.join(', ') + '. Periksa file di branch main.');
   const scriptPrompt = 'Buat skrip Python 3 mandiri menggunakan Pillow, NumPy, dan modul standar wave/struct/math. Kamu harus MENERJEMAHKAN isi tugas menjadi adegan animasi yang spesifik, bukan memakai template/karakter/latar generik yang sama untuk semua tugas. Tugas: ' + t.title + '\nINSTRUKSI LENGKAP: ' + t.instructions + '\nBRIEF VISUAL DAN ASET YANG TERSEDIA: ' + designBrief.slice(0, 10000) + '\n\nSEBELUM MEMBUAT FRAME, analisis permintaan lalu tentukan otomatis: subjek/karakter/objek yang harus tampil, ciri visualnya, lokasi/latar, urutan adegan, aksi utama, gerakan kamera, suasana, warna, transisi, serta efek suara yang cocok. Buat storyboard internal minimal 4 bagian sepanjang 8 detik; alokasikan frame untuk tiap bagian sesuai alur tugas. Setiap frame harus mencerminkan progres aksi/cerita dan konsisten dengan frame sebelumnya. Jika tugas meminta karakter tertentu atau aset tersedia dalam brief, ikuti deskripsinya; jika file aset tidak disediakan, buat ilustrasi procedural yang paling sesuai dengan brief, jangan mengarang aset eksternal atau mengganti subjek tugas. Jika instruksi tidak menyebut karakter, pilih subjek yang paling relevan dengan tujuan tugas. Hindari frame berulang/statis dan jangan memasukkan teks acak.\n\nWAJIB: keluaran hanya kode Python tanpa Markdown. Simpan semua file di os.environ["ZORE_OUTPUT_DIR"]. Buat folder frames dan tepat 192 PNG berurutan ukuran 1280x720 pada 24 fps untuk durasi tepat 8 detik. Nama frame harus berurutan, misalnya frame_0000.png sampai frame_0191.png. Adegan wajib memiliki karakter utama yang terlihat jelas dan konsisten antar-frame, latar yang dirancang lengkap, gerakan nyata dengan perubahan posisi/pose dan easing, serta efek visual seperti partikel/cahaya/garis gerak/transisi yang tampak pada frame. Jangan hanya membuat gambar diam. Buat efek suara procedural yang sinkron dengan aksi memakai modul wave dan struct; simpan WAV PCM 16-bit mono/stereo valid sebagai sound.wav berdurasi minimal 8 detik. Buat minimal 2-3 efek suara yang berbeda (misalnya whoosh, langkah, benturan, ambience) dengan envelope/fade agar tidak clipping. Simpan animation.json dengan field fps=24, frame_count=192, duration_seconds=8, character, background, motion, sound_effects, scene_description. Nilai metadata character/background/motion/sound_effects harus deskriptif dan tidak kosong. Simpan juga storyboard/scene plan ringkas ke animation.json dalam field scene_description dan scenes (array berisi urutan adegan, rentang frame, aksi, subjek, dan latar) agar QA dapat memastikan hasil sesuai tugas. Jangan membutuhkan file aset eksternal; jika karakter/aset tidak tersedia, gambar karakter dan latar secara procedural mengikuti brief tugas. Jangan mengunduh aset. Jangan gunakan jaringan, subprocess, socket, requests, urllib, httpx, os.system, eval, atau exec.';
-  let script = (await askGemini('Kamu senior 2D animation technical director. Buat skrip Python Pillow yang menghasilkan animasi frame-by-frame nyata dan aman.', scriptPrompt, emp)).trim();
+  let script = extractGeneratedCode(await askGemini('Kamu senior 2D animation technical director. Keluarkan kode Python di field JSON script. Buat skrip Pillow yang menghasilkan animasi frame-by-frame nyata dan aman.', scriptPrompt, emp));
   if (script.startsWith('```')) { script = script.replace(/^\`\`\`[a-zA-Z]*\n?/, ''); if (script.endsWith('```')) script = script.slice(0, -3); }
   if (!script || script.length > 20000) throw new Error('Skrip animasi 2D tidak valid atau melebihi 20.000 karakter.');
   const lowerScript = script.toLowerCase();
@@ -297,7 +311,7 @@ async function dispatchBlenderTask(t: Task, emp: Employee, designBrief: string) 
   const scriptPrompt = is2D
     ? 'Buat skrip Python Pillow untuk animasi 2D sesuai tugas: ' + t.title + '\\nINSTRUKSI: ' + t.instructions + '\\nBRIEF: ' + designBrief.slice(0, 8000) + '\\nKeluarkan hanya kode Python. Buat frame PNG berurutan ke os.environ["ZORE_OUTPUT_DIR"] atau subfolder frames. Buat minimal 24 frame untuk gerakan halus, gunakan ukuran 1280x720, simpan animation.json dengan fps 24 dan durasi, buat karakter/objek dan latar nyata. Jangan gunakan jaringan, subprocess, shell, eval, exec, requests, urllib, socket.'
     : 'Buat skrip Python Blender lengkap untuk tugas: ' + t.title + '\\nINSTRUKSI: ' + t.instructions + '\\nBRIEF DESAIN: ' + designBrief.slice(0, 8000) + '\\nATURAN: keluaran hanya kode Python tanpa Markdown; jalankan dengan Blender background; simpan semua hasil ke os.environ["ZORE_OUTPUT_DIR"]; untuk aset 3D simpan .blend dan ekspor .glb; gunakan bpy tanpa add-on eksternal; jangan gunakan jaringan, subprocess, shell, os.system, eval, exec, requests, urllib, socket.';
-  let script = (await askGemini('Kamu spesialis produksi ' + (is2D ? 'animasi 2D Python Pillow' : 'Blender Python 3D') + ' senior ZORE AI. Buat skrip mandiri yang aman dan menghasilkan file nyata.', scriptPrompt, emp)).trim();
+  let script = extractGeneratedCode(await askGemini('Kamu spesialis produksi ' + (is2D ? 'animasi 2D Python Pillow' : 'Blender Python 3D') + ' senior ZORE AI. Keluarkan kode Python di field JSON script. Buat skrip mandiri yang aman dan menghasilkan file nyata.', scriptPrompt, emp));
   script = script.replace(/^\`\`\`(?:python)?\\s*/i, '').replace(/\\s*\`\`\`$/, '');
   if (!script || script.length > 20000) throw new Error('Skrip produksi tidak valid atau melebihi 20.000 karakter.');
   const lowerScript = script.toLowerCase();
@@ -409,9 +423,9 @@ for frame in range(FPS*DURATION):
     image.convert("RGB").save(out / f"frame_{frame:04d}.png", optimize=True)
 print("Rendered", FPS*DURATION, "frames")
 `;
-  let script = (smokeTest && engine === 'pillow'
+  let script = smokeTest && engine === 'pillow'
     ? smokeScript
-    : await askGemini('Kamu sutradara produksi video ZORE AI. Hasil harus benar-benar menghasilkan frame video, bukan laporan.', scriptPrompt, emp)).trim();
+    : extractGeneratedCode(await askGemini('Kamu sutradara produksi video ZORE AI. Keluarkan kode Python di field JSON script. Hasil harus benar-benar menghasilkan frame video, bukan laporan.', scriptPrompt, emp));
   script = script.replace(/^\x60\x60\x60(?:python)?\s*/i, '').replace(/\s*\x60\x60\x60$/, '');
   if (!script || script.length > 30000) throw new Error('Skrip video kosong atau melebihi 30.000 karakter.');
   const lower = script.toLowerCase();
