@@ -1,0 +1,27 @@
+{
+  "project": "ZORE AI 2D Animation Production",
+  "duration_seconds": 30,
+  "fps": 30,
+  "total_frames": 900,
+  "scenes": [
+    {
+      "scene_id": 1,
+      "time_range": "0s - 10s",
+      "action": "Pegawai masuk membawa tumpukan berkas dengan timing antisipasi (anticipation) dan berat (weight).",
+      "easing": "power1.inOut"
+    },
+    {
+      "scene_id": 2,
+      "time_range": "10s - 20s",
+      "action": "Aksi stempel berkas berulang dengan squish & stretch ekspresif serta ekspresi jenuh.",
+      "easing": "bounce.out"
+    },
+    {
+      "scene_id": 3,
+      "time_range": "20s - 30s",
+      "action": "Penyerahan dokumen lambat dan senyum kaku birokrat.",
+      "easing": "power1.inOut"
+    }
+  ],
+  "optimization": "Sprite sheet terkompresi dan integrasi GSAP Timeline."
+}
