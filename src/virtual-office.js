@@ -244,7 +244,8 @@ async function loadOfficeWorkforce() {
     return `<button type="button" data-office-employee="${idx}" style="text-align:left;background:#0d2638;border:1px solid #24516a;border-radius:8px;padding:7px;color:#dff7ff;font-size:11px"><b>${escapeHtml(name)}</b><br><span style="color:#8bdcf5">${escapeHtml(statusText[status] || "Siap bekerja")}</span>${task ? `<br><span style="opacity:.8">${escapeHtml(String(task.title || "").slice(0,65))}</span>` : ""}</button>`;
   }).join("");
   list.innerHTML = activeRows || '<small>Belum ada profil karyawan di database.</small>';
-  document.querySelector(".hud")?.append(list);\n  if (staffToggle) staffToggle.textContent = `Tampilkan karyawan (${employeeNames.size})`;
+  document.querySelector(".hud")?.append(list);
+  if (staffToggle) staffToggle.textContent = `Tampilkan karyawan (${employeeNames.size})`;
   list.addEventListener("click", event => {
     const button = event.target.closest("[data-office-employee]");
     if (!button) return;
