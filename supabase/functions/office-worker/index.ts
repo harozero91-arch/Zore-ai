@@ -838,7 +838,7 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
           const requestSpec = requestSpecFor(t);
           const binaryFormats = ['gif','png','jpg','pdf','docx','mp3','wav','zip'];
           const primary = binaryFormats.includes(requestSpec.requested_format)
-            ? await buildPrimaryProduct(requestSpec, out.files || [])
+            ? await buildPrimaryProduct(requestSpec, out.files || [], out.hasil || '')
             : null;
           const detected = primary
             ? { content: '', extension: requestSpec.primary_extension, contentType: primary.content_type, kind: primary.kind }
