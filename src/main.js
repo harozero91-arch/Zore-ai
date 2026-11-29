@@ -534,7 +534,7 @@ function renderWorkspace(){
   document.addEventListener("click",handleWorkListClick,true);
 }
 function selectEmployee(id){selectedEmployee=EMPLOYEE_PROFILES.find(e=>e.id===id)||EMPLOYEE_PROFILES[0];const panel=document.querySelector("#profile-panel");if(panel)panel.innerHTML=renderProfile(selectedEmployee);}
-async function syncOffice(redraw=false){
+async function performOfficeSync(redraw=false){
   if(!supabase||!currentUser)return;
   const {data,error}=await supabase.rpc("office_sync");
   if(error){showNotice("Gagal membaca ruang kerja: "+error.message,"error");return;}
@@ -576,6 +576,28 @@ async function syncOffice(redraw=false){
     if(feed) feed.innerHTML='<h2>Aktivitas dan laporan tim</h2>'+(officeData.activity.slice(0,5).map(a=>'<p><span>'+fmt(a.created_at)+'</span> '+esc(a.message)+'</p>').join("")||'<p>Belum ada aktivitas baru.</p>');
   }
 }
+
+let officeSyncInFlight=false, officeSyncQueued=false, officeSyncQueuedRedraw=false;
+async function syncOffice(redraw=false){
+  if(officeSyncInFlight){
+    officeSyncQueued=true;
+    officeSyncQueuedRedraw=officeSyncQueuedRedraw||redraw;
+    return;
+  }
+  officeSyncInFlight=true;
+  try{
+    await performOfficeSync(redraw);
+  }finally{
+    officeSyncInFlight=false;
+    if(officeSyncQueued){
+      const nextRedraw=officeSyncQueuedRedraw;
+      officeSyncQueued=false;
+      officeSyncQueuedRedraw=false;
+      void syncOffice(nextRedraw);
+    }
+  }
+}
+
 function rootWorkTasks(){
   return officeData.tasks.filter(t=>!t.chain_id||Number(t.stage_order||0)===0);
 }
