@@ -39,8 +39,8 @@ for path in files:
     meshes=document.get("meshes",[])
     primitives=sum(len(mesh.get("primitives",[])) for mesh in meshes)
     morph_targets=sum(len(primitive.get("targets",[])) for mesh in meshes for primitive in mesh.get("primitives",[]))
-    skin_joints=sum(len(skin.get("joints",[])) for skin in skins)
     skins=document.get("skins",[])
+    skin_joints=sum(len(skin.get("joints",[])) for skin in skins)
     animations=document.get("animations",[])
     nodes=document.get("nodes",[])
     if not meshes or primitives==0:
