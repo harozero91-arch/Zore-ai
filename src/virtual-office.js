@@ -4,7 +4,7 @@ import {
   DynamicTexture, GlowLayer, ActionManager, ExecuteCodeAction, TransformNode
 } from "@babylonjs/core";
 import { supabase } from "./supabase.js";
-import { getEmployee, getEmployeePersonality } from "./employee-character-system.js";
+import { getEmployee, getEmployeePersonality, getEmployeeRoster } from "./employee-character-system.js";
 import "@babylonjs/loaders/glTF";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 
@@ -36,6 +36,7 @@ function material(name, hex, emissive = false, alpha = 1) {
   return m;
 }
 const avatarActors = [];
+const employeeRoster = getEmployeeRoster();
 const mats = {
   ground: material("Obsidian floor", "#172737"),
   floor: material("Department floor", "#344657"),
@@ -89,7 +90,10 @@ function escapeHtml(value) {
 }
 function showInfo(info) {
   const panel = document.getElementById("office-info");
-  panel.innerHTML = "<strong>" + escapeHtml(info.name) + "</strong><span>" + escapeHtml(info.description) + "</span>";
+  const title = panel.querySelector("strong");
+  const detail = panel.querySelector("span");
+  if (title) title.textContent = info.name || "ZORE AI";
+  if (detail) detail.textContent = info.description || "";
   panel.hidden = false;
 }
 box("campus-plinth", 0, -0.38, 0, 36, 0.55, 29, mats.ground);
@@ -270,7 +274,7 @@ function makeEmployeeCharacter(idx, name) {
   avatarActors.push(actor);
   return actor;
 }
-for(let i=0;i<12;i++) makeEmployeeCharacter(i,"Karyawan "+(i+1));
+for(let i=0;i<12;i++) makeEmployeeCharacter(i,employeeRoster[i]?.name || ("Karyawan "+(i+1)));
 
 // Prefer Blender-authored rigged GLB characters; keep procedural actors as safe fallback.
 async function loadBlenderEmployeeModels(){
@@ -589,7 +593,7 @@ document.addEventListener("fullscreenchange", () => {
 });
 document.getElementById("office-info-close")?.addEventListener("click", () => { if (officeInfoPanel) officeInfoPanel.hidden = true; });
 
-const employeeNames = new Map();
+const employeeNames = new Map(employeeRoster.map(employee => [employee.idx, employee.name]));
 const employeeTasks = new Map();
 const statusText = {
   queued: "Menunggu tugas", in_progress: "Sedang bekerja",
@@ -608,41 +612,12 @@ function refreshActorState() {
   const working = [...employeeTasks.values()].filter(t => t.status === "in_progress").length;
   liveStatus.textContent = `Supabase · ${employeeNames.size} karyawan · ${working} aktif · 3D hidup`;
 }
-async function loadOfficeWorkforce() {
-  if (staffList) {
-    staffList.hidden = false;
-    staffList.textContent = "Memuat 12 karyawan…";
-  }
-  if (!supabase) { liveStatus.textContent = "Supabase belum dikonfigurasi."; staffList.textContent = "Koneksi database belum tersedia."; return; }
-  const { data: authData, error: authError } = await supabase.auth.getUser();
-  if (authError || !authData?.user) {
-    liveStatus.textContent = "Sesi login belum terbaca.";
-    staffList.textContent = "Silakan masuk melalui dashboard ZORE AI, lalu buka kembali kantor virtual.";
-    return;
-  }
-  const ownerId = authData.user.id;
-  officePositionOwner=ownerId;
-  restoreOfficePositions(ownerId);
-  const [employeesResult, tasksResult] = await Promise.all([
-    supabase.from("office_employees").select("idx,name,role").eq("owner_id", ownerId).order("idx"),
-    supabase.from("office_tasks").select("id,employee_idx,title,status,progress,updated_at").eq("owner_id", ownerId).in("status", ["queued","in_progress","submitted","revision","failed"]).order("updated_at", { ascending: false }).limit(100)
-  ]);
-  if (employeesResult.error || tasksResult.error) {
-    liveStatus.textContent = "Gagal memuat data karyawan.";
-    staffList.textContent = "Data gagal dimuat: " + (employeesResult.error?.message || tasksResult.error?.message || "Kesalahan database");
-    console.error("ZORE office data error", employeesResult.error || tasksResult.error);
-    return;
-  }
-  employeeNames.clear();
-  for (const employee of employeesResult.data || []) employeeNames.set(Number(employee.idx), employee.name || employee.role || `Karyawan ${employee.idx}`);
-  employeeTasks.clear();
-  for (const task of tasksResult.data || []) {
-    const idx = Number(task.employee_idx);
-    if (!employeeTasks.has(idx)) employeeTasks.set(idx, task);
-  }
-  refreshActorState();
-  staffList.innerHTML = "";
-  for (const [idx, name] of employeeNames.entries()) {
+function renderWorkforceList() {
+  if (!staffList) return;
+  staffList.hidden = false;
+  staffList.replaceChildren();
+  const roster = [...employeeNames.entries()].sort((a,b) => a[0]-b[0]);
+  for (const [idx, name] of roster) {
     const task = employeeTasks.get(idx);
     const status = task?.status || "available";
     const button = document.createElement("button");
@@ -661,7 +636,51 @@ async function loadOfficeWorkforce() {
     }
     staffList.append(button);
   }
-  if (!employeeNames.size) staffList.textContent = "Tidak ada karyawan untuk akun ini. Pastikan akun yang digunakan sama dengan pemilik data kantor.";
+}
+async function loadOfficeWorkforce() {
+  renderWorkforceList();
+  if (!supabase) {
+    refreshActorState();
+    liveStatus.textContent = "Mode lokal · 12 profil karyawan tersedia · database belum dikonfigurasi.";
+    return;
+  }
+  const { data: authData, error: authError } = await supabase.auth.getUser();
+  if (authError || !authData?.user) {
+    refreshActorState();
+    renderWorkforceList();
+    liveStatus.textContent = "Mode lokal · 12 profil tersedia. Masuk melalui dashboard untuk memuat tugas akun.";
+    return;
+  }
+  const ownerId = authData.user.id;
+  officePositionOwner=ownerId;
+  restoreOfficePositions(ownerId);
+  const [employeesResult, tasksResult] = await Promise.all([
+    supabase.from("office_employees").select("idx,name,role").eq("owner_id", ownerId).order("idx"),
+    supabase.from("office_tasks").select("id,employee_idx,title,status,progress,updated_at").eq("owner_id", ownerId).in("status", ["queued","in_progress","submitted","revision","failed"]).order("updated_at", { ascending: false }).limit(100)
+  ]);
+  if (employeesResult.error || tasksResult.error) {
+    refreshActorState();
+    renderWorkforceList();
+    liveStatus.textContent = "Database belum dapat dibaca · 12 profil lokal tetap tersedia.";
+    console.error("ZORE office data error", employeesResult.error || tasksResult.error);
+    return;
+  }
+  employeeNames.clear();
+  for (const employee of employeeRoster) employeeNames.set(employee.idx, employee.name);
+  for (const employee of employeesResult.data || []) {
+    const idx = Number(employee.idx);
+    const name = String(employee.name || "").trim();
+    if (name && !/^karyawan\s+\d+$/i.test(name)) employeeNames.set(idx, name);
+  }
+  employeeTasks.clear();
+  for (const task of tasksResult.data || []) {
+    const idx = Number(task.employee_idx);
+    if (!employeeTasks.has(idx)) employeeTasks.set(idx, task);
+  }
+  refreshActorState();
+  renderWorkforceList();
+  const working = [...employeeTasks.values()].filter(task => task.status === "in_progress").length;
+  liveStatus.textContent = `Supabase tersambung · ${employeeNames.size} karyawan · ${working} aktif · 3D hidup`;
   staffToggle.textContent = `Karyawan · ${employeeNames.size}`;
 }
 staffList?.addEventListener("click", event => {
