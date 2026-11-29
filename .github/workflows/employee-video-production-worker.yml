@@ -25,12 +25,14 @@ on:
         required: true
         type: string
       voice_script:
-        description: "Cue sheet dubbing AI multi-speaker Bahasa Indonesia (JSON)"
-        required: true
+        description: "Opsional: cue sheet dubbing AI multi-speaker Bahasa Indonesia (JSON)"
+        required: false
+        default: ""
         type: string
       voice_audio_url:
-        description: "URL bertanda tangan untuk audio dubbing Gemini TTS"
-        required: true
+        description: "Opsional: URL audio dubbing Gemini TTS; kosong berarti video tanpa audio"
+        required: false
+        default: ""
         type: string
       duration_seconds:
         description: "Durasi target video dalam detik"
@@ -126,13 +128,17 @@ jobs:
           clean = re.sub(r"\s*\[ZORE_(?:TASK_ID|VERSION):[^]]+\]", "", raw).strip()
           pathlib.Path("output").mkdir(exist_ok=True)
           pathlib.Path("output/production.py").write_text(script, encoding="utf-8")
-          voice_data = json.loads(os.environ.get("VOICE_SCRIPT", ""))
-          segments = voice_data.get("segments", [])
-          if not isinstance(segments, list) or not segments or len(segments) > 60:
-              raise SystemExit("Cue sheet dubbing kosong atau melebihi 60 segmen.")
-          if any(not isinstance(seg, dict) or not str(seg.get("text", "")).strip() for seg in segments):
-              raise SystemExit("Segmen dubbing tidak valid.")
-          pathlib.Path("output/voice-script.json").write_text(json.dumps(voice_data, ensure_ascii=False, indent=2), encoding="utf-8")
+          voice_raw = os.environ.get("VOICE_SCRIPT", "").strip()
+          if voice_raw:
+              voice_data = json.loads(voice_raw)
+              segments = voice_data.get("segments", [])
+              if not isinstance(segments, list) or not segments or len(segments) > 60:
+                  raise SystemExit("Cue sheet dubbing tidak valid atau melebihi 60 segmen.")
+              if any(not isinstance(seg, dict) or not str(seg.get("text", "")).strip() for seg in segments):
+                  raise SystemExit("Segmen dubbing tidak valid.")
+              pathlib.Path("output/voice-script.json").write_text(json.dumps(voice_data, ensure_ascii=False, indent=2), encoding="utf-8")
+          else:
+              print("Cue sheet dubbing tidak diberikan; video akan diproduksi tanpa audio.")
           pathlib.Path("task-meta.json").write_text(json.dumps({
               "task_id": task.group(1), "version": int(version.group(1)),
               "task_name": clean, "employee": os.environ.get("EMPLOYEE", ""),
@@ -199,6 +205,7 @@ jobs:
           echo "Krita mengekspor $index aset/frame." | tee -a output/render.log
 
       - name: MENGUNDUH AUDIO DUBBING GEMINI TTS
+        if: inputs.voice_audio_url != ''
         env:
           VOICE_AUDIO_URL: ${{ inputs.voice_audio_url }}
           DURATION: ${{ inputs.duration_seconds }}
@@ -368,8 +375,6 @@ jobs:
           if not video:
               raise SystemExit("Stream video tidak ditemukan dalam file MP4.")
           audio = next((s for s in probe.get("streams", []) if s.get("codec_type") == "audio"), None)
-          if not audio:
-              raise SystemExit("Stream audio dubbing tidak ditemukan dalam file MP4.")
           fmt = probe.get("format", {})
           names = str(fmt.get("format_name", ""))
           codec = str(video.get("codec_name", ""))
@@ -389,8 +394,9 @@ jobs:
               "valid": True, "container": names, "codec": codec,
               "duration_seconds": duration, "width": width, "height": height,
               "size_bytes": mp4.stat().st_size, "fps": video.get("r_frame_rate"),
-              "audio_codec": audio.get("codec_name"),
-              "audio_sample_rate": audio.get("sample_rate"),
+              "audio_present": bool(audio),
+              "audio_codec": audio.get("codec_name") if audio else None,
+              "audio_sample_rate": audio.get("sample_rate") if audio else None,
               "decode_check": True, "playable": True
           }
           (out / "video-qa-report.json").write_text(json.dumps(report, indent=2))
@@ -434,7 +440,9 @@ jobs:
           if [ -f output/subtitles-id.srt ]; then cp output/subtitles-id.srt output/subtitle-report.json "$TARGET/"; fi
           if [ -f output/optimized-video-report.json ]; then cp output/optimized-video-report.json "$TARGET/"; fi
           if [ -f output/audio.wav ]; then cp output/audio.wav "$TARGET/"; fi
-          cp output/voice-script.json output/dubbing-report.json output/dubbing-audio-probe.json "$TARGET/"
+          for name in voice-script.json dubbing-report.json dubbing-audio-probe.json; do
+            if [ -f "output/$name" ]; then cp "output/$name" "$TARGET/"; fi
+          done
           cp task-info.txt "$TARGET/"
           git config user.name "zore-ai-build[bot]"
           git config user.email "zore-ai-build[bot]@users.noreply.github.com"
