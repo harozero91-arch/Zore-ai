@@ -279,7 +279,7 @@ async function collectVerifiedTeamVideo(t: Task) {
   const stageIds=(stages||[]).map((x:any)=>x.id);
   if (!stageIds.length) throw new Error('Tidak ada hasil tahap spesialis yang dapat digabungkan.');
   const { data: results, error: resultError } = await db.from('office_task_results')
-    .select('id,task_id,version,content_type,storage_path,file_name,build_status')
+    .select('id,task_id,version,content_type,storage_path,file_name,build_status,build_run_id,build_workflow_url,build_branch,build_commit_sha')
     .eq('owner_id',t.owner_id).in('task_id',stageIds).eq('content_type','video/mp4')
     .eq('build_status','passed').order('created_at',{ascending:false});
   if (resultError) throw resultError;
@@ -923,7 +923,13 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
           const mainSha = Array.from(new Uint8Array(mainDigest)).map(x => x.toString(16).padStart(2,'0')).join('');
           const { error: mainArtifactError } = await db.from('office_task_artifacts').upsert({ owner_id:t.owner_id, task_id:t.id, result_id:resultId, version, relative_path:relativePath, file_name:fileName, content_type:detected.contentType, storage_path:path, size_bytes:storedBytes.length, sha256:mainSha }, { onConflict:'result_id,relative_path' });
           if (mainArtifactError) throw new Error('Metadata file utama gagal disimpan: ' + mainArtifactError.message);
-          const { error: metadataError } = await db.from('office_task_results').update({ storage_path:path, file_name:fileName, content_type:detected.contentType }).eq('id',resultId).eq('task_id',t.id).eq('owner_id',t.owner_id).eq('version',version);
+          const resultMetadata:Record<string,unknown> = { storage_path:path, file_name:fileName, content_type:detected.contentType };
+          if (videoProduct) Object.assign(resultMetadata,{
+            build_status:'passed',build_error:null,build_run_id:videoProduct.source.build_run_id,
+            build_workflow_url:videoProduct.source.build_workflow_url,build_branch:videoProduct.source.build_branch,
+            build_commit_sha:videoProduct.source.build_commit_sha,build_updated_at:new Date().toISOString()
+          });
+          const { error: metadataError } = await db.from('office_task_results').update(resultMetadata).eq('id',resultId).eq('task_id',t.id).eq('owner_id',t.owner_id).eq('version',version);
           if (metadataError) throw new Error('Metadata hasil gagal disimpan: ' + metadataError.message);
           artifact = { path, file_name:fileName, kind:detected.kind, content_type:detected.contentType, verified:true, size_bytes:storedBytes.length, sha256:mainSha };
           if (videoProduct?.support?.length) {
