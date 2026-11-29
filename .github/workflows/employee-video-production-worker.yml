@@ -469,11 +469,34 @@ jobs:
               aws_secret_access_key=os.environ["AWS_SECRET_ACCESS_KEY"],
               config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"})
           )
-          uploaded = []
+          candidates = []
           for name in files:
               path = Path("output") / name
-              if not path.is_file() or path.stat().st_size == 0:
-                  continue
+              if path.is_file() and path.stat().st_size > 0:
+                  candidates.append((name, path, path.stat().st_size))
+
+          # Safety cap: use at most 4 GiB of the 5 GB free Standard allowance.
+          # This leaves roughly 1 GiB headroom for rounding and unrelated objects.
+          FREE_TIER_GUARD_BYTES = 4 * (1024 ** 3)
+          existing_bytes = 0
+          paginator = client.get_paginator("list_objects_v2")
+          for page in paginator.paginate(Bucket=bucket):
+              existing_bytes += sum(obj.get("Size", 0) for obj in page.get("Contents", []))
+          candidate_bytes = sum(size for _, _, size in candidates)
+          if existing_bytes + candidate_bytes > FREE_TIER_GUARD_BYTES:
+              print(
+                  "Tigris upload skipped to protect free tier: "
+                  f"existing={existing_bytes} bytes, new={candidate_bytes} bytes, "
+                  f"guard={FREE_TIER_GUARD_BYTES} bytes. GitHub artifact publication continues."
+              )
+              Path("output/tigris-upload-skipped.txt").write_text(
+                  "Upload skipped: free-tier storage safety cap reached.\n",
+                  encoding="utf-8"
+              )
+              raise SystemExit(0)
+
+          uploaded = []
+          for name, path, size in candidates:
               key = f"{prefix}/{name}"
               content_type = mimetypes.guess_type(name)[0] or "application/octet-stream"
               with path.open("rb") as body:
@@ -482,7 +505,7 @@ jobs:
                       ContentType=content_type,
                       Metadata={"zore-task-id": task_id, "zore-version": str(version)}
                   )
-              uploaded.append({"file": name, "key": key, "size_bytes": path.stat().st_size,
+              uploaded.append({"file": name, "key": key, "size_bytes": size,
                                "content_type": content_type})
           required = {"video.mp4", "video-qa-report.json", "project-assets.zip"}
           if not required.issubset({item["file"] for item in uploaded}):
