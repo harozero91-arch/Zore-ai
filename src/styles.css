@@ -907,3 +907,22 @@ body::before{
 .work-list-count{padding:10px 2px;color:var(--muted,#94a3b8);font-size:.78rem}
 .work-card .result-body pre,.employee-report-entry p{max-height:420px;overflow:auto;overflow-wrap:anywhere}
 @media(max-width:600px){.work-load-more{align-items:stretch}.work-load-more button{width:100%}.work-card-summary{font-size:.82rem}}
+
+
+/* Storyboard desktop-app handoff */
+.toolchain-panel{max-width:1180px;margin:24px auto;padding:22px;border:1px solid rgba(89,225,242,.28);border-radius:16px;background:linear-gradient(145deg,rgba(12,28,45,.96),rgba(18,22,38,.96))}
+.toolchain-owner{align-self:center;padding:6px 9px;border:1px solid rgba(89,225,242,.4);border-radius:999px;color:#8de7ef;font-size:9px;font-weight:800;letter-spacing:.08em}
+.toolchain-intro,.toolchain-note{color:#aebdd5;font-size:12px;line-height:1.65}
+.toolchain-apps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}
+.toolchain-app{padding:15px;border:1px solid rgba(89,225,242,.2);border-radius:12px;background:rgba(255,255,255,.035)}
+.toolchain-app strong{color:#eaf7ff;font-size:14px}
+.toolchain-app p{min-height:38px;color:#aebdd5;font-size:11px;line-height:1.55}
+.toolchain-app a{color:#78dce8;font-size:11px;font-weight:700}
+.toolchain-actions{display:flex;flex-wrap:wrap;gap:9px;margin:16px 0}
+.toolchain-handoffs{margin-top:18px;padding-top:14px;border-top:1px solid rgba(255,255,255,.12)}
+.toolchain-handoffs h3{font-size:13px;color:#eaf7ff}
+.toolchain-handoffs ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding-left:20px}
+.toolchain-handoffs li{padding:10px;border-radius:9px;background:rgba(255,255,255,.035);color:#d8e6f4;font-size:11px}
+.toolchain-handoffs li span{display:block;margin-top:4px;color:#aebdd5;line-height:1.5}
+.toolchain-note{margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.1);font-size:10px}
+@media(max-width:760px){.toolchain-panel{margin:16px 12px;padding:15px}.toolchain-apps{grid-template-columns:1fr}.toolchain-app p{min-height:0}.toolchain-actions{display:grid}.toolchain-actions button{width:100%}.toolchain-handoffs ol{grid-template-columns:1fr}}
