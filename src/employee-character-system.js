@@ -26,7 +26,10 @@ export const ORG_DEPARTMENTS = [
   { name:"Pasca-produksi", description:"Cleanup, pewarnaan, dan finishing", members:["office-employee-7"] },
   { name:"Teknis dan Multimedia", description:"Analisis referensi visual, rekayasa balik, dan spesifikasi teknis", members:["office-employee-8"] },
   { name:"Rekayasa Perangkat Lunak", description:"Pemrograman, pemulihan mandiri, pengujian, dan otomasi kualitas", members:["office-employee-9","office-employee-10"] },
-  { name:"Desain Frontend", description:"Pengalaman pengguna, design system, dan implementasi antarmuka", members:["office-employee-11"] }
+  { name:"Desain Frontend", description:"Divisi induk untuk pengembangan antarmuka dan pengalaman digital", members:["office-employee-11"] },
+  { name:"Pemrograman & Self-Healing", description:"Sub-unit spesialis Rizky: pengembangan kode, diagnosis akar masalah, dan perbaikan mandiri yang teruji", members:["office-employee-9"] },
+  { name:"QA & Otomasi Pengujian", description:"Sub-unit spesialis Maya: pengujian independen, regresi, otomasi, dan verifikasi kualitas", members:["office-employee-10"] },
+  { name:"UI/UX & Design System", description:"Sub-unit spesialis Alya: riset alur pengguna, desain antarmuka, responsivitas, dan design system", members:["office-employee-11"] }
 ];
 
 export const ANIMATIONS = {
