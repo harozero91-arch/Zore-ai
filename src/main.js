@@ -569,9 +569,17 @@ async function performOfficeSync(redraw=false){
   else {
     const monitor=document.querySelector(".work-monitor");
     if(monitor){
+      // Pertahankan status accordion agar laporan tidak menutup saat sinkronisasi otomatis.
+      const detailStates=[...monitor.querySelectorAll("details")].map(detail=>detail.open);
       const temp=document.createElement("div");temp.innerHTML=renderWorkspaceSnapshot();
-      const updated=temp.querySelector(".work-monitor");monitor.replaceWith(updated);
-      bindWorkMonitor();
+      const updated=temp.querySelector(".work-monitor");
+      if(updated){
+        [...updated.querySelectorAll("details")].forEach((detail,index)=>{
+          if(index<detailStates.length)detail.open=detailStates[index];
+        });
+        monitor.replaceWith(updated);
+        bindWorkMonitor();
+      }
     }
     const feed=document.querySelector(".activity-feed");
     if(feed) feed.innerHTML='<h2>Aktivitas dan laporan tim</h2>'+(officeData.activity.slice(0,5).map(a=>'<p><span>'+fmt(a.created_at)+'</span> '+esc(a.message)+'</p>').join("")||'<p>Belum ada aktivitas baru.</p>');
