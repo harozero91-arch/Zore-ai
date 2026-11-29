@@ -28,7 +28,8 @@ export function initComfyUIVisualEngine({ supabase, employees = [] } = {}) {
       <div id="zore-comfy-result" class="comfyui-result" aria-live="polite"></div>
       <p class="google-tools-note">Catatan: GPU ComfyUI bukan bagian dari Vercel. Pemilik perlu menghubungkan URL server ComfyUI dan workflow API FLUX melalui secret Supabase. Tanpa konfigurasi tersebut, tombol akan menampilkan pesan setup, bukan membuat gambar palsu.</p>`;
     host.insertAdjacentElement("afterend", panel);
-    panel.querySelector("#zore-comfy-generate").addEventListener("click", generate);\n    panel.querySelector("#zore-hf-generate").addEventListener("click", generateWithHuggingFace);
+    panel.querySelector("#zore-comfy-generate").addEventListener("click", generate);
+    panel.querySelector("#zore-hf-generate").addEventListener("click", generateWithHuggingFace);
   }
 
   async function invoke(body) {
@@ -36,6 +37,37 @@ export function initComfyUIVisualEngine({ supabase, employees = [] } = {}) {
     if (error) throw new Error(error.message || "Koneksi ke mesin visual gagal.");
     if (!data?.ok) throw new Error(data?.error || "Mesin visual belum siap.");
     return data;
+  }
+
+  async function generateWithHuggingFace() {
+    const button = document.querySelector("#zore-hf-generate");
+    const status = document.querySelector("#zore-comfy-status");
+    const output = document.querySelector("#zore-comfy-result");
+    const prompt = document.querySelector("#zore-comfy-prompt")?.value.trim();
+    if (!prompt) { status.textContent = "Isi deskripsi visual terlebih dahulu."; return; }
+    button.disabled = true;
+    status.textContent = "Mengirim brief ke Hugging Face ZeroGPU...";
+    output.replaceChildren();
+    try {
+      const { data, error } = await supabase.functions.invoke("hf-flux-visual-engine", { body: { action: "generate", prompt } });
+      if (error) throw new Error(error.message || "Koneksi ke Hugging Face gagal.");
+      if (!data?.ok) throw new Error(data?.error || "Hugging Face belum siap.");
+      const image = document.createElement("img");
+      image.alt = "Hasil gambar FLUX dari Hugging Face ZeroGPU";
+      image.src = "data:" + (data.mime_type || "image/png") + ";base64," + data.image_base64;
+      const caption = document.createElement("p");
+      caption.textContent = "Gambar selesai dibuat melalui Hugging Face ZeroGPU.";
+      const save = document.createElement("a");
+      save.href = image.src;
+      save.download = "zore-flux-hf-" + Date.now() + ".png";
+      save.textContent = "Unduh gambar";
+      output.replaceChildren(image, caption, save);
+      status.textContent = "Produksi gambar Hugging Face selesai.";
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
   }
 
   async function generate() {
