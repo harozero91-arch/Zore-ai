@@ -1,0 +1,8 @@
+gradio==5.23.1
+spaces
+torch
+torchvision
+diffusers>=0.32.2
+transformers>=4.49.0
+accelerate>=1.4.0
+safetensors
