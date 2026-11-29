@@ -1,5 +1,6 @@
 // ZORE AI — office-worker: coordinated employee handoff pipeline
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { buildRequestSpec, requestSpecFor, classifyRequestedOutput } from './output-contract.ts';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 const MODEL = 'gemini-3.8-flash';
@@ -376,53 +377,6 @@ async function dispatchBlenderTask(t: Task, emp: Employee, designBrief: string) 
     throw new Error('GitHub menolak pemicu workflow ' + workflow + ' (' + response.status + '). GitHub meminta izin: ' + accepted + '. Pastikan token Fine-grained memiliki Actions: Read and write, akses repo Zore-ai, dan secret Supabase GITHUB_ACTIONS_TOKEN sudah diganti dengan token tersebut. Detail: ' + detail);
   }
   return { workflow_url: 'https://github.com/harozero91-arch/Zore-ai/actions/workflows/' + workflow, script_length: script.length, production_type: is2D ? '2D Pillow + FFmpeg' : 'Blender 3D + FFmpeg' };
-}
-type OutputFormat = 'mp4'|'gif'|'png'|'jpg'|'zip'|'pdf'|'docx'|'mp3'|'wav'|'website'|'auto';
-type RequestSpec = { schema_version:1; original_title:string; original_instructions:string; goal:string; product_type:string; requested_format:OutputFormat; format_explicit:boolean; primary_extension:string; primary_content_type:string; final_filename:string; success_criteria:string[]; archive_separate:true };
-function buildRequestSpec(t: Task): RequestSpec {
-  const raw = (t.title + '\n' + (t.instructions || '')).trim();
-  const text = raw.toLowerCase();
-  const ext = text.match(/\.(mp4|gif|png|jpe?g|zip|pdf|docx|mp3|wav)\b/i)?.[1]?.toLowerCase();
-  let format: OutputFormat = 'auto';
-  if (ext) format = ext === 'jpeg' ? 'jpg' : ext as OutputFormat;
-  else if (/\bmp4\b|video|film|movie|animasi/.test(text)) format = 'mp4';
-  else if (/\bgif\b/.test(text)) format = 'gif';
-  else if (/\bpng\b/.test(text)) format = 'png';
-  else if (/\bjpg\b|\bjpeg\b/.test(text)) format = 'jpg';
-  else if (/\bzip\b|arsip proyek|source code|aplikasi|website|web app/.test(text)) format = 'zip';
-  else if (/\bpdf\b/.test(text)) format = 'pdf';
-  else if (/\bdocx\b|dokumen word/.test(text)) format = 'docx';
-  else if (/\bmp3\b/.test(text)) format = 'mp3';
-  else if (/\bwav\b|audio|podcast/.test(text)) format = 'wav';
-  else if (/website|web app|landing page/.test(text)) format = 'website';
-  else if (/gambar|ilustrasi|foto|desain visual/.test(text)) format = 'png';
-  else if (/dokumen|laporan|proposal|surat|naskah|buku/.test(text)) format = 'pdf';
-  else if (/aplikasi|software|source code/.test(text)) format = 'zip';
-  const types: Record<string,[string,string]> = {
-    mp4:['mp4','video/mp4'],gif:['gif','image/gif'],png:['png','image/png'],jpg:['jpg','image/jpeg'],
-    zip:['zip','application/zip'],pdf:['pdf','application/pdf'],docx:['docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
-    mp3:['mp3','audio/mpeg'],wav:['wav','audio/wav'],website:['zip','application/zip'],auto:['md','text/markdown']
-  };
-  const [extension,mime] = types[format] || types.auto;
-  const safe = (t.title || 'hasil-akhir').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60) || 'hasil-akhir';
-  return {
-    schema_version:1, original_title:t.title, original_instructions:t.instructions || '',
-    goal:raw.slice(0,1200), product_type:format==='mp4'||format==='gif'?'video/animasi':format==='png'||format==='jpg'?'gambar':format==='zip'||format==='website'?'aplikasi/source code':format==='mp3'||format==='wav'?'audio':'dokumen',
-    requested_format:format, format_explicit:!!ext || format!=='auto',
-    primary_extension:extension, primary_content_type:mime, final_filename:safe+'.'+extension,
-    success_criteria:['Produk akhir benar-benar tersedia dan tidak kosong','Format dan MIME sesuai instruksi asli','File dapat dibuka atau didekode dengan alat yang sesuai','Isi produk sesuai tujuan dan instruksi asli','Komponen penting dari seluruh tahap tim telah digabungkan','Produk akhir terpisah dari arsip pendukung']
-  };
-}
-function requestSpecFor(t: Task): RequestSpec {
-  try { const value=JSON.parse(String(t.handoff_context||'')); if(value?.schema_version===1 && value?.requested_format) return value as RequestSpec; } catch {}
-  return buildRequestSpec(t);
-}
-function classifyRequestedOutput(t: Task, context = ''): 'mp4' | 'image' | 'zip' | 'document' {
-  const format=requestSpecFor(t).requested_format;
-  if(format==='mp4') return 'mp4';
-  if(['png','jpg'].includes(format)) return 'image';
-  if(['zip','website'].includes(format)) return 'zip';
-  return 'document';
 }
 function isVideoRenderStage(t: Task, emp: Employee, context = ''): boolean {
   const text = (t.title + ' ' + t.instructions).toLowerCase();
