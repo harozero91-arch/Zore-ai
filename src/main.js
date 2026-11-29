@@ -1,4 +1,5 @@
 import "./styles.css";
+import "./virtual-office-launcher.js";
 import "lenis/dist/lenis.css";
 import "../office.css";
 import { animate, hover, inView } from "motion";
