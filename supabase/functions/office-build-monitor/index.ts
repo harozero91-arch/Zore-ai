@@ -135,9 +135,9 @@ async function monitorOne(build: any) {
     : null;
   let previewUrl: string | null = build.preview_url || null;
   let previewLookupAttempts = Number(build.details?.preview_lookup_attempts || 0);
-  let previewLookupComplete = !!build.details?.preview_lookup_complete;
+  let previewLookupComplete = !!build.details?.preview_lookup_complete || build.details?.workflow_type === 'video-production';
   let artifactCommitSha: string | null = build.commit_sha || null;
-  if (status === 'passed' && build.branch && !previewUrl && !previewLookupComplete) {
+  if (status === 'passed' && build.branch && !previewUrl && !previewLookupComplete && build.details?.workflow_type !== 'video-production') {
     previewLookupAttempts += 1;
     try {
       const refResponse = await fetch('https://api.github.com/repos/harozero91-arch/Zore-ai/git/ref/heads/' + encodeURIComponent(build.branch), {
