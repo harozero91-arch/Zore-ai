@@ -382,11 +382,12 @@ function saveInnovationIdeas(rows){localStorage.setItem(ZORE_IDEA_KEY,JSON.strin
 function seedInnovationIdeas(){
   const rows=loadInnovationIdeas();
   if(rows.length)return rows;
-  return [
+  const defaults=[
     {id:"seed-1",title:"Pemeriksa website otomatis",category:"QA & Otomasi",description:"Jalankan pemeriksaan berkala untuk tautan rusak, tombol yang tidak merespons, tampilan ponsel, dan error JavaScript.",votes:2,status:"Usulan"},
     {id:"seed-2",title:"Laboratorium prototipe fitur",category:"Pemrograman",description:"Ubah ide terpilih menjadi prototipe kecil, jalankan pengujian, lalu tampilkan demo sebelum diterapkan.",votes:1,status:"Usulan"},
     {id:"seed-3",title:"Pusat ide kreatif karyawan",category:"Inovasi",description:"Kumpulkan ide lintas divisi, beri kritik yang membangun, skor dampak dan usaha, lalu pilih prioritas.",votes:3,status:"Usulan"}
   ];
+  saveInnovationIdeas(defaults);return defaults;
 }
 function renderInnovationLab(){
   const ideas=seedInnovationIdeas().sort((a,b)=>b.votes-a.votes);
