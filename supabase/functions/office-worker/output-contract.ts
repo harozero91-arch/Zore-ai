@@ -28,7 +28,7 @@ export function buildRequestSpec(t: RequestTask): RequestSpec {
   const [extension,mime] = types[format] || types.auto;
   const safe = (t.title || 'hasil-akhir').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60) || 'hasil-akhir';
   return {
-    schema_version:1, original_title:t.title, original_instructions:t.instructions || '',
+    schema_version:1, original_title:t.title, original_instructions:t.instructions || '', archive_separate:true,
     goal:raw.slice(0,1200), product_type:format==='mp4'||format==='gif'?'video/animasi':format==='png'||format==='jpg'?'gambar':format==='zip'||format==='website'?'aplikasi/source code':format==='mp3'||format==='wav'?'audio':'dokumen',
     requested_format:format, format_explicit:!!ext || format!=='auto',
     primary_extension:extension, primary_content_type:mime, final_filename:safe+'.'+extension,
