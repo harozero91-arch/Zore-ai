@@ -473,7 +473,7 @@ async function dispatchVideoProductionTask(t: Task, emp: Employee, designBrief: 
   const audioPath = t.owner_id+'/'+t.id+'/v'+String(t.version||1)+'/dubbing/audio.wav';
   const { error: audioUploadError } = await db.storage.from('zore-work-results').upload(audioPath,new Blob([wavBytes],{type:'audio/wav'}),{contentType:'audio/wav',upsert:true});
   if (audioUploadError) throw new Error('Gagal menyimpan audio dubbing ke Supabase Storage: '+audioUploadError.message);
-  const { data: audioSigned, error: audioSignedError } = await db.storage.from('zore-work-results').createSignedUrl(audioPath,3600);
+  const { data: audioSigned, error: audioSignedError } = await db.storage.from('zore-work-results').createSignedUrl(audioPath,86400);
   if (audioSignedError || !audioSigned?.signedUrl) throw new Error('Gagal membuat URL audio dubbing: '+(audioSignedError?.message||'URL tidak tersedia.'));
   const voiceAudioUrl = audioSigned.signedUrl;
 
