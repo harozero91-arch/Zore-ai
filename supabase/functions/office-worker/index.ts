@@ -322,8 +322,8 @@ async function dispatchBlenderTask(t: Task, emp: Employee, designBrief: string) 
   }
   return { workflow_url: 'https://github.com/harozero91-arch/Zore-ai/actions/workflows/' + workflow, script_length: script.length, production_type: is2D ? '2D Pillow + FFmpeg' : 'Blender 3D + FFmpeg' };
 }
-function classifyRequestedOutput(t: Task): 'mp4' | 'image' | 'zip' | 'document' {
-  const text = (t.title + ' ' + t.instructions).toLowerCase();
+function classifyRequestedOutput(t: Task, context = ''): 'mp4' | 'image' | 'zip' | 'document' {
+  const text = (t.title + ' ' + t.instructions + ' ' + context).toLowerCase();
   if (/\bmp4\b|\bvideo\b|\bfilm\b|\bmovie\b/.test(text)) return 'mp4';
   if (/\.png\b|\.jpe?g\b|\bpng\b|\bjpg\b|\bjpeg\b/.test(text)) return 'image';
   if (/\.zip\b|\bzip\b|arsip proyek|project archive/.test(text)) return 'zip';
@@ -490,7 +490,7 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
       out.laporan = [out.laporan, 'Workflow QA browser Chrome DevTools MCP berhasil dikirim ke GitHub Actions; hasil menunggu penyelesaian runner.'].filter(Boolean).join(' ');
     }
     let animationDispatch: any = null;
-    const requestedOutput = classifyRequestedOutput(t);
+    const requestedOutput = classifyRequestedOutput(t, previous);
     if (emp.idx === 6 && requestedOutput === 'mp4') {
       animationDispatch = await dispatchVideoProductionTask(t, emp, out.hasil);
       out.hasil += '\n\nSTATUS PRODUKSI MP4: Permintaan video dikenali sebagai MP4. Workflow ' + animationDispatch.production_type +
@@ -520,7 +520,7 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
     }
     const { data: ok, error } = await db.rpc('office_complete_task', {
       p_task: t.id, p_worker: workerId, p_content: out.hasil, p_model: emp.ai_model || MODEL,
-      p_report: out.laporan, p_issues: out.kendala, p_requires_build: classifyRequestedOutput(t) === 'mp4' || (Array.isArray(out.files) && out.files.length > 0),
+      p_report: out.laporan, p_issues: out.kendala, p_requires_build: classifyRequestedOutput(t, previous) === 'mp4' || (Array.isArray(out.files) && out.files.length > 0),
     });
     if (error) throw new Error(error.message);
     // Persist each completed deliverable as a real downloadable Markdown artifact.
