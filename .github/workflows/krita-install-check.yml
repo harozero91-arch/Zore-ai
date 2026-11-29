@@ -23,4 +23,4 @@ jobs:
       - name: Verify Krita installation
         run: |
           command -v krita
-          krita --version
+          QT_QPA_PLATFORM=offscreen krita --version
