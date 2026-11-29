@@ -146,7 +146,7 @@ Deno.serve(async (req: Request) => {
     if (buildError) throw buildError;
 
     let validation: any = null;
-    if (result.storage_path) {
+    if (result.storage_path && !String(result.content_type || '').startsWith('video/') && !String(result.content_type || '').startsWith('audio/')) {
       const { data: fileBlob, error: fileError } = await admin.storage.from('zore-work-results').download(result.storage_path);
       if (!fileError && fileBlob) validation = inspectSource(result.file_name, await fileBlob.text());
     }
@@ -175,7 +175,7 @@ Deno.serve(async (req: Request) => {
     return reply({
       ok: true,
       task_id: taskId, version,
-      build: { status: result.build_status, error: result.build_error, workflow_url: result.build_workflow_url, branch: result.build_branch, commit_sha: result.build_commit_sha, preview_url: latestBuild?.preview_url ?? null, media_exports: mediaExports, video_metadata: latestBuild?.details?.video_metadata ?? null },
+      build: { status: result.build_status, error: result.build_error, workflow_url: result.build_workflow_url, branch: result.build_branch, commit_sha: result.build_commit_sha, preview_url: latestBuild?.preview_url ?? null, media_exports: mediaExports, video_metadata: latestBuild?.details?.video_metadata ?? null, current_stage: latestBuild?.details?.current_stage ?? null },
       task_status: task.status,
       file: mainFile,
       zip: zipFile,
