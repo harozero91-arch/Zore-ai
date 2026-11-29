@@ -64,8 +64,9 @@ export async function buildPrimaryProduct(contract:OutputContract,files:OutputFi
   const ext=String(contract.primary_extension||'').toLowerCase();
   const expectedMime=mimeByExt[ext];
   if(!expectedMime||contract.primary_content_type!==expectedMime)throw new Error('Kontrak format utama tidak didukung atau MIME tidak cocok.');
-  if(!Array.isArray(files)||files.length===0)throw new Error('Tidak ada file hasil nyata untuk membentuk produk akhir.');
+  if(!Array.isArray(files))throw new Error('Daftar file hasil tidak valid.');
   if(ext==='zip'){
+    if(files.length===0)throw new Error('Tidak ada file sumber untuk membentuk arsip ZIP.');
     const zip=new JSZip(); const names=new Set<string>();
     for(const file of files){
       const path=safePath(file.path);
