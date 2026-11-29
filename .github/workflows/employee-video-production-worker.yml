@@ -521,9 +521,9 @@ jobs:
         run: |
           set -euo pipefail
           if [ -s output/tigris-upload-manifest.json ]; then
-            printf '%s\\n' '{"primary":"Tigris","fallback":"GitHub Actions Artifact","status":"uploaded_to_tigris","retention_days":14}' > output/storage-routing-status.json
+            printf '%s\n' '{"primary":"Tigris","fallback":"GitHub Actions Artifact","status":"uploaded_to_tigris","retention_days":14}' > output/storage-routing-status.json
           else
-            printf '%s\\n' '{"primary":"GitHub Actions Artifact","fallback":"Tigris","status":"stored_in_github_artifact","retention_days":14,"reason":"Tigris disabled, unavailable, or free-tier safety cap reached"}' > output/storage-routing-status.json
+            printf '%s\n' '{"primary":"GitHub Actions Artifact","fallback":"Tigris","status":"stored_in_github_artifact","retention_days":14,"reason":"Tigris disabled, unavailable, or free-tier safety cap reached"}' > output/storage-routing-status.json
           fi
 
       - name: MENYIMPAN ARTEFAK MP4 DAN ASET PROYEK
@@ -548,7 +548,8 @@ jobs:
             output/dubbing-audio-probe.json
             output/render.log
             task-info.txt
+            output/storage-routing-status.json
+            output/tigris-upload-skipped.txt
           if-no-files-found: error
           retention-days: 14
 
-          output/storage-routing-status.json
