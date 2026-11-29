@@ -219,16 +219,14 @@ const socialLines=[
 ];
 let nextSocialAt=performance.now()+6500;
 let activePair=null;
+let pendingPair=null;
 function beginConversation(a,b){
-  if(a.conversation||b.conversation)return;
-  a.conversation=b; b.conversation=a;
+  if(a.conversation||b.conversation||pendingPair)return;
   a.emotion="penasaran"; b.emotion="ramah";
-  a.activity="talking"; b.activity="listening";
+  a.activity="walking to colleague"; b.activity="walking to colleague";
   a.target=b.root.position.add(new Vector3(-0.72,0,0));
   b.target=a.root.position.add(new Vector3(0.72,0,0));
-  activePair={a,b,started:performance.now(),lines:socialLines[(a.index+b.index)%socialLines.length]};
-  const feed=document.getElementById("office-social-feed");
-  if(feed) feed.textContent=a.name+": "+activePair.lines[0];
+  pendingPair={a,b,lines:socialLines[(a.index+b.index)%socialLines.length]};
 }
 function endConversation(){
   if(!activePair)return;
@@ -240,10 +238,25 @@ function endConversation(){
   activePair=null;nextSocialAt=performance.now()+8500;
 }
 function updateLivingEmployees(dt,now){
-  if(!activePair && now>nextSocialAt && avatarActors.length>1){
+  if(!activePair && !pendingPair && now>nextSocialAt && avatarActors.length>1){
     const a=avatarActors[Math.floor(Math.random()*avatarActors.length)];
     const b=avatarActors[(a.index+1+Math.floor(Math.random()*3))%avatarActors.length];
     beginConversation(a,b);
+  }
+  if(pendingPair){
+    const {a,b,lines}=pendingPair;
+    const distance=Vector3.Distance(a.root.position,b.root.position);
+    if(distance<1.55){
+      a.conversation=b;b.conversation=a;
+      a.activity="talking";b.activity="listening";
+      activePair={a,b,started:now,lines};
+      pendingPair=null;
+      const feed=document.getElementById("office-social-feed");
+      if(feed) feed.textContent=a.name+": "+lines[0];
+    }else{
+      a.target=b.root.position.add(new Vector3(-0.62,0,0));
+      b.target=a.root.position.add(new Vector3(0.62,0,0));
+    }
   }
   if(activePair && now-activePair.started>9000) endConversation();
   for(const actor of avatarActors){
