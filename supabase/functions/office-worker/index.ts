@@ -59,14 +59,14 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
             queries.length ? 'Kueri penelusuran: ' + queries.map(String).join(' | ') : '',
             uniqueSources.length ? 'Sumber yang dikembalikan Google: ' + uniqueSources.map((source: any) => '[' + source.title + '](' + source.uri + ')').join('; ') : 'Google Search tidak mengembalikan URL sumber yang dapat dicantumkan.',
             'Gunakan sumber ini sebagai referensi fakta/inspirasi; jangan menyalin tulisan, karakter, atau alur sumber.'
-          ].filter(Boolean).join('\\n');
+          ].filter(Boolean).join('\n');
           try {
             const parsed = parseJson(out);
-            parsed.hasil = String(parsed.hasil || '') + '\\n\\n' + researchAppendix;
+            parsed.hasil = String(parsed.hasil || '') + '\n\n' + researchAppendix;
             parsed.laporan = [String(parsed.laporan || ''), 'Tahap ini menggunakan Google Search grounding; sumber dicantumkan di hasil.'].filter(Boolean).join(' ');
             out = JSON.stringify(parsed);
           } catch {
-            out = JSON.stringify({ hasil: out + '\\n\\n' + researchAppendix, laporan: 'Hasil riset Google Search disertakan; format keluaran awal perlu ditinjau.', kendala: [], files: [] });
+            out = JSON.stringify({ hasil: out + '\n\n' + researchAppendix, laporan: 'Hasil riset Google Search disertakan; format keluaran awal perlu ditinjau.', kendala: [], files: [] });
           }
         }
       }
