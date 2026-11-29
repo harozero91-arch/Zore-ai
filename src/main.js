@@ -80,7 +80,8 @@ function renderResultToolbar(result, approved=false){
   const download='<button type="button" class="secondary download-result" data-download-result="'+esc(result.id)+'" '+(canDownload?'':'disabled title="Aktif setelah file tersimpan dan hasil disetujui"')+'>'+(isVideoProduction?"Unduh MP4":"Unduh File")+'</button>';
   const zip='<button type="button" class="secondary download-all-results" data-download-zip="'+esc(result.task_id)+'" data-zip-version="'+esc(result.version)+'" '+(canDownload?'':'disabled title="Aktif setelah file tersimpan dan hasil disetujui"')+'>Unduh Semua Hasil (ZIP)</button>';
   const logs=result.build_workflow_url?'<a class="secondary build-log-link" href="'+esc(result.build_workflow_url)+'" target="_blank" rel="noopener noreferrer">'+(isBrowserQA?"Lihat laporan QA":"Lihat laporan build")+'</a>':'';
-  const progressStage=isVideoProduction&&result.build_progress?.current_stage?'<small class="build-stage-inline">'+esc(result.build_progress.current_stage)+'</small>':"";\n  const error=result.build_error?'<small class="build-error-inline">'+esc(result.build_error)+'</small>':'';
+  const progressStage=isVideoProduction&&result.build_progress?.current_stage?'<small class="build-stage-inline">'+esc(result.build_progress.current_stage)+'</small>':"";
+  const error=result.build_error?'<small class="build-error-inline">'+esc(result.build_error)+'</small>':'';
   const state=!approved?'<small class="build-error-inline">Menunggu persetujuan pemilik.</small>':!fileReady?'<small class="build-error-inline">File belum berhasil disimpan.</small>':'';
   return '<div class="result-toolbar"><small>Versi '+esc(result.version)+' · '+fmt(result.created_at)+'</small>'+badge+'<button type="button" class="secondary copy-report" data-copy-text="'+encodeURIComponent(result.content||"")+'">Salin Hasil</button>'+download+zip+videoPlay+preview+files+logs+state+progressStage+error+'</div>';
 }
