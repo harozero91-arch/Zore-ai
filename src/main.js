@@ -308,13 +308,14 @@ function renderEmployeeStage(stage){
   <section class="employee-activity-block"><h5>Jejak aktivitas</h5>${activities.length?activities.map(a=>`<p><time>${fmt(a.created_at)}</time> · ${esc(a.message)}</p>`).join(""):'<p class="report-empty">Belum ada aktivitas tercatat untuk tahap ini.</p>'}</section>
   </details>${stage.last_error?'<p class="task-error">Kendala sistem: '+esc(stage.last_error)+'</p>':""}${Number(stage.employee_idx)===1&&/pemeriksaan akhir dan penggabungan hasil tim/i.test(stage.title||"")&&status==="submitted"?'<div class="review-actions"><button data-approve="'+esc(stage.id)+'" class="approve">Setujui hasil akhir</button><button data-revise="'+esc(stage.id)+'" class="secondary">Minta revisi akhir</button></div>':""}${status==="failed"?'<div class="review-actions"><button type="button" data-retry-task="'+esc(stage.id)+'" class="approve">Coba ulang tahap ini</button><small>Percobaan baru membuat versi baru dan mempertahankan hasil lama.</small></div>':""}</article>`;
 }
-function renderTeamReport(task){
+function renderTeamReport(task,expanded=false){
   if(!task.chain_id||Number(task.stage_order||0)!==0)return "";
   const stages=officeData.tasks.filter(t=>t.chain_id===task.chain_id).sort((a,b)=>Number(a.stage_order||0)-Number(b.stage_order||0));
   if(!stages.length)return "";
   const completed=stages.filter(s=>["submitted","approved"].includes(s.status)).length;
   const running=stages.filter(s=>s.status==="in_progress").length;
   const failed=stages.filter(s=>s.status==="failed").length;
+  if(!expanded)return `<details class="team-report-details" data-team-report-task="${esc(task.id)}"><summary>Alur kerja & laporan seluruh karyawan · ${stages.length} tahap</summary><div class="team-progress-summary"><strong>${completed}/${stages.length} tahap diserahkan</strong><span>${running} sedang dikerjakan</span><span>${failed} gagal</span></div><p class="team-report-intro">Rincian laporan, hasil kerja, dan aktivitas dimuat saat bagian ini dibuka.</p></details>`;
   return `<details class="team-report-details"><summary>Alur kerja & laporan seluruh karyawan · ${stages.length} tahap</summary><div class="team-progress-summary"><strong>${completed}/${stages.length} tahap diserahkan</strong><span>${running} sedang dikerjakan</span><span>${failed} gagal</span></div><p class="team-report-intro">Urutan kerja ditetapkan Manajer Kreatif. Tiap tahap menampilkan penanggung jawab, instruksi khusus, laporan individual, hasil lengkap yang benar-benar tersimpan, file unduhan bila tersedia, dan jejak aktivitas. Tahap spesialis berjalan otomatis berurutan tanpa persetujuan di setiap tahap. Anda cukup menyetujui rencana di awal dan hasil gabungan manajer di akhir. Aktivitas menampilkan nama karyawan, pekerjaan, status, dan ringkasan singkat.</p><section class="notebook-audit-note"><h5>Pemeriksaan sumber & Gemini Notebook</h5><p><strong>Status akses:</strong> Notebook hanya boleh dianggap sebagai sumber jika dokumen benar-benar tersedia melalui sinkronisasi atau akses yang berhasil. Koneksi OAuth saja tidak membuktikan bahwa karyawan telah membaca notebook.</p><p><strong>Standar laporan:</strong> Karyawan wajib memisahkan data internal, dokumen Notebook yang benar-benar dibaca, dan referensi eksternal yang diverifikasi. Cantumkan judul/sumber serta temuan yang digunakan; jika akses terbatas, tulis “belum dapat diakses”. Jangan mengarang kutipan, sumber, atau menyatakan literatur satir klasik digunakan bila tidak ada dokumen yang diperiksa.</p><p><strong>Audit manajer:</strong> Periksa kecocokan sumber dengan brief, keterlacakan klaim, kualitas hasil, bagian yang belum terverifikasi, serta apakah Notebook benar-benar digunakan. Tahan persetujuan atau minta revisi bila sumber tidak jelas.</p></section><div class="team-stage-list">${stages.map(renderEmployeeStage).join("")}</div></details>`;
 }
 function taskCard(task){
@@ -615,6 +616,18 @@ function bindWorkMonitor(){
   if(!monitor||monitor.dataset.filtersBound==="true")return;
   monitor.dataset.filtersBound="true";
   monitor.addEventListener("click",event=>{
+    const teamSummary=event.target.closest(".team-report-details > summary");
+    if(teamSummary){
+      const details=teamSummary.parentElement;
+      if(details.dataset.loaded==="true"){details.open=!details.open;return;}
+      event.preventDefault();
+      const task=officeData.tasks.find(item=>String(item.id)===String(details.dataset.teamReportTask));
+      if(!task)return;
+      const temp=document.createElement("div");temp.innerHTML=renderTeamReport(task,true);
+      const expanded=temp.firstElementChild;
+      if(expanded){expanded.dataset.loaded="true";expanded.open=true;details.replaceWith(expanded);}
+      return;
+    }
     const filterButton=event.target.closest("[data-status-filter]");
     if(filterButton){
       activeTaskFilter=filterButton.dataset.statusFilter;activeTaskPage=1;
