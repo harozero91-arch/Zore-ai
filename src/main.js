@@ -98,7 +98,7 @@ async function openTaskArtifacts(taskId,version,button){
     const close=document.createElement("button");close.type="button";close.className="secondary";close.textContent="Tutup";close.addEventListener("click",()=>dialog.close());
     header.append(title,close);
     const summary=document.createElement("p");summary.className="result-preview-note";
-    summary.textContent="Status produksi: "+String(data.build?.status||"belum diperiksa").toUpperCase()+(data.build?.video_metadata?" · "+Number(data.build.video_metadata.duration_seconds).toFixed(2)+" detik · "+data.build.video_metadata.width+"×"+data.build.video_metadata.height+" · "+Math.round(Number(data.build.video_metadata.size_bytes||0)/1024)+" KB":"")+(data.build?.error?" · "+data.build.error:"");
+    summary.textContent="Status produksi: "+String(data.build?.current_stage||data.build?.status||"belum diperiksa").toUpperCase()+(data.build?.video_metadata?" · "+Number(data.build.video_metadata.duration_seconds).toFixed(2)+" detik · "+data.build.video_metadata.width+"×"+data.build.video_metadata.height+" · "+Math.round(Number(data.build.video_metadata.size_bytes||0)/1024)+" KB":"")+(data.build?.error?" · "+data.build.error:"");
     const buildRun=Array.isArray(data.build_runs)?data.build_runs[0]:null;
     const progressBox=document.createElement("section");progressBox.className="artifact-build-progress";
     if(buildRun){
