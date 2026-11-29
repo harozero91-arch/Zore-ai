@@ -29,13 +29,31 @@ export function renderStoryboardToolchain(){
       <article class="toolchain-app"><strong>Krita</strong><p>Gambar karakter, latar, paint-over, dan cleanup.</p><a href="https://krita.org/" target="_blank" rel="noopener noreferrer">Buka situs resmi ↗</a></article>
       <article class="toolchain-app"><strong>Blender</strong><p>Previs 3D, kamera, modeling, rigging, dan animasi.</p><a href="https://www.blender.org/" target="_blank" rel="noopener noreferrer">Buka situs resmi ↗</a></article>
     </div>
-    <div class="toolchain-actions"><button type="button" class="primary" data-toolchain-download="json">Unduh template storyboard (JSON)</button><button type="button" class="secondary" data-toolchain-download="csv">Unduh shot list (CSV)</button><button type="button" class="secondary" data-toolchain-download="handoff">Unduh paket handoff tim (JSON)</button></div>
+    <div class="toolchain-actions"><button type="button" class="primary" data-storyboard-start>Mulai alur storyboard → antrean karyawan</button><button type="button" class="secondary" data-toolchain-download="json">Unduh template storyboard (JSON)</button><button type="button" class="secondary" data-toolchain-download="csv">Unduh shot list (CSV)</button><button type="button" class="secondary" data-toolchain-download="handoff">Unduh paket handoff tim (JSON)</button></div>
     <div class="toolchain-handoffs"><h3>Alur penyerahan spesialis</h3><ol><li><b>Raka → Sinta</b><span>Naskah, beat cerita, dialog, dan durasi target.</span></li><li><b>Sinta → Bima &amp; Laras</b><span>Referensi karakter dan layout lingkungan.</span></li><li><b>Sinta → Maya &amp; Rizky</b><span>Referensi 3D, blocking, kamera, dan gerak.</span></li><li><b>Sinta → Dimas &amp; Fajar</b><span>Key pose, timing, shot order, transisi, dan audio.</span></li></ol></div>
     <p class="toolchain-note">Catatan: tombol di atas membuat file template lokal. Impor/ekspor ke Storyboarder, Krita, atau Blender masih dilakukan di aplikasi masing-masing; ZORE AI belum mengendalikan aplikasi desktop secara langsung.</p>
   </section>`;
 }
 
 export function bindStoryboardToolchain(root=document){
+  root.querySelector("[data-storyboard-start]")?.addEventListener("click",()=>{
+    const title=root.querySelector("#task-title");
+    const instructions=root.querySelector("#task-instructions");
+    const employee=root.querySelector("#task-employee");
+    if(!title||!instructions||!employee)return;
+    title.value="Buat storyboard lengkap untuk proyek saya";
+    instructions.value=[
+      "Buat storyboard lengkap berdasarkan brief/naskah yang saya berikan.",
+      "Sinta Maharani wajib menjadi spesialis pertama dan menyusun scene breakdown, story beats, shot list, panel per panel, framing, sudut kamera, komposisi, blocking, pose/ekspresi, gerak kamera, durasi, dialog/SFX, transisi, continuity, prompt visual, dan catatan produksi.",
+      "Setelah hasil Sinta selesai, teruskan otomatis melalui antrean berurutan kepada Bima untuk desain karakter dan Laras untuk desain latar. Jika brief memerlukan 3D, libatkan Maya; jika memerlukan animasi, libatkan Dimas; jika memerlukan video/editing, libatkan Fajar sesuai relevansi.",
+      "Setiap karyawan wajib membaca hasil tahap sebelumnya dan menyerahkan deliverable konkret untuk tahap berikutnya. Nadia melakukan pemeriksaan dan penggabungan akhir.",
+      "Arah visual/gaya: [isi gaya visual]. Target durasi: [isi durasi]. Audiens: [isi audiens]. Format akhir: storyboard panel dan shot list.",
+      "Jangan mengaku membuat file gambar, animatic, BLEND, GLB, atau video jika artefaknya belum benar-benar dihasilkan. Sertakan daftar aset dan format ekspor yang disarankan."
+    ].join("\\n");
+    employee.value="3";
+    root.querySelector("#task-panel")?.scrollIntoView({behavior:"smooth",block:"start"});
+    title.focus();
+  });
   root.querySelectorAll("[data-toolchain-download]").forEach(button=>{
     button.addEventListener("click",()=>{
       const kind=button.dataset.toolchainDownload;
