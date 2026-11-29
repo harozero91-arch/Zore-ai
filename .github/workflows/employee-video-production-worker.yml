@@ -249,7 +249,7 @@ jobs:
               text = (seg.text or "").strip()
               if text:
                   lines.extend([str(i), f"{stamp(seg.start)} --> {stamp(seg.end)}", text, ""])
-          Path("output/subtitles-id.srt").write_text("\\n".join(lines), encoding="utf-8")
+          Path("output/subtitles-id.srt").write_text("\n".join(lines), encoding="utf-8")
           Path("output/subtitle-report.json").write_text(json.dumps({
               "engine":"faster-whisper tiny", "language":info.language,
               "segments":len(rows), "subtitle_file":"subtitles-id.srt",
