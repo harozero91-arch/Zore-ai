@@ -50,17 +50,19 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Blender, FFmpeg and Python dependencies
+      - name: Install Krita, Blender, FFmpeg and Python dependencies
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y blender ffmpeg python3 python3-pip python3-venv
+          sudo apt-get install -y krita blender ffmpeg python3 python3-pip python3-venv
           python3 -m venv .venv
           .venv/bin/python -m pip install --upgrade pip
           .venv/bin/python -m pip install Pillow
+          krita --version | head -n 1
           blender --version | head -n 1
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
+          command -v krita >/dev/null
           command -v blender >/dev/null
           command -v ffmpeg >/dev/null
           command -v ffprobe >/dev/null
