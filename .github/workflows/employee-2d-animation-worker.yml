@@ -29,7 +29,7 @@ jobs:
   animate:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -75,11 +75,11 @@ jobs:
           }, ensure_ascii=False), encoding='utf-8')
           pathlib.Path('task-info.txt').write_text(
               'Tugas: ' + clean_task + '\nKaryawan: ' + os.environ.get('EMPLOYEE', '') +
-              '\nDurasi target: 8 detik\nPipeline: Python + Pillow + NumPy + FFmpeg\n',
+              '\nDurasi target: 30 detik\nPipeline: Python + Pillow + NumPy + FFmpeg\n',
               encoding='utf-8')
           PY
 
-      - name: Generate 8-second animation frames
+      - name: Generate 30-second animation frames
         id: generate
         env:
           ZORE_OUTPUT_DIR: ${{ github.workspace }}/output
@@ -104,8 +104,8 @@ jobs:
           frames = sorted(frame_dir.glob('*.png')) if frame_dir.exists() else []
           if not frames:
               frames = sorted(p for p in out.glob('*.png') if p.name != 'storyboard.png')
-          if len(frames) < 192:
-              raise SystemExit(f'Frame kurang: {len(frames)} ditemukan, minimal 192 untuk 8 detik pada 24 fps.')
+          if len(frames) != 720:
+              raise SystemExit(f'Jumlah frame harus tepat 720 untuk 30 detik pada 24 fps; ditemukan {len(frames)}.')
           meta_path = out / 'animation.json'
           if not meta_path.is_file():
               raise SystemExit('File output/animation.json tidak ditemukan.')
@@ -115,7 +115,7 @@ jobs:
           if missing:
               raise SystemExit('Metadata animasi belum lengkap: ' + ', '.join(missing))
           bad = []
-          for p in frames[:192]:
+          for p in frames:
               try:
                   with Image.open(p) as im:
                       im.verify()
@@ -125,19 +125,19 @@ jobs:
               raise SystemExit('Frame rusak: ' + '; '.join(bad[:10]))
           norm = out / 'normalized'
           norm.mkdir(exist_ok=True)
-          for i, p in enumerate(frames[:192]):
+          for i, p in enumerate(frames):
               with Image.open(p) as source:
                   im = source.convert('RGB')
                   if im.size != (1280, 720):
                       im = ImageOps.fit(im, (1280, 720))
                   im.save(norm / f'frame_{i:06d}.png')
           fps = 24
-          meta.update({'fps': fps, 'frame_count': 192, 'duration_seconds': 8})
+          meta.update({'fps': fps, 'frame_count': 720, 'duration_seconds': 30})
           meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding='utf-8')
           silent = out / 'animation-silent.mp4'
           subprocess.run([
               'ffmpeg', '-y', '-framerate', str(fps), '-i', str(norm / 'frame_%06d.png'),
-              '-frames:v', '192', '-t', '8', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+              '-frames:v', '720', '-t', '30', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
               '-movflags', '+faststart', str(silent)
           ], check=True)
           audio = out / 'sound.wav'
@@ -147,7 +147,7 @@ jobs:
               'ffprobe', '-v', 'error', '-show_entries', 'format=duration',
               '-of', 'default=noprint_wrappers=1:nokey=1', str(audio)
           ], text=True).strip())
-          if duration < 7.75:
+          if duration < 29.5:
               raise SystemExit(f'Durasi sound.wav hanya {duration:.2f} detik; minimal 7,75 detik.')
           volume = subprocess.run(['ffmpeg', '-i', str(audio), '-af', 'volumedetect', '-f', 'null', '-'],
                                   capture_output=True, text=True)
@@ -169,8 +169,8 @@ jobs:
               'ffprobe', '-v', 'error', '-show_entries', 'format=duration',
               '-of', 'default=noprint_wrappers=1:nokey=1', str(final_mp4)
           ], text=True).strip())
-          if not 7.75 <= final_duration <= 8.25:
-              raise SystemExit(f'Durasi MP4 final tidak sesuai 8 detik: {final_duration:.2f}.')
+          if not 29.5 <= final_duration <= 30.5:
+              raise SystemExit(f'Durasi MP4 final tidak sesuai 30 detik: {final_duration:.2f}.')
           silent.unlink(missing_ok=True)
           step = 2
           gif_frames = []
@@ -181,7 +181,7 @@ jobs:
                              append_images=gif_frames[1:], duration=round(1000*step/fps),
                              loop=0, optimize=True)
           thumbs = []
-          for i in range(0, 192, 16):
+          for i in range(0, 720, 60):
               with Image.open(norm / f'frame_{i:06d}.png') as im:
                   tile_image = im.convert('RGB')
                   tile_image.thumbnail((320, 180))
@@ -193,7 +193,7 @@ jobs:
           for i, tile in enumerate(thumbs):
               sheet.paste(tile, ((i%3)*340, (i//3)*210))
           sheet.save(out / 'storyboard.png')
-          print('Berhasil: 192 frame, 24 fps, 8 detik, MP4 + GIF + storyboard + audio.')
+          print('Berhasil: 720 frame, 24 fps, 30 detik, MP4 + GIF + storyboard + audio.')
           PY
 
       - name: Validate deliverables and write QA report
@@ -219,7 +219,7 @@ jobs:
               'task': json.loads(pathlib.Path('task-meta.json').read_text()) if pathlib.Path('task-meta.json').exists() else None,
               'status': os.environ.get('JOB_STATUS','unknown'),
               'generated_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
-              'target_duration_seconds': 8,
+              'target_duration_seconds': 30,
               'target_fps': 24,
               'checks': checks,
               'failure_logs': (out/'generation.log').read_text(errors='replace')[-12000:] if (out/'generation.log').exists() else ''
