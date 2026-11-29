@@ -159,30 +159,53 @@ window.addEventListener("beforeunload", () => { scene.dispose(); engine.dispose(
 const officeInfoPanel = document.getElementById("office-info");
 const liveStatus = document.createElement("div");
 liveStatus.id = "office-live-status";
-liveStatus.style.cssText = "margin-top:8px;font-size:11px;color:#9bdcf3";
-document.querySelector(".office-toolbar")?.append(liveStatus);
+liveStatus.style.cssText = "font-size:11px;color:#9bdcf3;margin:0 0 9px";
+document.querySelector(".drawer-heading")?.after(liveStatus);
 
 const staffToggle = document.getElementById("office-staff-toggle");
+const staffDrawer = document.getElementById("office-workforce-drawer");
+const staffList = document.getElementById("office-workforce-list");
+const menuToggle = document.getElementById("office-menu-toggle");
+const menuPopover = document.getElementById("office-menu-popover");
 const fullscreenToggle = document.getElementById("office-fullscreen");
-staffToggle?.addEventListener("click", () => {
-  const list = document.getElementById("office-workforce-list");
-  if (!list) return;
-  list.hidden = !list.hidden;
-  staffToggle.textContent = list.hidden ? "Tampilkan karyawan" : "Sembunyikan karyawan";
-  staffToggle.setAttribute("aria-expanded", String(!list.hidden));
+const cameraReset = document.getElementById("office-camera-reset");
+
+function setDrawer(open) {
+  if (!staffDrawer || !staffToggle) return;
+  staffDrawer.hidden = !open;
+  staffToggle.setAttribute("aria-expanded", String(open));
+  staffToggle.textContent = open ? "Tutup" : "Karyawan";
+}
+staffToggle?.addEventListener("click", () => setDrawer(staffDrawer?.hidden ?? true));
+document.getElementById("office-drawer-close")?.addEventListener("click", () => setDrawer(false));
+menuToggle?.addEventListener("click", () => {
+  const open = menuPopover?.hidden ?? true;
+  if (menuPopover) menuPopover.hidden = !open;
+  menuToggle.setAttribute("aria-expanded", String(open));
+});
+document.addEventListener("pointerdown", event => {
+  if (menuPopover && !menuPopover.hidden && !menuPopover.contains(event.target) && !menuToggle?.contains(event.target)) {
+    menuPopover.hidden = true;
+    menuToggle?.setAttribute("aria-expanded", "false");
+  }
+});
+cameraReset?.addEventListener("click", () => {
+  camera.setTarget(new Vector3(0, 0, 1));
+  camera.alpha = -Math.PI / 4;
+  camera.beta = 1.08;
+  camera.radius = 42;
 });
 fullscreenToggle?.addEventListener("click", async () => {
   try {
     if (!document.fullscreenElement) await document.documentElement.requestFullscreen?.();
     else await document.exitFullscreen?.();
-  } catch (error) {
-    console.warn("Fullscreen tidak tersedia pada browser ini.", error);
-  }
+  } catch (error) { console.warn("Fullscreen tidak tersedia pada browser ini.", error); }
 });
 document.addEventListener("fullscreenchange", () => {
-  if (fullscreenToggle) fullscreenToggle.textContent = document.fullscreenElement ? "Keluar layar penuh" : "Layar penuh";
+  if (fullscreenToggle) fullscreenToggle.textContent = document.fullscreenElement ? "×" : "⛶";
   engine.resize();
 });
+document.getElementById("office-info-close")?.addEventListener("click", () => { if (officeInfoPanel) officeInfoPanel.hidden = true; });
 
 const employeeNames = new Map();
 const employeeTasks = new Map();
@@ -196,31 +219,23 @@ function refreshActorState() {
     const task = employeeTasks.get(actor.employeeIdx);
     actor.status = task ? (task.status || "in_progress") : "available";
     actor.taskTitle = task?.title || "";
-    const active = actor.status === "in_progress";
-    actor.body.material = active ? mats.cyan : mats.glass;
+    actor.body.material = actor.status === "in_progress" ? mats.cyan : mats.glass;
     actor.head.material = mats.white;
   }
   const working = [...employeeTasks.values()].filter(t => t.status === "in_progress").length;
-  const total = employeeNames.size || 12;
-  liveStatus.textContent = `Data Supabase · ${employeeNames.size} karyawan · ${working} aktif bekerja`;
+  liveStatus.textContent = `Supabase · ${employeeNames.size} karyawan · ${working} aktif`;
 }
 async function loadOfficeWorkforce() {
-  if (!supabase) {
-    liveStatus.textContent = "Supabase belum dikonfigurasi pada website.";
-    return;
-  }
+  if (!supabase) { liveStatus.textContent = "Supabase belum dikonfigurasi."; return; }
   const { data: authData, error: authError } = await supabase.auth.getUser();
-  if (authError || !authData?.user) {
-    liveStatus.textContent = "Masuk ke dashboard ZORE AI untuk melihat data karyawan.";
-    return;
-  }
+  if (authError || !authData?.user) { liveStatus.textContent = "Masuk melalui dashboard untuk melihat karyawan."; return; }
   const ownerId = authData.user.id;
   const [employeesResult, tasksResult] = await Promise.all([
     supabase.from("office_employees").select("idx,name,role").eq("owner_id", ownerId).order("idx"),
     supabase.from("office_tasks").select("id,employee_idx,title,status,progress,updated_at").eq("owner_id", ownerId).in("status", ["queued","in_progress","submitted","revision","failed"]).order("updated_at", { ascending: false }).limit(100)
   ]);
   if (employeesResult.error || tasksResult.error) {
-    liveStatus.textContent = "Gagal memuat data Supabase. Periksa koneksi dan izin akun.";
+    liveStatus.textContent = "Gagal memuat data. Periksa koneksi dan izin akun.";
     console.error("ZORE office data error", employeesResult.error || tasksResult.error);
     return;
   }
@@ -232,31 +247,42 @@ async function loadOfficeWorkforce() {
     if (!employeeTasks.has(idx)) employeeTasks.set(idx, task);
   }
   refreshActorState();
-  const previous = document.getElementById("office-workforce-list");
-  previous?.remove();
-  const list = document.createElement("div");
-  list.id = "office-workforce-list";
-  list.hidden = true;
-  list.style.cssText = "margin-top:9px;max-height:25vh;overflow:auto";
-  const activeRows = [...employeeNames.entries()].map(([idx,name]) => {
+  staffList.innerHTML = "";
+  for (const [idx, name] of employeeNames.entries()) {
     const task = employeeTasks.get(idx);
     const status = task?.status || "available";
-    return `<button type="button" data-office-employee="${idx}" style="text-align:left;background:#0d2638;border:1px solid #24516a;border-radius:8px;padding:7px;color:#dff7ff;font-size:11px"><b>${escapeHtml(name)}</b><br><span style="color:#8bdcf5">${escapeHtml(statusText[status] || "Siap bekerja")}</span>${task ? `<br><span style="opacity:.8">${escapeHtml(String(task.title || "").slice(0,65))}</span>` : ""}</button>`;
-  }).join("");
-  list.innerHTML = activeRows || '<small>Belum ada profil karyawan di database.</small>';
-  document.querySelector(".hud")?.append(list);
-  if (staffToggle) staffToggle.textContent = `Tampilkan karyawan (${employeeNames.size})`;
-  list.addEventListener("click", event => {
-    const button = event.target.closest("[data-office-employee]");
-    if (!button) return;
-    const idx = Number(button.dataset.officeEmployee);
-    const task = employeeTasks.get(idx);
-    if (officeInfoPanel) {
-      officeInfoPanel.hidden = false;
-      officeInfoPanel.innerHTML = `<strong>${escapeHtml(employeeNames.get(idx) || "Karyawan")}</strong><span>${task ? `${escapeHtml(statusText[task.status] || task.status)} · ${escapeHtml(task.title || "Tugas aktif")} · progres ${Math.round(Number(task.progress || 0))}%` : "Tidak ada tugas aktif saat ini."}</span>`;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.officeEmployee = String(idx);
+    const strong = document.createElement("b");
+    strong.textContent = name;
+    const statusLine = document.createElement("span");
+    statusLine.textContent = statusText[status] || "Siap bekerja";
+    button.append(strong, document.createElement("br"), statusLine);
+    if (task?.title) {
+      const titleLine = document.createElement("small");
+      titleLine.textContent = task.title.slice(0, 90);
+      titleLine.style.cssText = "display:block;margin-top:4px;color:#b8d3df";
+      button.append(titleLine);
     }
-  });
+    staffList.append(button);
+  }
+  if (!employeeNames.size) staffList.textContent = "Belum ada profil karyawan di database.";
+  staffToggle.textContent = `Karyawan · ${employeeNames.size}`;
 }
+staffList?.addEventListener("click", event => {
+  const button = event.target.closest("[data-office-employee]");
+  if (!button) return;
+  const idx = Number(button.dataset.officeEmployee);
+  const task = employeeTasks.get(idx);
+  const name = employeeNames.get(idx) || "Karyawan";
+  officeInfoPanel.hidden = false;
+  officeInfoPanel.querySelector("strong").textContent = name;
+  officeInfoPanel.querySelector("span").textContent = task
+    ? `${statusText[task.status] || task.status} · ${task.title || "Tugas aktif"} · progres ${Math.round(Number(task.progress || 0))}%`
+    : "Tidak ada tugas aktif saat ini.";
+  setDrawer(false);
+});
 loadOfficeWorkforce();
 let workforceChannel;
 supabase?.auth.onAuthStateChange((event) => {
