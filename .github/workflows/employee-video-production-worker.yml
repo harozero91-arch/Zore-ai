@@ -63,18 +63,20 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y krita blender ffmpeg python3 python3-pip python3-venv
+          sudo apt-get install -y krita blender ffmpeg handbrake-cli python3 python3-pip python3-venv
           python3 -m venv .venv
           .venv/bin/python -m pip install --upgrade pip
-          .venv/bin/python -m pip install Pillow
+          .venv/bin/python -m pip install Pillow faster-whisper
           QT_QPA_PLATFORM=offscreen krita --version | head -n 1
           blender --version | head -n 1
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
+          HandBrakeCLI --version | head -n 1
           command -v krita >/dev/null
           command -v blender >/dev/null
           command -v ffmpeg >/dev/null
           command -v ffprobe >/dev/null
+          command -v HandBrakeCLI >/dev/null
 
       - name: Prepare task metadata and production script
         env:
