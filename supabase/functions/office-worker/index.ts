@@ -210,9 +210,17 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
       json:'application/json',md:'text/markdown',txt:'text/plain',svg:'image/svg+xml',
       png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',
       xml:'application/xml',py:'text/x-python',ts:'text/plain',tsx:'text/plain',jsx:'text/plain',
-      glb:'model/gltf-binary',blend:'application/octet-stream',mp4:'video/mp4',wav:'audio/wav'
+      pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      mp3:'audio/mpeg',glb:'model/gltf-binary',blend:'application/octet-stream',mp4:'video/mp4',wav:'audio/wav'
     };
-    const contentType = String(file.content_type || allowedTypes[extension] || 'application/octet-stream').slice(0,120);
+    // Normalize MIME parameters and prefer the extension's canonical MIME. This prevents
+    // values such as "application/pdf; charset=utf-8" being rejected by Storage.
+    const suppliedType = String(file.content_type || '').split(';')[0].trim().toLowerCase();
+    const canonicalType = allowedTypes[extension];
+    const contentType = String(canonicalType || suppliedType || 'application/octet-stream').slice(0,120);
+    if (suppliedType && canonicalType && suppliedType !== canonicalType) {
+      throw new Error('MIME file tidak cocok dengan ekstensi .' + extension + ': ' + suppliedType + '. Gunakan ' + canonicalType + '.');
+    }
     const path = t.owner_id + '/' + t.id + '/v' + version + '/files/' + relative;
     const blob = new Blob([bytes], { type: contentType });
     const { error: uploadError } = await db.storage.from('zore-work-results').upload(path, blob, { contentType, upsert: true });
