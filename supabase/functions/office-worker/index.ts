@@ -300,6 +300,36 @@ async function collectVerifiedTeamVideo(t: Task) {
     .map((a:any)=>({...a,source_stage:stageById.get(a.task_id)}));
   return { bytes, source, source_stage:sourceStage, support };
 }
+
+async function persistSupportingFiles(t:Task,version:number,resultId:string,files:any[]) {
+  let total=0;
+  for (const file of files) {
+    const relative=String(file.path||'').replace(/\\/g,'/').replace(/^\/+/,'');
+    if(!relative||relative.split('/').some((part:string)=>!part||part==='.'||part==='..'))throw new Error('Path file pendukung tidak aman: '+file.path);
+    const bytes=typeof file.content_base64==='string'
+      ? Uint8Array.from(atob(file.content_base64.replace(/^data:[^,]*;base64,/i,'').replace(/\s+/g,'')),c=>c.charCodeAt(0))
+      : new TextEncoder().encode(String(file.content??''));
+    if(!bytes.length||bytes.length>524288)throw new Error('File pendukung kosong atau melebihi 512 KB: '+relative);
+    total+=bytes.length;
+    if(total>3145728)throw new Error('Total file pendukung melebihi 3 MB.');
+    const contentType=String(file.content_type||'application/octet-stream');
+    const storedPath=t.owner_id+'/'+t.id+'/v'+version+'/team/employee-'+t.employee_idx+'/'+relative;
+    const {error:uploadError}=await db.storage.from('zore-work-results').upload(storedPath,new Blob([bytes],{type:contentType}),{contentType,upsert:true});
+    if(uploadError)throw new Error('Gagal menyimpan file pendukung '+relative+': '+uploadError.message);
+    const {data:check,error:checkError}=await db.storage.from('zore-work-results').download(storedPath);
+    if(checkError||!check||check.size!==bytes.length)throw new Error('Verifikasi file pendukung gagal: '+relative);
+    const digest=await crypto.subtle.digest('SHA-256',bytes);
+    const sha=Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('');
+    const relativePath='team/employee-'+t.employee_idx+'/'+relative;
+    const {error:rowError}=await db.from('office_task_artifacts').upsert({
+      owner_id:t.owner_id,task_id:t.id,result_id:resultId,version,relative_path:relativePath,
+      file_name:relative.split('/').pop(),content_type:contentType,storage_path:storedPath,size_bytes:bytes.length,sha256:sha
+    },{onConflict:'result_id,relative_path'});
+    if(rowError)throw new Error('Metadata file pendukung gagal disimpan: '+rowError.message);
+  }
+  return {count:files.length,size_bytes:total};
+}
+
 async function copyTeamSupportArtifacts(t:Task,version:number,resultId:string,items:any[]) {
   for (const item of items) {
     const stage=item.source_stage;
@@ -793,7 +823,7 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
     }
     const { data: ok, error } = await db.rpc('office_complete_task', {
       p_task: t.id, p_worker: workerId, p_content: out.hasil, p_model: emp.ai_model || MODEL,
-      p_report: out.laporan, p_issues: out.kendala, p_requires_build: isVideoRenderStage(t, emp, previous) || (Array.isArray(out.files) && out.files.length > 0),
+      p_report: out.laporan, p_issues: out.kendala, p_requires_build: isVideoRenderStage(t, emp, previous) || (codeTask && Array.isArray(out.files) && out.files.length > 0),
     });
     if (error) throw new Error(error.message);
     // Persist each completed deliverable as a real downloadable Markdown artifact.
@@ -937,8 +967,13 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
             artifact = { ...artifact, team_archive_files: videoProduct.support.length, source_video_task_id: videoProduct.source.task_id };
           }
           if (out.files?.length) {
-            const build = await persistAndBuildFiles(t, emp, resultId, version, out.files);
-            artifact = { ...artifact, build };
+            if (codeTask) {
+              const build = await persistAndBuildFiles(t, emp, resultId, version, out.files);
+              artifact = { ...artifact, build };
+            } else {
+              const savedSupport = await persistSupportingFiles(t,version,resultId,out.files);
+              artifact = { ...artifact, support_files: savedSupport.count, support_bytes: savedSupport.size_bytes };
+            }
           }
   
         }
