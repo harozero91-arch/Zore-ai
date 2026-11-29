@@ -193,7 +193,9 @@ async function monitorOne(build: any) {
     started_at: run.run_started_at || build.started_at,
     finished_at: run.status === 'completed' ? run.updated_at : null,
     details: { ...(build.details || {}), jobs, progress_percent: progress, conclusion: run.conclusion, failed_steps: failedSteps,
-      preview_lookup_attempts:previewLookupAttempts, preview_lookup_complete:previewLookupComplete,\n       ...(videoImport ? { video_metadata:videoImport.metadata, video_files:videoImport.files, media_verified:true, storage_verified:true } : {}),\n       ...(build.details?.workflow_type === 'video-production' && status === 'failed' && errorMessage ? { media_verified:false, storage_verified:false, video_import_error:errorMessage } : {}) },
+      preview_lookup_attempts:previewLookupAttempts, preview_lookup_complete:previewLookupComplete,
+       ...(videoImport ? { video_metadata:videoImport.metadata, video_files:videoImport.files, media_verified:true, storage_verified:true } : {}),
+       ...(build.details?.workflow_type === 'video-production' && status === 'failed' && errorMessage ? { media_verified:false, storage_verified:false, video_import_error:errorMessage } : {}) },
     updated_at: new Date().toISOString(),
   };
   const { data: claimedUpdate, error: runError } = await admin.from('office_build_runs')
