@@ -103,7 +103,7 @@ jobs:
               encoding="utf-8")
           PY
 
-      - name: Render animation with Blender
+      - name: MENJALANKAN RENDER ADEGAN BLENDER
         if: inputs.production_engine == 'blender'
         env:
           ZORE_OUTPUT_DIR: ${{ github.workspace }}/output
@@ -120,7 +120,7 @@ jobs:
             exit 1
           }
 
-      - name: Render animation with Pillow
+      - name: MEMBUAT ADEGAN DAN FRAME ANIMASI 2D
         if: inputs.production_engine == 'pillow'
         env:
           ZORE_OUTPUT_DIR: ${{ github.workspace }}/output
@@ -133,7 +133,7 @@ jobs:
             exit 1
           }
 
-      - name: Normalize frames, encode MP4 and create preview/project package
+      - name: MENGEKSPOR MP4 DENGAN FFMPEG
         id: encode
         run: |
           set -euo pipefail
@@ -197,7 +197,7 @@ jobs:
           print(f"Encoded {expected} frames to {mp4} and project package {project}")
           PY
 
-      - name: Validate MP4 container, codec, duration, resolution and full decode
+      - name: MEMERIKSA VIDEO MP4 DENGAN FFPROBE DAN FULL DECODE
         id: validate
         run: |
           set -euo pipefail
@@ -239,7 +239,7 @@ jobs:
           print(json.dumps(report))
           PY
 
-      - name: Upload MP4, preview, project files and QA report
+      - name: MENYIMPAN ARTEFAK MP4 DAN ASET PROYEK
         uses: actions/upload-artifact@v4
         with:
           name: zore-video-${{ github.run_number }}
@@ -256,7 +256,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Publish validated video to task branch
+      - name: MENERBITKAN HASIL VIDEO YANG SUDAH TERVERIFIKASI
         run: |
           set -euo pipefail
           TASK_ID=$(.venv/bin/python -c "import json;print(json.load(open('task-meta.json'))['task_id'])")
