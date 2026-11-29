@@ -806,3 +806,7 @@ footer {
 .artifact-build-progress strong{font-size:12px;color:#e7c16c}
 .artifact-job-title{margin:5px 0 0;font-size:12px;font-weight:700}
 .artifact-step{display:block;padding-left:10px;font-size:11px;opacity:.78;overflow-wrap:anywhere}
+
+
+/* Motion word-by-word heading reveal. */
+.motion-word{display:inline-block;white-space:pre;will-change:transform,opacity}
