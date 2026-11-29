@@ -1,0 +1,13 @@
+{
+  "task_id": "faf8c9bb-bb5b-416f-a8c1-54321c02923a",
+  "version": 11,
+  "task_name": "Tahap 4: Produksi Gerak & Animasi 2D",
+  "employee": "Dimas Kurniawan — AI 2D Animator",
+  "engine": "krita",
+  "duration_seconds": 30,
+  "fps": 24,
+  "frame_count": 720,
+  "resolution": "1280x720",
+  "video_file": "video.mp4",
+  "preview_file": "preview.gif"
+}
