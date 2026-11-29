@@ -121,7 +121,7 @@ departments.forEach(([name, x, z, description], index) => {
     const head = MeshBuilder.CreateSphere("avatar-head-" + index + "-" + j, { diameter: 0.34, segments: 12 }, scene);
     head.position.set(x + dx, 1.52, z - 0.98);
     head.material = mats.white;
-    avatarActors.push({ index, employeeIdx: index + 1, body, head, baseY: body.position.y, phase: Math.random() * Math.PI * 2, status: "available", taskTitle: "" });
+    avatarActors.push({ index, employeeIdx: index, body, head, baseY: body.position.y, phase: Math.random() * Math.PI * 2, status: "available", taskTitle: "" });
   });
 });
 
