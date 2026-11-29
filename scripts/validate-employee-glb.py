@@ -43,7 +43,9 @@ for path in files:
     nodes=document.get("nodes",[])
     if not meshes or primitives==0:
         errors.append(f"{path.name}: no renderable mesh primitives")
-    rows.append((path.name,len(data),len(nodes),len(meshes),primitives,len(skins),len(animations)))
+    animation_names=[item.get('name',f'animation-{i+1}') for i,item in enumerate(animations)]
+    channel_count=sum(len(item.get('channels',[])) for item in animations)
+    rows.append((path.name,len(data),len(nodes),len(meshes),primitives,len(skins),len(animations),channel_count,', '.join(animation_names)))
 print("| Employee GLB | Size (bytes) | Nodes | Meshes | Primitives | Skins | Animations |")
 print("|---|---:|---:|---:|---:|---:|---:|")
 for row in rows:
