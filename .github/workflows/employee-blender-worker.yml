@@ -67,7 +67,7 @@ jobs:
       - name: Require an actual Blender project deliverable
         run: |
           set -euo pipefail
-          if ! find output -type f \\( -iname '*.blend' -o -iname '*.glb' -o -iname '*.gltf' \\) -print -quit | grep -q .; then
+          if ! find output -type f \( -iname '*.blend' -o -iname '*.glb' -o -iname '*.gltf' \) -print -quit | grep -q .; then
             echo "::error::Skrip karyawan tidak menghasilkan proyek/model 3D (.blend, .glb, atau .gltf). Placeholder otomatis tidak akan dibuat."
             exit 1
           fi
