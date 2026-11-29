@@ -1,6 +1,7 @@
 // ZORE AI — office-worker: coordinated employee handoff pipeline
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildRequestSpec, requestSpecFor, classifyRequestedOutput } from './output-contract.ts';
+import { buildPrimaryProduct } from './final-product.ts';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 const MODEL = 'gemini-3.8-flash';
@@ -834,18 +835,28 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
         } else {
           const safeName = (t.title || 'hasil-pekerjaan').toLowerCase()
             .normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70) || 'hasil-pekerjaan';
-          const detected = detectArtifact(out.hasil, t.title || '');
-          const fileName = `${safeName}-v${version}.${detected.extension}`;
+          const requestSpec = requestSpecFor(t);
+          const binaryFormats = ['gif','png','jpg','pdf','docx','mp3','wav','zip'];
+          const primary = binaryFormats.includes(requestSpec.requested_format)
+            ? await buildPrimaryProduct(requestSpec, out.files || [])
+            : null;
+          const detected = primary
+            ? { content: '', extension: requestSpec.primary_extension, contentType: primary.content_type, kind: primary.kind }
+            : detectArtifact(out.hasil, t.title || '');
+          const fileName = primary ? primary.file_name : `${safeName}-v${version}.${detected.extension}`;
           const relativePath = 'hasil/' + fileName;
           const path = `${t.owner_id}/${t.id}/v${version}/${relativePath}`;
-          const blob = new Blob([detected.content], { type: detected.contentType });
+          const blob = primary
+            ? new Blob([primary.data], { type: primary.content_type })
+            : new Blob([detected.content], { type: detected.contentType });
           const { error: uploadError } = await db.storage.from('zore-work-results').upload(path, blob, { contentType: detected.contentType, upsert: true });
           if (uploadError) throw new Error('Gagal menyimpan file utama: ' + uploadError.message);
           const { data: storedBlob, error: verifyError } = await db.storage.from('zore-work-results').download(path);
           if (verifyError || !storedBlob) throw new Error('File hasil diunggah tetapi gagal diverifikasi: ' + (verifyError?.message || 'file tidak ditemukan'));
           const storedBytes = new Uint8Array(await storedBlob.arrayBuffer());
-          const expectedBytes = new TextEncoder().encode(detected.content);
+          const expectedBytes = primary ? primary.data : new TextEncoder().encode(detected.content);
           if (storedBytes.length !== expectedBytes.length || storedBytes.length === 0) throw new Error('Verifikasi ukuran file hasil gagal.');
+          if (primary && primary.content_type !== requestSpec.primary_content_type) throw new Error('MIME file utama tidak sesuai kontrak permintaan asli.');
           const mainDigest = await crypto.subtle.digest('SHA-256', storedBytes);
           const mainSha = Array.from(new Uint8Array(mainDigest)).map(x => x.toString(16).padStart(2,'0')).join('');
           const { error: mainArtifactError } = await db.from('office_task_artifacts').upsert({ owner_id:t.owner_id, task_id:t.id, result_id:resultId, version, relative_path:relativePath, file_name:fileName, content_type:detected.contentType, storage_path:path, size_bytes:storedBytes.length, sha256:mainSha }, { onConflict:'result_id,relative_path' });
