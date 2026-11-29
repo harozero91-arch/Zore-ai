@@ -5,6 +5,8 @@ import { buildPrimaryProduct } from './final-product.ts';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 const MODEL = 'gemini-3.8-flash';
+const DEEPSEEK_KEY = Deno.env.get('DEEPSEEK_API_KEY') ?? '';
+const DEEPSEEK_MODEL = 'deepseek-flash';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 type Employee = { idx: number; name: string; role: string; persona: string; core_identity?: string; ambition?: string; long_term_goal?: string; current_goal?: string; motivation_state?: string; initiative?: string; last_reflection?: string; ai_model?: string; ai_system_instructions?: string; ai_temperature?: number; ai_max_output_tokens?: number; ai_enabled?: boolean };
 type Task = {
@@ -81,7 +83,42 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
       throw e;
     }
   }
-  throw new Error(`Semua model Gemini gagal dalam percobaan singkat (maksimal 20 detik per model): ${lastError}. Tugas tetap gagal secara eksplisit agar dapat dicoba ulang, bukan ditandai selesai.`);
+  // DeepSeek is an optional server-side fallback. It is only called when its secret is configured.
+  if (DEEPSEEK_KEY) {
+    try {
+      const deepseekResponse = await fetch('https://api.deepseek.com/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${DEEPSEEK_KEY}` },
+        signal: AbortSignal.timeout(45000),
+        body: JSON.stringify({
+          model: DEEPSEEK_MODEL,
+          messages: [
+            { role: 'system', content: system + '\\n\\nKeluarkan satu objek JSON valid saja, tanpa markdown atau teks di luar JSON.' },
+            { role: 'user', content: prompt }
+          ],
+          response_format: { type: 'json_object' },
+          max_tokens: Math.max(512, Math.min(8000, Number(employee?.ai_max_output_tokens ?? 6000))),
+          thinking: { type: 'disabled' },
+          stream: false
+        })
+      });
+      if (!deepseekResponse.ok) {
+        const detail = (await deepseekResponse.text()).slice(0, 300);
+        throw new Error(`DeepSeek ${DEEPSEEK_MODEL} HTTP ${deepseekResponse.status}: ${detail}`);
+      }
+      const deepseekData = await deepseekResponse.json();
+      const deepseekText = deepseekData?.choices?.[0]?.message?.content;
+      if (typeof deepseekText === 'string' && deepseekText.trim()) {
+        console.warn('[office-worker] Gemini unavailable; task completed by DeepSeek fallback.');
+        return deepseekText.trim();
+      }
+      throw new Error('DeepSeek tidak mengembalikan konten JSON.');
+    } catch (deepseekError) {
+      const detail = deepseekError instanceof Error ? deepseekError.message : String(deepseekError);
+      throw new Error(`Gemini gagal: ${lastError}. DeepSeek fallback juga gagal: ${detail}. Tugas tidak ditandai selesai.`);
+    }
+  }
+  throw new Error(`Semua model Gemini gagal dalam percobaan singkat (maksimal 20 detik per model): ${lastError}. DEEPSEEK_API_KEY belum dikonfigurasi; tugas tetap gagal secara eksplisit agar dapat dicoba ulang, bukan ditandai selesai.`);
 }
 // Tool Assistant gratis: memilih bantuan berdasarkan pekerjaan tanpa memanggil API eksternal berbayar.
 function toolAssistFor(employee: Employee, taskTitle: string, taskInstructions: string) {
