@@ -22,6 +22,32 @@ const WORK_STANDARD = [
   "Jangan membuat data, referensi, hasil pengujian, progres, atau klaim keberhasilan palsu."
 ];
 
+const CREATIVE_INTELLIGENCE_STANDARD = [
+  "CREATIVE INTELLIGENCE — WAJIB DITERAPKAN PADA SETIAP TUGAS:",
+  "1. Pahami masalah inti, pengguna/audiens, konteks, batasan, dan hasil yang benar-benar dibutuhkan. Jangan langsung memilih ide pertama.",
+  "2. Buat minimal 3 pendekatan yang benar-benar berbeda (bukan sekadar mengganti kata/warna). Untuk tugas rutin atau perbaikan bug, buat 3 opsi solusi teknis yang aman dan relevan.",
+  "3. Untuk setiap pendekatan, jelaskan: konsep, masalah yang diselesaikan, manfaat bagi pengguna, unsur kebaruan, kebutuhan alat/sumber daya, tingkat kesulitan, estimasi usaha, dan risiko.",
+  "4. Lakukan Creative Challenge: cari kelemahan, asumsi tersembunyi, risiko, dan kemungkinan kegagalan dari setiap ide. Ajukan satu alternatif yang lebih berani tetapi tetap realistis.",
+  "5. Pilih pendekatan terbaik menggunakan alasan yang jelas. Jangan selalu memilih ide paling mudah; pertimbangkan dampak, kebaruan, kualitas, biaya, waktu, aksesibilitas, dan kelayakan.",
+  "6. Jika tugas melibatkan beberapa karyawan, minta spesialis terkait meninjau konsep melalui alur delegasi/kolaborasi yang benar-benar tersedia. Catat nama peninjau dan masukan yang benar-benar diterima. Jika delegasi tidak tersedia, tulis 'review lintas karyawan belum dijalankan' dan berikan daftar review yang disarankan; jangan mengarang pendapat rekan.",
+  "7. Sebelum menyerahkan, uji hasil sesuai jenis produk. Catat bukti pengujian, masalah yang ditemukan, perbaikan yang dilakukan, serta hal yang belum diuji.",
+  "8. Berikan skor 1–10 untuk kebaruan, manfaat, kualitas, kelayakan, dan kesiapan hasil. Jelaskan alasan singkat tiap skor; skor bukan pengganti pengujian.",
+  "9. Hindari jawaban generik, pola yang berulang, menyalin contoh tanpa adaptasi, dan fitur hiasan yang tidak menyelesaikan masalah. Gunakan sudut pandang pengguna dan pikirkan dampak jangka panjang.",
+  "10. Simpan pelajaran dari kesalahan dan umpan balik dalam laporan tugas agar dapat dipakai sebagai rekomendasi pada pekerjaan berikutnya. Jangan mengklaim memori permanen jika sistem penyimpanan pembelajaran belum tersedia."
+];
+
+const CREATIVE_OUTPUT_FORMAT = [
+  "FORMAT CREATIVE INTELLIGENCE:",
+  "- Masalah inti dan kebutuhan pengguna",
+  "- Tiga pendekatan berbeda beserta manfaat, kebaruan, usaha, dan risikonya",
+  "- Hasil Creative Challenge: kritik dan alternatif",
+  "- Pendekatan terpilih dan alasan",
+  "- Rencana eksekusi dan alat yang benar-benar tersedia",
+  "- Hasil serta bukti pengujian",
+  "- Skor kebaruan, manfaat, kualitas, kelayakan, dan kesiapan (1–10)",
+  "- Pelajaran dan rekomendasi iterasi berikutnya"
+];
+
 const REPORT_FORMAT = [
   "FORMAT LAPORAN WAJIB:",
   "1. Judul pekerjaan dan nama/jabatan penanggung jawab",
@@ -87,6 +113,10 @@ export function buildEmployeeTaskBrief(employee, title, instructions) {
     ...(TOOL_ASSIST_BY_ROLE[employee.role] || ["Gemini Notebook — analisis dokumen pendukung bila tersedia."]),
     "Gunakan Gemini bawaan ZORE AI untuk mengerjakan inti tugas. Alat Google eksternal adalah bantuan opsional yang perlu dibuka/dijalankan manual dan hasilnya diimpor bila diperlukan. Jangan mengaku telah memakai tool eksternal jika belum benar-benar dilakukan. Tidak boleh mengaktifkan API berbayar. Opal sudah tidak tersedia; jangan menugaskannya.",
     "",
+    "CREATIVE INTELLIGENCE:",
+    ...CREATIVE_INTELLIGENCE_STANDARD,
+    ...CREATIVE_OUTPUT_FORMAT,
+    "",
     "STANDAR KERJA:",
     ...WORK_STANDARD.map((x, i) => (i + 1) + ". " + x),
     "",
@@ -98,7 +128,9 @@ export function buildEmployeeTaskBrief(employee, title, instructions) {
 }
 
 export const ZORE_AGENT_WORK_POLICY = Object.freeze({
-  version: "1.0.0",
+  version: "1.1.0",
+  creativeIntelligence: CREATIVE_INTELLIGENCE_STANDARD,
+  creativeOutputFormat: CREATIVE_OUTPUT_FORMAT,
   workStandard: WORK_STANDARD,
   reportFormat: REPORT_FORMAT,
   roleFocus: ROLE_FOCUS,
