@@ -810,3 +810,45 @@ footer {
 
 /* Motion word-by-word heading reveal. */
 .motion-word{display:inline-block;white-space:pre;will-change:transform,opacity}
+
+
+/* ZORE AI depth parallax: restrained, GPU-friendly and mobile-aware. */
+body{position:relative;isolation:isolate}
+body::before{
+  content:"";position:fixed;inset:-12vh -8vw;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(ellipse at 18% 22%,rgba(198,161,91,.13),transparent 38%),
+    radial-gradient(ellipse at 82% 48%,rgba(90,125,160,.10),transparent 42%),
+    radial-gradient(ellipse at 52% 88%,rgba(198,161,91,.08),transparent 38%);
+  transform:translate3d(0,var(--zore-bg-parallax,0),0);
+  will-change:transform;
+}
+#app{position:relative;z-index:1}
+.office-intro,.employee-card,.org-unit,.org-person,.activity-monitor,.work-card,.task-panel{
+  translate:0 var(--zore-parallax-y,0px);
+  transition:translate .18s ease-out;
+}
+.office-intro{position:relative;isolation:isolate}
+.office-intro::before{
+  content:"";position:absolute;z-index:-1;inset:8% 12%;
+  border-radius:50%;pointer-events:none;
+  background:radial-gradient(ellipse,rgba(198,161,91,.12),transparent 68%);
+  transform:translate3d(0,calc(var(--zore-parallax-y,0px) * -.7),0);
+  filter:blur(12px);
+}
+.employee-card,.org-unit,.org-person,.activity-monitor,.task-panel{
+  backface-visibility:hidden;
+}
+@media(max-width:760px){
+  body::before{inset:-5vh -16vw;opacity:.72}
+  .office-intro::before{inset:10% 2%;filter:blur(8px)}
+  .office-intro,.employee-card,.org-unit,.org-person,.activity-monitor,.work-card,.task-panel{
+    transition:translate .24s ease-out;
+  }
+}
+@media(prefers-reduced-motion:reduce){
+  body::before,.office-intro::before{transform:none!important}
+  .office-intro,.employee-card,.org-unit,.org-person,.activity-monitor,.work-card,.task-panel{
+    translate:none!important;transition:none!important;will-change:auto;
+  }
+}
