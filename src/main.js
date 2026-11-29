@@ -720,11 +720,21 @@ async function exportTaskMp4(taskId,button){
       if(!data?.ok||!data.audio_base64)throw new Error(data?.message||data?.error||"Gemini TTS tidak menghasilkan audio.");
       voiceData=data;
     } catch(geminiError) {
-      const detail=String(geminiError?.message||geminiError||"");
-      const quotaExceeded=/429|quota|kuota|resource_exhausted|KUOTA_TTS_HABIS/i.test(detail);
+      // Supabase FunctionsHttpError often hides the upstream Gemini response in error.context.
+      let detail=[geminiError?.message,geminiError?.details,geminiError?.status,geminiError?.context?.status].filter(Boolean).join(" ");
+      let upstreamBody="";
+      try {
+        const response=geminiError?.context;
+        if(response && typeof response.clone==="function") {
+          const body=await response.clone().json();
+          upstreamBody=JSON.stringify(body||{});
+        }
+      } catch {}
+      detail+=" "+upstreamBody;
+      const quotaExceeded=/429|quota|kuota|resource_exhausted|generate_content_free_tier_requests|KUOTA_TTS_HABIS/i.test(detail);
       if(!quotaExceeded)throw geminiError;
       button.textContent="Kuota Gemini habis · menyiapkan Piper...";
-      showNotice("Kuota Gemini TTS habis. ZORE AI beralih ke suara cadangan Piper Indonesia di perangkat ini.","info");
+      showNotice("Kuota Gemini TTS habis. ZORE AI otomatis memakai Piper Bahasa Indonesia secara lokal tanpa API key.","info");
       voiceData=await createPiperFallbackAudio(narration,message=>{button.textContent=message;});
       voiceProvider="Piper TTS lokal";
     }
