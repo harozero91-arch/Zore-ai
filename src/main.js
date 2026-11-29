@@ -400,6 +400,7 @@ function renderInnovationLab(){
 function renderInnovationIdeaCards(){
   const host=document.querySelector("#innovation-ideas");if(!host)return;
   const ideas=[...innovationIdeasCache].sort((a,b)=>(b.vote_count||0)-(a.vote_count||0));
+  const employeeOptions=EMPLOYEE_PROFILES.filter(e=>e.idx>0).map(e=>`<option value="${e.idx}" ${e.idx===1?"selected":""}>${esc(e.name)} — ${esc(e.title)}</option>`).join("");
   host.innerHTML=ideas.map(idea=>{
     const comments=innovationCommentsCache.filter(c=>c.idea_id===idea.id);
     const voted=innovationVotesCache.some(v=>v.idea_id===idea.id&&v.voter_id===innovationUser?.id);
@@ -408,7 +409,7 @@ function renderInnovationIdeaCards(){
       <h3>${esc(idea.title)}</h3><p>${esc(idea.description)}</p>
       <div class="innovation-idea-actions"><button type="button" data-idea-vote="${idea.id}" ${voted?"disabled":""}>${voted?"✓ Didukung":"▲ Dukung"} (${idea.vote_count||0})</button>
       <select aria-label="Status ide" data-idea-status="${idea.id}"><option ${idea.status==="Usulan"?"selected":""}>Usulan</option><option ${idea.status==="Diprioritaskan"?"selected":""}>Diprioritaskan</option><option ${idea.status==="Dalam pengerjaan"?"selected":""}>Dalam pengerjaan</option><option ${idea.status==="Selesai"?"selected":""}>Selesai</option><option ${idea.status==="Ditolak"?"selected":""}>Ditolak</option></select>
-      <button type="button" data-idea-task="${idea.id}">Jadikan tugas</button></div>
+      ${idea.linked_task_id?`<a class="secondary" href="#work-monitor">✓ Tugas dibuat · lihat pemantauan</a>`:`<label class="innovation-assignee">Penanggung jawab<select data-idea-employee="${idea.id}">${employeeOptions}</select></label><button type="button" data-idea-create-task="${idea.id}">＋ Buat tugas sekarang</button>`}</div>
       <div class="innovation-comments"><strong>Diskusi (${comments.length})</strong>
       ${comments.slice(-3).map(c=>`<p><b>${esc(c.author_label||"Anggota")}:</b> ${esc(c.body)}</p>`).join("")}
       <div class="innovation-comment-form"><input maxlength="700" data-idea-comment-input="${idea.id}" placeholder="Tulis masukan…"><button type="button" data-idea-comment="${idea.id}">Kirim</button></div></div>
@@ -420,7 +421,7 @@ async function refreshInnovationIdeas(){
   const {data:{user},error:userError}=await supabase.auth.getUser();
   if(userError||!user){host.innerHTML='<p class="empty-state">Silakan masuk untuk melihat papan inovasi bersama.</p>';return;}
   innovationUser=user;
-  const {data:ideas,error}=await supabase.from("office_innovation_ideas").select("id,owner_id,author_id,author_label,title,category,description,status,created_at").order("created_at",{ascending:false}).limit(80);
+  const {data:ideas,error}=await supabase.from("office_innovation_ideas").select("id,owner_id,author_id,author_label,title,category,description,status,linked_task_id,created_at").order("created_at",{ascending:false}).limit(80);
   if(error){host.innerHTML='<p class="empty-state">Gagal memuat ide: '+esc(error.message)+'</p>';return;}
   innovationIdeasCache=ideas||[];
   if(!innovationIdeasCache.length){
@@ -476,10 +477,24 @@ function bindInnovationLab(){
       if(error){showNotice("Gagal mengirim komentar: "+error.message,"error");return;}
       await refreshInnovationIdeas();return;
     }
-    const task=event.target.closest("[data-idea-task]");
-    if(task){const idea=innovationIdeasCache.find(x=>x.id===task.dataset.ideaTask);if(!idea)return;
-      const title=document.querySelector("#task-title"),instructions=document.querySelector("#task-instructions");
-      if(title&&instructions){title.value=idea.title;instructions.value="IDE INOVASI: "+idea.title+"\nDIVISI: "+idea.category+"\nTUJUAN DAN DESKRIPSI: "+idea.description+"\n\nBuat rencana implementasi bertahap, prototipe yang aman, kriteria pengujian, risiko, dan rekomendasi. Jangan mengubah produksi sebelum mendapat persetujuan pemilik.";document.querySelector("#task-panel")?.scrollIntoView({behavior:"smooth",block:"start"});title.focus({preventScroll:true});}
+    const createTask=event.target.closest("[data-idea-create-task]");
+    if(createTask){
+      const idea=innovationIdeasCache.find(x=>x.id===createTask.dataset.ideaCreateTask);
+      if(!idea)return;
+      const employeeSelect=document.querySelector('[data-idea-employee="'+idea.id+'"]');
+      const employeeIdx=Number(employeeSelect?.value||1);
+      const original=createTask.textContent;
+      createTask.disabled=true;createTask.textContent="Membuat tugas…";
+      const {data:taskId,error}=await supabase.rpc("office_create_task_from_idea",{p_idea_id:idea.id,p_idx:employeeIdx});
+      if(error){
+        createTask.disabled=false;createTask.textContent=original;
+        showNotice("Tugas belum berhasil dibuat: "+error.message,"error");
+        return;
+      }
+      await Promise.all([refreshInnovationIdeas(),syncOffice(true)]);
+      showNotice("Ide berhasil diubah menjadi tugas dan masuk antrean karyawan AI. ID tugas: "+taskId,"success");
+      document.querySelector("#work-monitor")?.scrollIntoView({behavior:"smooth",block:"start"});
+      return;
     }
   });
   document.querySelector("#innovation-ideas")?.addEventListener("change",async event=>{
