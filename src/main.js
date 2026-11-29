@@ -404,14 +404,14 @@ function renderInnovationIdeaCards(){
     const comments=innovationCommentsCache.filter(c=>c.idea_id===idea.id);
     const voted=innovationVotesCache.some(v=>v.idea_id===idea.id&&v.voter_id===innovationUser?.id);
     return `<article class="innovation-idea">
-      <div class="innovation-idea-top"><span>\${esc(idea.category)}</span><span class="innovation-state">\${esc(idea.status||"Usulan")}</span></div>
-      <h3>\${esc(idea.title)}</h3><p>\${esc(idea.description)}</p>
-      <div class="innovation-idea-actions"><button type="button" data-idea-vote="\${idea.id}" \${voted?"disabled":""}>\${voted?"✓ Didukung":"▲ Dukung"} (\${idea.vote_count||0})</button>
-      <select aria-label="Status ide" data-idea-status="\${idea.id}"><option \${idea.status==="Usulan"?"selected":""}>Usulan</option><option \${idea.status==="Diprioritaskan"?"selected":""}>Diprioritaskan</option><option \${idea.status==="Dalam pengerjaan"?"selected":""}>Dalam pengerjaan</option><option \${idea.status==="Selesai"?"selected":""}>Selesai</option><option \${idea.status==="Ditolak"?"selected":""}>Ditolak</option></select>
-      <button type="button" data-idea-task="\${idea.id}">Jadikan tugas</button></div>
-      <div class="innovation-comments"><strong>Diskusi (\${comments.length})</strong>
-      \${comments.slice(-3).map(c=>`<p><b>\${esc(c.author_label||"Anggota")}:</b> \${esc(c.body)}</p>`).join("")}
-      <div class="innovation-comment-form"><input maxlength="700" data-idea-comment-input="\${idea.id}" placeholder="Tulis masukan…"><button type="button" data-idea-comment="\${idea.id}">Kirim</button></div></div>
+      <div class="innovation-idea-top"><span>${esc(idea.category)}</span><span class="innovation-state">${esc(idea.status||"Usulan")}</span></div>
+      <h3>${esc(idea.title)}</h3><p>${esc(idea.description)}</p>
+      <div class="innovation-idea-actions"><button type="button" data-idea-vote="${idea.id}" ${voted?"disabled":""}>${voted?"✓ Didukung":"▲ Dukung"} (${idea.vote_count||0})</button>
+      <select aria-label="Status ide" data-idea-status="${idea.id}"><option ${idea.status==="Usulan"?"selected":""}>Usulan</option><option ${idea.status==="Diprioritaskan"?"selected":""}>Diprioritaskan</option><option ${idea.status==="Dalam pengerjaan"?"selected":""}>Dalam pengerjaan</option><option ${idea.status==="Selesai"?"selected":""}>Selesai</option><option ${idea.status==="Ditolak"?"selected":""}>Ditolak</option></select>
+      <button type="button" data-idea-task="${idea.id}">Jadikan tugas</button></div>
+      <div class="innovation-comments"><strong>Diskusi (${comments.length})</strong>
+      ${comments.slice(-3).map(c=>`<p><b>${esc(c.author_label||"Anggota")}:</b> ${esc(c.body)}</p>`).join("")}
+      <div class="innovation-comment-form"><input maxlength="700" data-idea-comment-input="${idea.id}" placeholder="Tulis masukan…"><button type="button" data-idea-comment="${idea.id}">Kirim</button></div></div>
     </article>`;
   }).join("")||'<p class="empty-state">Belum ada ide. Kirim ide pertama tim.</p>';
 }
