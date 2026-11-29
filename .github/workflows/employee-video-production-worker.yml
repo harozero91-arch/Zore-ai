@@ -223,6 +223,41 @@ jobs:
           print(json.dumps(report,ensure_ascii=False))
           PY
 
+      - name: MEMBUAT SUBTITLE OTOMATIS DENGAN WHISPER
+        if: always()
+        run: |
+          set -euo pipefail
+          if [ ! -s output/audio.wav ]; then
+            echo "Audio dubbing tidak tersedia; subtitle dilewati."
+            exit 0
+          fi
+          .venv/bin/python - <<'PY'
+          from faster_whisper import WhisperModel
+          from pathlib import Path
+          import json
+          model = WhisperModel("tiny", device="cpu", compute_type="int8")
+          segments, info = model.transcribe("output/audio.wav", language="id", vad_filter=True)
+          rows = list(segments)
+          def stamp(value):
+              ms = int(round(value * 1000))
+              h, ms = divmod(ms, 3600000)
+              m, ms = divmod(ms, 60000)
+              s, ms = divmod(ms, 1000)
+              return f"{h:02}:{m:02}:{s:02},{ms:03}"
+          lines = []
+          for i, seg in enumerate(rows, 1):
+              text = (seg.text or "").strip()
+              if text:
+                  lines.extend([str(i), f"{stamp(seg.start)} --> {stamp(seg.end)}", text, ""])
+          Path("output/subtitles-id.srt").write_text("\\n".join(lines), encoding="utf-8")
+          Path("output/subtitle-report.json").write_text(json.dumps({
+              "engine":"faster-whisper tiny", "language":info.language,
+              "segments":len(rows), "subtitle_file":"subtitles-id.srt",
+              "generated":bool(lines)
+          }, ensure_ascii=False, indent=2))
+          print(f"Subtitle Indonesia dibuat: {len(rows)} segmen")
+          PY
+
       - name: MENGEKSPOR MP4 DENGAN FFMPEG
         id: encode
         run: |
@@ -308,6 +343,13 @@ jobs:
           print(f"Encoded {expected} frames to {mp4} and project package {project}")
           PY
 
+      - name: MENGOPTIMALKAN UKURAN MP4 DENGAN HANDBRAKE
+        run: |
+          set -euo pipefail
+          HandBrakeCLI --input output/video.mp4 --output output/video-optimized.mp4 --preset="Fast 1080p30" --optimize
+          test -s output/video-optimized.mp4
+          ffprobe -v error -show_entries format=duration,size -of json output/video-optimized.mp4 > output/optimized-video-report.json
+
       - name: MEMERIKSA VIDEO MP4 DENGAN FFPROBE DAN FULL DECODE
         id: validate
         run: |
@@ -361,6 +403,10 @@ jobs:
           name: zore-video-${{ github.run_number }}
           path: |
             output/video.mp4
+            output/video-optimized.mp4
+            output/optimized-video-report.json
+            output/subtitles-id.srt
+            output/subtitle-report.json
             output/preview.gif
             output/storyboard.png
             output/project-assets.zip
@@ -384,7 +430,9 @@ jobs:
           BRANCH="zore-video-$TASK_ID-v$VERSION"
           TARGET="public/work-results/$TASK_ID/v$VERSION"
           mkdir -p "$TARGET"
-          cp output/video.mp4 output/preview.gif output/storyboard.png output/project-assets.zip output/production.py output/animation.json output/video-qa-report.json "$TARGET/"
+          cp output/video.mp4 output/video-optimized.mp4 output/preview.gif output/storyboard.png output/project-assets.zip output/production.py output/animation.json output/video-qa-report.json "$TARGET/"
+          if [ -f output/subtitles-id.srt ]; then cp output/subtitles-id.srt output/subtitle-report.json "$TARGET/"; fi
+          if [ -f output/optimized-video-report.json ]; then cp output/optimized-video-report.json "$TARGET/"; fi
           if [ -f output/audio.wav ]; then cp output/audio.wav "$TARGET/"; fi
           cp output/voice-script.json output/dubbing-report.json output/dubbing-audio-probe.json "$TARGET/"
           cp task-info.txt "$TARGET/"
