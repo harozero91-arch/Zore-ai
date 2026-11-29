@@ -26,7 +26,7 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
         }
       };
       // Google Search grounding is opt-in because Google may bill search queries beyond the free allowance.
-      if (useGoogleSearch) requestBody.tools = [{ google_search: {} }];
+      if (useGoogleSearch) requestBody.tools = [{ googleSearch: {} }];
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
