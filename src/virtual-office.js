@@ -79,9 +79,14 @@ function label(text, x, y, z, width = 3.6) {
   plane.material = m;
   return plane;
 }
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  })[char]);
+}
 function showInfo(info) {
   const panel = document.getElementById("office-info");
-  panel.innerHTML = "<strong>" + info.name + "</strong><span>" + info.description + "</span>";
+  panel.innerHTML = "<strong>" + escapeHtml(info.name) + "</strong><span>" + escapeHtml(info.description) + "</span>";
   panel.hidden = false;
 }
 box("campus-plinth", 0, -0.38, 0, 36, 0.55, 29, mats.ground);
@@ -213,7 +218,7 @@ async function loadOfficeWorkforce() {
   const activeRows = [...employeeNames.entries()].map(([idx,name]) => {
     const task = employeeTasks.get(idx);
     const status = task?.status || "available";
-    return `<button type="button" data-office-employee="${idx}" style="text-align:left;background:#0d2638;border:1px solid #24516a;border-radius:8px;padding:7px;color:#dff7ff;font-size:11px"><b>${name}</b><br><span style="color:#8bdcf5">${statusText[status] || "Siap bekerja"}</span>${task ? `<br><span style="opacity:.8">${String(task.title || "").slice(0,65)}</span>` : ""}</button>`;
+    return `<button type="button" data-office-employee="${idx}" style="text-align:left;background:#0d2638;border:1px solid #24516a;border-radius:8px;padding:7px;color:#dff7ff;font-size:11px"><b>${escapeHtml(name)}</b><br><span style="color:#8bdcf5">${escapeHtml(statusText[status] || "Siap bekerja")}</span>${task ? `<br><span style="opacity:.8">${escapeHtml(String(task.title || "").slice(0,65))}</span>` : ""}</button>`;
   }).join("");
   list.innerHTML = activeRows || '<small>Belum ada profil karyawan di database.</small>';
   document.querySelector(".hud")?.append(list);
@@ -224,7 +229,7 @@ async function loadOfficeWorkforce() {
     const task = employeeTasks.get(idx);
     if (officeInfoPanel) {
       officeInfoPanel.hidden = false;
-      officeInfoPanel.innerHTML = `<strong>${employeeNames.get(idx) || "Karyawan"}</strong><span>${task ? `${statusText[task.status] || task.status} · ${task.title || "Tugas aktif"} · progres ${Math.round(Number(task.progress || 0))}%` : "Tidak ada tugas aktif saat ini."}</span>`;
+      officeInfoPanel.innerHTML = `<strong>${escapeHtml(employeeNames.get(idx) || "Karyawan")}</strong><span>${task ? `${escapeHtml(statusText[task.status] || task.status)} · ${escapeHtml(task.title || "Tugas aktif")} · progres ${Math.round(Number(task.progress || 0))}%` : "Tidak ada tugas aktif saat ini."}</span>`;
     }
   });
 }
