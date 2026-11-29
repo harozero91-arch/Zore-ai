@@ -424,8 +424,10 @@ async function refreshInnovationIdeas(){
   if(error){host.innerHTML='<p class="empty-state">Gagal memuat ide: '+esc(error.message)+'</p>';return;}
   innovationIdeasCache=ideas||[];
   if(!innovationIdeasCache.length){
-    const seeds=innovationSeeds.map(x=>({...x,owner_id:user.id,author_id:user.id,author_label:"ZORE AI"}));
-    const seeded=await supabase.from("office_innovation_ideas").insert(seeds).select("id,owner_id,author_id,author_label,title,category,description,status,created_at");
+    let legacy=[];
+    try{const saved=JSON.parse(localStorage.getItem("zoreInnovationIdeasV1")||"[]");if(Array.isArray(saved))legacy=saved.filter(x=>x&&x.title&&x.description).slice(0,60).map(x=>({title:String(x.title).slice(0,100),category:String(x.category||"Inovasi").slice(0,60),description:String(x.description).slice(0,1000),status:["Usulan","Diprioritaskan","Dalam pengerjaan","Selesai","Ditolak"].includes(x.status)?x.status:"Usulan"}));}catch{}
+    const initial=(legacy.length?legacy:innovationSeeds).map(x=>({...x,owner_id:user.id,author_id:user.id,author_label:"ZORE AI"}));
+    const seeded=await supabase.from("office_innovation_ideas").insert(initial).select("id,owner_id,author_id,author_label,title,category,description,status,created_at");
     if(!seeded.error)innovationIdeasCache=seeded.data||[];
   }
   const ids=innovationIdeasCache.map(x=>x.id);
