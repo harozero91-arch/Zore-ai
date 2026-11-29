@@ -82,8 +82,10 @@ function renderResultToolbar(result, approved=false, finalProduct=false){
   const logs=result.build_workflow_url?'<a class="secondary build-log-link" href="'+esc(result.build_workflow_url)+'" target="_blank" rel="noopener noreferrer">'+(isBrowserQA?"Lihat laporan QA":"Lihat laporan build")+'</a>':'';
   const progressStage=isVideoProduction&&result.build_progress?.current_stage?'<small class="build-stage-inline">'+esc(result.build_progress.current_stage)+'</small>':"";
   const error=result.build_error?'<small class="build-error-inline">'+esc(result.build_error)+'</small>':'';
-  const state=!fileReady?'<small class="build-error-inline">Produk utama belum tersimpan sebagai file nyata.</small>':buildStatus==='passed'?'<small class="build-stage-inline">Verifikasi build lulus; file utama tersedia.</small>':buildStatus==='not_required'?'<small class="build-stage-inline">File tersimpan; pemeriksaan isi khusus belum tercatat.</small>':'';
-  return '<div class="result-toolbar"><small>Versi '+esc(result.version)+' · '+fmt(result.created_at)+'</small>'+badge+'<button type="button" class="secondary copy-report" data-copy-text="'+encodeURIComponent(result.content||"")+'">Salin Hasil</button>'+download+zip+videoPlay+preview+files+logs+state+progressStage+error+'</div>';
+  const bytes=Number(result.main_file_size_bytes||0);
+  const sizeLabel=fileReady&&bytes>0?'<small class="result-file-meta">Ukuran: '+(bytes>=1048576?(bytes/1048576).toFixed(2)+' MB':Math.max(1,Math.round(bytes/1024))+' KB')+'</small>':'';
+  const verification=!fileReady?'<small class="build-error-inline">Produk utama belum tersimpan sebagai file nyata.</small>':buildStatus==='passed'?'<small class="build-stage-inline">VERIFIKASI BUILD LULUS · file utama tersedia.</small>':buildStatus==='failed'?'<small class="build-error-inline">VERIFIKASI GAGAL · perlu revisi.</small>':buildStatus==='not_required'?'<small class="build-stage-inline">FILE TERSIMPAN · pemeriksaan khusus belum tercatat.</small>':'<small class="build-stage-inline">MENUNGGU VERIFIKASI PRODUK.</small>';
+  return '<div class="result-toolbar"><small>Versi '+esc(result.version)+' · '+fmt(result.created_at)+'</small>'+sizeLabel+badge+'<button type="button" class="secondary copy-report" data-copy-text="'+encodeURIComponent(result.content||"")+'">Salin Hasil</button>'+download+zip+videoPlay+preview+files+logs+verification+progressStage+error+'</div>';
 }
 async function openTaskArtifacts(taskId,version,button){
   const original=button.textContent;button.disabled=true;button.textContent="Memuat file…";
@@ -322,7 +324,14 @@ async function syncOffice(redraw=false){
     const resultQuery=()=>supabase.from("office_task_results")
       .select("id,task_id,version,content,model,created_at,storage_path,file_name,content_type,build_status,build_run_id,build_workflow_url,build_branch,build_commit_sha,build_error,build_updated_at,build_attempt,files_manifest")
       .in("task_id",ids).order("version",{ascending:false});
-    const {data:rows,error:resultError}=await resultQuery();if(!resultError)resultRows=rows||[];
+    const {data:rows,error:resultError}=await resultQuery();
+    if(!resultError){
+      const {data:artifactRows}=await supabase.from("office_task_artifacts")
+        .select("result_id,file_name,content_type,size_bytes,sha256,relative_path")
+        .in("task_id",ids);
+      const mainMeta=new Map((artifactRows||[]).filter(a=>a.file_name&&a.size_bytes>0).map(a=>[String(a.result_id)+":"+String(a.file_name),a]));
+      resultRows=(rows||[]).map(r=>({...r,main_file_size_bytes:mainMeta.get(String(r.id)+":"+String(r.file_name))?.size_bytes||null,main_file_sha256:mainMeta.get(String(r.id)+":"+String(r.file_name))?.sha256||null}));
+    }
     const pendingBuilds=resultRows.filter(r=>["queued","in_progress"].includes(r.build_status)).slice(0,8);
     if(pendingBuilds.length){
       const progressMap=new Map();
