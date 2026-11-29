@@ -1,3 +1,4 @@
+import { buildStoryboardSkillBrief } from "./storyboard-skill.js";
 /**
  * ZORE AI — standar kerja agen karyawan.
  * Instruksi ini disertakan pada brief tugas yang dikirim ke worker backend.
@@ -280,6 +281,7 @@ export function buildEmployeeTaskBrief(employee, title, instructions) {
     "ARAHAN KHUSUS JABATAN:",
     focus,
     "",
+    ...(employee.role === "AI Storyboard Artist" ? [buildStoryboardSkillBrief(), ""] : []),
     "KEPRIBADIAN DAN CARA BERPIKIR KHUSUS:",
     ...(PERSONALITY_FOCUS[employee.role] || ["Gunakan karakter profesional, rasa ingin tahu, kreativitas yang relevan, dan penilaian kritis sesuai jabatan."]),
     "METODE IDE DAN HASIL KHUSUS JABATAN:",
