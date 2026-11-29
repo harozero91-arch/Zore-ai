@@ -19,8 +19,8 @@ const statusLabel={queued:"Dalam antrean",in_progress:"Sedang dikerjakan",submit
 function taskStatusLabel(task){
   const status=task.status||"queued";
   const latest=resultRows.filter(r=>String(r.task_id)===String(task.id)).sort((a,b)=>Number(b.version)-Number(a.version))[0];
-  if(status==="submitted"&&latest?.build_status==="queued")return "Menunggu build";
-  if(status==="submitted"&&latest?.build_status==="in_progress")return "Build sedang berjalan";
+  if(status==="submitted"&&latest?.build_status==="queued")return String(latest.build_workflow_url||"").includes("employee-video-production-worker")?"MENUNGGU PRODUKSI MP4":"Menunggu build";
+  if(status==="submitted"&&latest?.build_status==="in_progress")return String(latest.build_workflow_url||"").includes("employee-video-production-worker")?"PRODUKSI VIDEO BERJALAN":"Build sedang berjalan";
   if(latest?.build_status==="failed"&&["revision","failed"].includes(status))return "Build gagal · perlu perbaikan";
   if(status!=="submitted")return statusLabel[status]||status;
   if(!task.chain_id||Number(task.stage_order||0)===0)return "Menunggu persetujuan awal";
@@ -68,18 +68,21 @@ function renderResultToolbar(result, approved=false){
   const preview=canDownload&&previewHtmlFor(result)!==null&&["passed","not_required"].includes(result.build_status||"not_required")
     ?'<button type="button" class="secondary" data-preview-result="'+esc(result.id)+'">Lihat Pratinjau</button>':'';
   const buildStatus=result.build_status||"not_required";
+  const isVideoProduction=String(result.build_workflow_url||"").includes("employee-video-production-worker.yml")||result.content_type==="video/mp4";
+  const videoPlay=canDownload&&isVideoProduction&&buildStatus==="passed"
+    ?'<button type="button" class="secondary" data-open-artifacts="'+esc(result.task_id)+'" data-artifact-version="'+esc(result.version)+'">Putar Video</button>':'';
   const isBrowserQA=String(result.build_workflow_url||"").includes("chrome-devtools-mcp.yml");
-  const buildLabels=isBrowserQA?{queued:"MENUNGGU QA BROWSER",in_progress:"QA BROWSER BERJALAN",passed:"QA BROWSER LULUS",failed:"QA BROWSER GAGAL",cancelled:"QA BROWSER DIBATALKAN",not_required:"QA BROWSER TIDAK DIPERLUKAN"}:{queued:"MENUNGGU BUILD",in_progress:"BUILD BERJALAN",passed:"BUILD BERHASIL",failed:"BUILD GAGAL",cancelled:"BUILD DIBATALKAN",not_required:"BUILD TIDAK DIPERLUKAN"};
+  const buildLabels=isBrowserQA?{queued:"MENUNGGU QA BROWSER",in_progress:"QA BROWSER BERJALAN",passed:"QA BROWSER LULUS",failed:"QA BROWSER GAGAL",cancelled:"QA BROWSER DIBATALKAN",not_required:"QA BROWSER TIDAK DIPERLUKAN"}:isVideoProduction?{queued:"MENUNGGU PRODUKSI",in_progress:"RENDER / EKSPOR MP4",passed:"VIDEO MP4 BERHASIL",failed:"PRODUKSI VIDEO GAGAL",cancelled:"PRODUKSI VIDEO DIBATALKAN",not_required:"VIDEO BELUM DIMINTA"}:{queued:"MENUNGGU BUILD",in_progress:"BUILD BERJALAN",passed:"BUILD BERHASIL",failed:"BUILD GAGAL",cancelled:"BUILD DIBATALKAN",not_required:"BUILD TIDAK DIPERLUKAN"};
   const buildClass=buildStatus==="passed"?"passed":buildStatus==="failed"||buildStatus==="cancelled"?"failed":["queued","in_progress"].includes(buildStatus)?"pending":"neutral";
   const badge='<span class="build-status '+buildClass+'">'+(buildLabels[buildStatus]||esc(buildStatus))+'</span>';
   const fileCount=Array.isArray(result.files_manifest)?result.files_manifest.length:0;
   const files=canDownload?'<button type="button" class="secondary" data-open-artifacts="'+esc(result.task_id)+'" data-artifact-version="'+esc(result.version)+'">Lihat File ('+(fileCount+1)+')</button>':'';
-  const download='<button type="button" class="secondary download-result" data-download-result="'+esc(result.id)+'" '+(canDownload?'':'disabled title="Aktif setelah file tersimpan dan hasil disetujui"')+'>Unduh File</button>';
+  const download='<button type="button" class="secondary download-result" data-download-result="'+esc(result.id)+'" '+(canDownload?'':'disabled title="Aktif setelah file tersimpan dan hasil disetujui"')+'>'+(isVideoProduction?"Unduh MP4":"Unduh File")+'</button>';
   const zip='<button type="button" class="secondary download-all-results" data-download-zip="'+esc(result.task_id)+'" data-zip-version="'+esc(result.version)+'" '+(canDownload?'':'disabled title="Aktif setelah file tersimpan dan hasil disetujui"')+'>Unduh Semua Hasil (ZIP)</button>';
   const logs=result.build_workflow_url?'<a class="secondary build-log-link" href="'+esc(result.build_workflow_url)+'" target="_blank" rel="noopener noreferrer">'+(isBrowserQA?"Lihat laporan QA":"Lihat laporan build")+'</a>':'';
   const error=result.build_error?'<small class="build-error-inline">'+esc(result.build_error)+'</small>':'';
   const state=!approved?'<small class="build-error-inline">Menunggu persetujuan pemilik.</small>':!fileReady?'<small class="build-error-inline">File belum berhasil disimpan.</small>':'';
-  return '<div class="result-toolbar"><small>Versi '+esc(result.version)+' · '+fmt(result.created_at)+'</small>'+badge+'<button type="button" class="secondary copy-report" data-copy-text="'+encodeURIComponent(result.content||"")+'">Salin Hasil</button>'+download+zip+preview+files+logs+state+error+'</div>';
+  return '<div class="result-toolbar"><small>Versi '+esc(result.version)+' · '+fmt(result.created_at)+'</small>'+badge+'<button type="button" class="secondary copy-report" data-copy-text="'+encodeURIComponent(result.content||"")+'">Salin Hasil</button>'+download+zip+videoPlay+preview+files+logs+state+error+'</div>';
 }
 async function openTaskArtifacts(taskId,version,button){
   const original=button.textContent;button.disabled=true;button.textContent="Memuat file…";
@@ -94,7 +97,7 @@ async function openTaskArtifacts(taskId,version,button){
     const close=document.createElement("button");close.type="button";close.className="secondary";close.textContent="Tutup";close.addEventListener("click",()=>dialog.close());
     header.append(title,close);
     const summary=document.createElement("p");summary.className="result-preview-note";
-    summary.textContent="Status build: "+String(data.build?.status||"belum diperiksa").toUpperCase()+(data.build?.error?" · "+data.build.error:"");
+    summary.textContent="Status produksi: "+String(data.build?.status||"belum diperiksa").toUpperCase()+(data.build?.video_metadata?" · "+Number(data.build.video_metadata.duration_seconds).toFixed(2)+" detik · "+data.build.video_metadata.width+"×"+data.build.video_metadata.height+" · "+Math.round(Number(data.build.video_metadata.size_bytes||0)/1024)+" KB":"")+(data.build?.error?" · "+data.build.error:"");
     const buildRun=Array.isArray(data.build_runs)?data.build_runs[0]:null;
     const progressBox=document.createElement("section");progressBox.className="artifact-build-progress";
     if(buildRun){
@@ -129,7 +132,11 @@ async function openTaskArtifacts(taskId,version,button){
         const preview=document.createElement("button");preview.type="button";preview.className="secondary";preview.textContent="Preview";
         preview.addEventListener("click",()=>{
           previewHost.replaceChildren();
-          const frame=document.createElement("iframe");frame.className="result-preview-frame";frame.title="Preview "+file.path;frame.setAttribute("sandbox","");frame.src=file.preview_url;previewHost.append(frame);
+          if(file.content_type==="video/mp4"){
+            const player=document.createElement("video");player.className="result-preview-frame";player.controls=true;player.playsInline=true;player.preload="metadata";player.src=file.preview_url;player.setAttribute("aria-label","Putar video MP4 hasil produksi");previewHost.append(player);
+          }else{
+            const frame=document.createElement("iframe");frame.className="result-preview-frame";frame.title="Preview "+file.path;frame.setAttribute("sandbox","");frame.src=file.preview_url;previewHost.append(frame);
+          }
         });
         actions.append(preview);
       }
