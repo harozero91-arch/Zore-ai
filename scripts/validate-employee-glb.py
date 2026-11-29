@@ -47,9 +47,12 @@ for path in files:
         errors.append(f"{path.name}: no renderable mesh primitives")
     animation_names=[item.get('name',f'animation-{i+1}') for i,item in enumerate(animations)]
     channel_count=sum(len(item.get('channels',[])) for item in animations)
-    rows.append((path.name,len(data),len(nodes),len(meshes),primitives,len(skins),skin_joints,morph_targets,len(animations),channel_count,', '.join(animation_names)))
-print("| Employee GLB | Size (bytes) | Nodes | Meshes | Primitives | Skins | Joints | Morph targets | Animations | Channels | Clip names |")
-print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|")
+    joint_names=sorted({nodes[j].get("name",f"node-{j}") for skin in skins for j in skin.get("joints",[]) if j < len(nodes)})
+    animated_nodes=sorted({channel.get("target",{}).get("node") for item in animations for channel in item.get("channels",[]) if isinstance(channel.get("target",{}).get("node"),int)})
+    animated_node_names=sorted({nodes[j].get("name",f"node-{j}") for j in animated_nodes if j < len(nodes)})
+    rows.append((path.name,len(data),len(nodes),len(meshes),primitives,len(skins),skin_joints,morph_targets,len(animations),channel_count,', '.join(animation_names),', '.join(joint_names),', '.join(animated_node_names)))
+print("| Employee GLB | Size (bytes) | Nodes | Meshes | Primitives | Skins | Joints | Morph targets | Animations | Channels | Clip names | Joint names | Animated node names |")
+print("|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|---|---|")
 for row in rows:
     print("| "+" | ".join(map(str,row))+" |")
 print()
