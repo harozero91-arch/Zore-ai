@@ -22,7 +22,7 @@ async function importVideoProductionArtifacts(build: any, run: any) {
     { path:'preview.gif', type:'image/gif' },
     { path:'storyboard.png', type:'image/png' },
     { path:'project-assets.zip', type:'application/zip' },
-    { path:'production.py', type:'text/x-python' },
+    { path:'production.py', type:'text/plain' },
     { path:'animation.json', type:'application/json' },
     { path:'video-qa-report.json', type:'application/json' },
     { path:'audio.wav', type:'audio/wav', optional:true },
