@@ -129,7 +129,7 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
   const clean = [] as any[];
   let total = 0;
   for (const file of files) {
-    const relative = String(file.path || '').replace(/\\/g, '/');
+    const relative = String(file.path || '').replace(/\/g, '/');
     const parts = relative.split('/');
     if (!relative || relative.length > 240 || relative.startsWith('/') || parts.some((p: string) => !p || p === '.' || p === '..') ||
         parts.some((p: string) => ['.git','.github','node_modules'].includes(p.toLowerCase())) ||
@@ -219,7 +219,7 @@ function detectArtifact(content: string, title: string) {
   if (/^(?:<\?xml[^>]*>\s*)?<svg\b/i.test(trimmed)) return { content: trimmed, extension: 'svg', contentType: 'image/svg+xml', kind: 'vector-image' };
   try { JSON.parse(trimmed); return { content: trimmed, extension: 'json', contentType: 'application/json', kind: 'structured-data' }; } catch {}
   const lowerTitle = title.toLowerCase();
-  if (/\\.txt\\b|\\btxt\\b|plain text|file teks/.test(lowerTitle)) return { content, extension:'txt', contentType:'text/plain; charset=utf-8', kind:'text-document' };
+  if (/\.txt\\b|\\btxt\\b|plain text|file teks/.test(lowerTitle)) return { content, extension:'txt', contentType:'text/plain; charset=utf-8', kind:'text-document' };
   if (/\bcss\b/.test(lowerTitle) && /(^|\n)\s*[^\n{}]+\s*\{[\s\S]*\}/.test(trimmed)) return { content: trimmed, extension: 'css', contentType: 'text/css; charset=utf-8', kind: 'stylesheet' };
   if (/typescript|\bts\b/.test(lowerTitle) && /^(?:import\s|export\s|interface\s|type\s|const\s|let\s|function\s|class\s)/.test(trimmed)) return { content: trimmed, extension: 'ts', contentType: 'application/typescript; charset=utf-8', kind: 'typescript-source' };
   if (/\bcss\b|stylesheet/.test(lowerTitle) && /(^|\n)\s*[^\n{}]+\s*\{[\s\S]*\}/.test(trimmed)) return { content: trimmed, extension: 'css', contentType: 'text/css; charset=utf-8', kind: 'stylesheet' };
@@ -494,8 +494,8 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
     const requestedOutput = classifyRequestedOutput(t, previous);
     if (requestedOutput === 'image') {
       const imageFiles = (out.files || []).filter((file:any) =>
-        /\\.(?:png|jpe?g)$/i.test(String(file.path || '')) &&
-        /^image\\/(?:png|jpeg)$/i.test(String(file.content_type || '')) &&
+        /\.(?:png|jpe?g)$/i.test(String(file.path || '')) &&
+        /^image\/(?:png|jpeg)$/i.test(String(file.content_type || '')) &&
         typeof file.content_base64 === 'string' && file.content_base64.length > 100);
       if (!imageFiles.length) throw new Error('Tugas meminta PNG/JPG, tetapi karyawan belum menyerahkan file gambar biner yang dapat diverifikasi. Laporan Markdown tidak boleh menggantikan gambar.');
     }
