@@ -403,31 +403,6 @@ jobs:
           print(json.dumps(report))
           PY
 
-      - name: MENYIMPAN ARTEFAK MP4 DAN ASET PROYEK
-        uses: actions/upload-artifact@v4
-        with:
-          name: zore-video-${{ github.run_number }}
-          path: |
-            output/video.mp4
-            output/video-optimized.mp4
-            output/optimized-video-report.json
-            output/subtitles-id.srt
-            output/subtitle-report.json
-            output/preview.gif
-            output/storyboard.png
-            output/project-assets.zip
-            output/production.py
-            output/animation.json
-            output/video-qa-report.json
-            output/audio.wav
-            output/voice-script.json
-            output/dubbing-report.json
-            output/dubbing-audio-probe.json
-            output/render.log
-            task-info.txt
-          if-no-files-found: error
-          retention-days: 14
-
       - name: TIGRIS DINONAKTIFKAN UNTUK MENCEGAH BIAYA
         if: ${{ false }}
         run: |
@@ -540,25 +515,40 @@ jobs:
           path: output/tigris-upload-manifest.json
           retention-days: 14
 
-      - name: MENERBITKAN HASIL VIDEO YANG SUDAH TERVERIFIKASI
+
+      - name: MENENTUKAN LOKASI CADANGAN HASIL
+        if: always()
         run: |
           set -euo pipefail
-          TASK_ID=$(.venv/bin/python -c "import json;print(json.load(open('task-meta.json'))['task_id'])")
-          VERSION=$(.venv/bin/python -c "import json;print(json.load(open('task-meta.json'))['version'])")
-          BRANCH="zore-video-$TASK_ID-v$VERSION"
-          TARGET="public/work-results/$TASK_ID/v$VERSION"
-          mkdir -p "$TARGET"
-          cp output/video.mp4 output/video-optimized.mp4 output/preview.gif output/storyboard.png output/project-assets.zip output/production.py output/animation.json output/video-qa-report.json "$TARGET/"
-          if [ -f output/subtitles-id.srt ]; then cp output/subtitles-id.srt output/subtitle-report.json "$TARGET/"; fi
-          if [ -f output/optimized-video-report.json ]; then cp output/optimized-video-report.json "$TARGET/"; fi
-          if [ -f output/audio.wav ]; then cp output/audio.wav "$TARGET/"; fi
-          for name in voice-script.json dubbing-report.json dubbing-audio-probe.json; do
-            if [ -f "output/$name" ]; then cp "output/$name" "$TARGET/"; fi
-          done
-          cp task-info.txt "$TARGET/"
-          git config user.name "zore-ai-build[bot]"
-          git config user.email "zore-ai-build[bot]@users.noreply.github.com"
-          git switch -c "$BRANCH"
-          git add "$TARGET"
-          git commit -m "Publish validated ZORE AI MP4 $TASK_ID v$VERSION"
-          git push origin "HEAD:refs/heads/$BRANCH"
+          if [ -s output/tigris-upload-manifest.json ]; then
+            printf '%s\\n' '{"primary":"Tigris","fallback":"GitHub Actions Artifact","status":"uploaded_to_tigris","retention_days":14}' > output/storage-routing-status.json
+          else
+            printf '%s\\n' '{"primary":"GitHub Actions Artifact","fallback":"Tigris","status":"stored_in_github_artifact","retention_days":14,"reason":"Tigris disabled, unavailable, or free-tier safety cap reached"}' > output/storage-routing-status.json
+          fi
+
+      - name: MENYIMPAN ARTEFAK MP4 DAN ASET PROYEK
+        uses: actions/upload-artifact@v4
+        with:
+          name: zore-video-${{ github.run_number }}
+          path: |
+            output/video.mp4
+            output/video-optimized.mp4
+            output/optimized-video-report.json
+            output/subtitles-id.srt
+            output/subtitle-report.json
+            output/preview.gif
+            output/storyboard.png
+            output/project-assets.zip
+            output/production.py
+            output/animation.json
+            output/video-qa-report.json
+            output/audio.wav
+            output/voice-script.json
+            output/dubbing-report.json
+            output/dubbing-audio-probe.json
+            output/render.log
+            task-info.txt
+          if-no-files-found: error
+          retention-days: 14
+
+          output/storage-routing-status.json
