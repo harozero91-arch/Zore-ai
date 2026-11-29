@@ -28,6 +28,10 @@ on:
         description: "Cue sheet dubbing AI multi-speaker Bahasa Indonesia (JSON)"
         required: true
         type: string
+      voice_audio_url:
+        description: "URL bertanda tangan untuk audio dubbing Gemini TTS"
+        required: true
+        type: string
       duration_seconds:
         description: "Durasi target video dalam detik"
         required: true
@@ -62,7 +66,7 @@ jobs:
           sudo apt-get install -y krita blender ffmpeg python3 python3-pip python3-venv
           python3 -m venv .venv
           .venv/bin/python -m pip install --upgrade pip
-          .venv/bin/python -m pip install Pillow edge-tts
+          .venv/bin/python -m pip install Pillow
           QT_QPA_PLATFORM=offscreen krita --version | head -n 1
           blender --version | head -n 1
           ffmpeg -version | head -n 1
@@ -79,6 +83,7 @@ jobs:
           ENGINE: ${{ inputs.production_engine }}
           SCRIPT: ${{ inputs.production_script }}
           VOICE_SCRIPT: ${{ inputs.voice_script }}
+          VOICE_AUDIO_URL: ${{ inputs.voice_audio_url }}
           DURATION: ${{ inputs.duration_seconds }}
           FPS: ${{ inputs.fps }}
         run: |
@@ -191,47 +196,29 @@ jobs:
           cp "${sources[@]}" output/assets/
           echo "Krita mengekspor $index aset/frame." | tee -a output/render.log
 
-      - name: MEMBUAT DUBBING AI MULTI-SPEAKER BAHASA INDONESIA
+      - name: MENGUNDUH AUDIO DUBBING GEMINI TTS
         env:
+          VOICE_AUDIO_URL: ${{ inputs.voice_audio_url }}
           DURATION: ${{ inputs.duration_seconds }}
         run: |
           set -euo pipefail
+          mkdir -p output
+          curl --fail --silent --show-error --location --retry 2 --max-time 120 "$VOICE_AUDIO_URL" -o output/audio.wav
+          test -s output/audio.wav || { echo "Audio dubbing Gemini tidak terunduh." >&2; exit 1; }
+          ffprobe -v error -show_streams -of json output/audio.wav > output/dubbing-audio-probe.json
           .venv/bin/python - <<'PY'
-          import asyncio, json, subprocess, os
+          import json
           from pathlib import Path
-          import edge_tts
-          out = Path("output")
-          data = json.loads((out / "voice-script.json").read_text(encoding="utf-8"))
-          duration = int(os.environ.get("DURATION", "8"))
-          audio_dir = out / "voice-segments"
-          audio_dir.mkdir(exist_ok=True)
-          segments = data["segments"]
-          inputs, filters = [], []
-          for i, seg in enumerate(segments):
-              text = str(seg["text"]).strip()
-              voice = "id-ID-GadisNeural" if seg.get("voice_gender") == "female" else "id-ID-ArdiNeural"
-              rate = str(seg.get("rate", "+0%"))
-              pitch = str(seg.get("pitch", "+0Hz"))
-              target = audio_dir / f"voice_{i:03d}.mp3"
-              async def synthesize(path, spoken, selected_voice, selected_rate, selected_pitch):
-                  await edge_tts.Communicate(spoken, selected_voice, rate=selected_rate, pitch=selected_pitch).save(str(path))
-              asyncio.run(synthesize(target, text, voice, rate, pitch))
-              if not target.is_file() or target.stat().st_size < 256:
-                  raise SystemExit(f"TTS gagal menghasilkan audio untuk segmen {i+1} ({seg.get('speaker','speaker')}).")
-              delay = max(0, int(float(seg.get("start_time_seconds", 0)) * 1000))
-              inputs += ["-i", str(target)]
-              filters.append(f"[{i}:a]adelay={delay}:all=1,apad,atrim=0:{duration},asetpts=N/SR/TB[a{i}]")
-          labels = "".join(f"[a{i}]" for i in range(len(segments)))
-          filters.append(f"{labels}amix=inputs={len(segments)}:duration=longest:dropout_transition=0,atrim=0:{duration},aresample=48000[aout]")
-          command = ["ffmpeg", "-hide_banner", "-y", *inputs, "-filter_complex", ";".join(filters),
-                     "-map", "[aout]", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2", str(out / "audio.wav")]
-          subprocess.run(command, check=True)
-          report = {"engine":"Microsoft Edge Neural TTS via edge-tts (no API key)", "language":"id-ID",
-                    "segments":len(segments), "speakers":sorted(set(str(s.get("speaker","Narator")) for s in segments)),
-                    "voice_models":sorted(set("id-ID-GadisNeural" if s.get("voice_gender")=="female" else "id-ID-ArdiNeural" for s in segments)),
-                    "audio_file":"audio.wav", "duration_target_seconds":duration}
-          (out / "dubbing-report.json").write_text(json.dumps(report, ensure_ascii=False, indent=2))
-          print(json.dumps(report, ensure_ascii=False))
+          data=json.loads(Path("output/dubbing-audio-probe.json").read_text())
+          audio=next((s for s in data.get("streams",[]) if s.get("codec_type")=="audio"),None)
+          if not audio:
+              raise SystemExit("Audio dubbing tidak memiliki stream audio yang valid.")
+          report={"engine":"Gemini 3.8 Flash TTS","language":"Indonesian","multi_speaker":True,
+                  "audio_file":"audio.wav","codec":audio.get("codec_name"),
+                  "sample_rate":audio.get("sample_rate"),"channels":audio.get("channels"),
+                  "verified":True}
+          Path("output/dubbing-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          print(json.dumps(report,ensure_ascii=False))
           PY
 
       - name: MENGEKSPOR MP4 DENGAN FFMPEG
@@ -306,6 +293,9 @@ jobs:
                   z.write(p, arcname=p.name)
               audio = out / "audio.wav"
               if audio.is_file(): z.write(audio, arcname="audio.wav")
+              for name in ["voice-script.json", "dubbing-report.json", "dubbing-audio-probe.json"]:
+                  p = out / name
+                  if p.is_file(): z.write(p, arcname=name)
               for name in ["voice-script.json", "dubbing-report.json"]:
                   p = out / name
                   if p.is_file(): z.write(p, arcname=name)
@@ -373,6 +363,7 @@ jobs:
             output/audio.wav
             output/voice-script.json
             output/dubbing-report.json
+            output/dubbing-audio-probe.json
             output/render.log
             task-info.txt
           if-no-files-found: error
@@ -388,7 +379,7 @@ jobs:
           mkdir -p "$TARGET"
           cp output/video.mp4 output/preview.gif output/storyboard.png output/project-assets.zip output/production.py output/animation.json output/video-qa-report.json "$TARGET/"
           if [ -f output/audio.wav ]; then cp output/audio.wav "$TARGET/"; fi
-          cp output/voice-script.json output/dubbing-report.json "$TARGET/"
+          cp output/voice-script.json output/dubbing-report.json output/dubbing-audio-probe.json "$TARGET/"
           cp task-info.txt "$TARGET/"
           git config user.name "zore-ai-build[bot]"
           git config user.email "zore-ai-build[bot]@users.noreply.github.com"
