@@ -409,6 +409,21 @@ async function dispatchVideoProductionTask(t: Task, emp: Employee, designBrief: 
       : 'Buat HANYA skrip Python Pillow. ' + brief +
         '\\nWAJIB: buat karakter/objek konsisten bergerak dengan easing, latar detail, minimal 4 adegan. Simpan tepat ' + (duration * fps) +
         ' PNG 1280x720 di os.path.join(os.environ["ZORE_OUTPUT_DIR"],"frames") dengan nama frame_0000.png dst. Gerakan nyata, jangan gambar diam. Jangan membuat MP4 sendiri; runner meng-encode dengan FFmpeg.';
+  const voicePrompt = `Bertindak sebagai sutradara dubbing Bahasa Indonesia. Buat naskah audio untuk video berikut. Pisahkan dialog per karakter dan narasi. Gunakan paling sedikit 2 karakter suara berbeda bila cerita memiliki 2 tokoh; pilih voice_gender male atau female untuk tiap speaker. Buat narator bila dibutuhkan. Jangan mengubah isi cerita. Pecah menjadi segmen singkat yang nyaman diucapkan, dengan start_time_seconds yang berurutan dan sesuai durasi video ${duration} detik. Setiap segmen berisi speaker, voice_gender (male/female), text, start_time_seconds (angka), emotion, rate (misalnya +0%, +8%, -5%), pitch (misalnya +0Hz, +10Hz, -8Hz). Keluaran JSON valid saja dengan bentuk {"segments":[...]}. Maksimal 60 segmen, jangan ada segmen di luar durasi. Jika tugas tidak menyediakan dialog, buat narasi Bahasa Indonesia yang relevan. Hindari meniru suara orang nyata atau meniru tokoh/aktor tertentu.\n\n${brief}`;
+  const voiceRaw = await askGemini('Kamu adalah dialog director dan dubbing scriptwriter ZORE AI. Buat cue sheet TTS terstruktur, akurat, dan siap diproduksi.', voicePrompt, emp);
+  const voiceParsed = parseJson(voiceRaw);
+  const voiceSegments = Array.isArray(voiceParsed.segments) ? voiceParsed.segments.slice(0,60).map((seg:any) => ({
+    speaker: String(seg.speaker || 'Narator').slice(0,60),
+    voice_gender: String(seg.voice_gender || 'male').toLowerCase() === 'female' ? 'female' : 'male',
+    text: String(seg.text || '').trim().slice(0,700),
+    start_time_seconds: Math.max(0, Math.min(duration - 0.1, Number(seg.start_time_seconds || 0))),
+    emotion: String(seg.emotion || 'natural').slice(0,40),
+    rate: /^[-+]?\\d{1,2}%$/.test(String(seg.rate || '+0%')) ? String(seg.rate || '+0%') : '+0%',
+    pitch: /^[-+]?\\d{1,2}Hz$/.test(String(seg.pitch || '+0Hz')) ? String(seg.pitch || '+0Hz') : '+0Hz'
+  })).filter((seg:any) => seg.text) : [];
+  if (!voiceSegments.length) throw new Error('Naskah dubbing AI kosong; produksi MP4 dihentikan agar video tidak dinyatakan selesai tanpa audio.');
+  const voiceScript = JSON.stringify({ language:'id-ID', segments:voiceSegments });
+  if (voiceScript.length > 18000) throw new Error('Cue sheet dubbing melebihi batas 18.000 karakter.');
   const smokeTest = /^uji render mp4 2d/i.test(t.title);
   const smokeScript = `import os, math
 from pathlib import Path
@@ -479,6 +494,7 @@ print("Rendered", FPS*DURATION, "frames")
     body: JSON.stringify({ ref: 'main', inputs: {
       task_name: metadataTitle, employee: emp.name + ' — ' + emp.role,
       production_engine: engine, production_script: script,
+      voice_script: voiceScript,
       duration_seconds: String(duration), fps: String(fps)
     }}), signal: AbortSignal.timeout(15000)
   });
