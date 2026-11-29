@@ -26,9 +26,29 @@ function applyZoreMotion(root=document){
   for(const el of elements){
     if(motionInitialized.has(el))continue;
     motionInitialized.add(el);
-    el.style.opacity="0";
-    el.style.transform="translateY(18px)";
-    inView(el,()=>{animate(el,{opacity:[0,1],y:[18,0]},{duration:0.52,ease:[0.22,1,0.36,1]});},{amount:0.12});
+    const wordTargets=el.matches(".office-intro h2")?(()=>{
+      const title=el.textContent.trim();
+      const parts=title.split(/\\s+/);
+      el.setAttribute("aria-label",title);
+      const spans=parts.map((word,index)=>{
+        const span=document.createElement("span");
+        span.className="motion-word";
+        span.setAttribute("aria-hidden","true");
+        span.textContent=word+(index<parts.length-1?" ":"");
+        span.style.opacity="0";
+        return span;
+      });
+      el.replaceChildren(...spans);
+      return spans;
+    })():null;
+    if(!wordTargets){el.style.opacity="0";el.style.transform="translateY(18px)";}
+    inView(el,()=>{
+      if(wordTargets){
+        wordTargets.forEach((word,index)=>animate(word,{opacity:[0,1],y:[14,0]},{duration:0.42,delay:index*0.075,ease:[0.22,1,0.36,1]}));
+      }else{
+        animate(el,{opacity:[0,1],y:[18,0]},{duration:0.52,ease:[0.22,1,0.36,1]});
+      }
+    },{amount:0.12});
     if(el.matches(".org-person,.team-stage,.work-card,.quick-task-helper")){
       hover(el,()=>{
         const effect=animate(el,{filter:"brightness(1.07)"},{duration:0.18,ease:"ease-out"});
