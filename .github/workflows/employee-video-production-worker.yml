@@ -502,6 +502,14 @@ jobs:
           print(f"Tigris upload verified: {len(uploaded)} files under {prefix}")
           PY
 
+      - name: MENYIMPAN MANIFEST UNGGAHAN TIGRIS
+        if: ${{ hashFiles('output/tigris-upload-manifest.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: zore-tigris-manifest-${{ github.run_number }}
+          path: output/tigris-upload-manifest.json
+          retention-days: 14
+
       - name: MENERBITKAN HASIL VIDEO YANG SUDAH TERVERIFIKASI
         run: |
           set -euo pipefail
