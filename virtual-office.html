@@ -14,7 +14,16 @@
 #office-info{position:fixed;z-index:3;right:12px;bottom:12px;max-width:min(340px,calc(100vw - 24px));padding:12px 14px;background:#071a2bf0;border:1px solid #20b9ed;border-radius:12px;backdrop-filter:blur(12px)}
 #office-info strong,#office-info span{display:block}#office-info strong{color:#4bd8ff;margin-bottom:6px}#office-info span{font-size:13px;line-height:1.5;color:#d5e8f4}
 .back{color:#8de6ff;text-decoration:none;display:inline-block;margin-top:7px;font-size:12px}
-@media(max-width:600px){.hud{left:8px;top:8px;width:calc(100vw - 16px);padding:9px 11px;max-height:38vh}.hud strong{font-size:12px}.hud small{font-size:11px}.office-toolbar button{padding:7px 9px}#office-info{right:8px;bottom:8px}}
+@media(max-width:600px){
+.hud{left:8px;top:8px;width:auto;max-width:calc(100vw - 16px);padding:8px 10px;max-height:19vh;overflow:auto;border-radius:11px;background:#071a2bd9}
+.hud strong{font-size:11px;letter-spacing:.09em}
+.hud small{font-size:10px;line-height:1.3;margin-top:3px}
+.back{font-size:10px;margin-top:4px}
+.office-toolbar{margin-top:6px;gap:6px}
+.office-toolbar button{font-size:10px;padding:6px 8px}
+#office-workforce-list{max-height:30vh}
+#office-info{right:8px;bottom:8px;max-width:calc(100vw - 16px);padding:9px 11px}
+}
 </style>
 </head>
 <body>
