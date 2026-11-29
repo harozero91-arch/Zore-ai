@@ -119,8 +119,8 @@ def create_character(idx):
             for frame,xyz in rotations:
                 pb.rotation_mode="XYZ"; pb.rotation_euler=xyz
                 pb.keyframe_insert(data_path="rotation_euler",frame=frame,group=bone_name)
-        for fc in act.fcurves:
-            for kp in fc.keyframe_points: kp.interpolation="BEZIER"
+        # Blender 5.x uses layered/slotted Actions; avoid legacy Action.fcurves.
+        # Keyframes retain Blender's default smooth interpolation.
         act.use_fake_user=True
         return act
     action("Idle",{
