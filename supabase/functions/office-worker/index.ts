@@ -219,6 +219,7 @@ function detectArtifact(content: string, title: string) {
   if (/^(?:<\?xml[^>]*>\s*)?<svg\b/i.test(trimmed)) return { content: trimmed, extension: 'svg', contentType: 'image/svg+xml', kind: 'vector-image' };
   try { JSON.parse(trimmed); return { content: trimmed, extension: 'json', contentType: 'application/json', kind: 'structured-data' }; } catch {}
   const lowerTitle = title.toLowerCase();
+  if (/\\.txt\\b|\\btxt\\b|plain text|file teks/.test(lowerTitle)) return { content, extension:'txt', contentType:'text/plain; charset=utf-8', kind:'text-document' };
   if (/\bcss\b/.test(lowerTitle) && /(^|\n)\s*[^\n{}]+\s*\{[\s\S]*\}/.test(trimmed)) return { content: trimmed, extension: 'css', contentType: 'text/css; charset=utf-8', kind: 'stylesheet' };
   if (/typescript|\bts\b/.test(lowerTitle) && /^(?:import\s|export\s|interface\s|type\s|const\s|let\s|function\s|class\s)/.test(trimmed)) return { content: trimmed, extension: 'ts', contentType: 'application/typescript; charset=utf-8', kind: 'typescript-source' };
   if (/\bcss\b|stylesheet/.test(lowerTitle) && /(^|\n)\s*[^\n{}]+\s*\{[\s\S]*\}/.test(trimmed)) return { content: trimmed, extension: 'css', contentType: 'text/css; charset=utf-8', kind: 'stylesheet' };
@@ -491,6 +492,16 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
     }
     let animationDispatch: any = null;
     const requestedOutput = classifyRequestedOutput(t, previous);
+    if (requestedOutput === 'image') {
+      const imageFiles = (out.files || []).filter((file:any) =>
+        /\\.(?:png|jpe?g)$/i.test(String(file.path || '')) &&
+        /^image\\/(?:png|jpeg)$/i.test(String(file.content_type || '')) &&
+        typeof file.content_base64 === 'string' && file.content_base64.length > 100);
+      if (!imageFiles.length) throw new Error('Tugas meminta PNG/JPG, tetapi karyawan belum menyerahkan file gambar biner yang dapat diverifikasi. Laporan Markdown tidak boleh menggantikan gambar.');
+    }
+    if (requestedOutput === 'zip' && (!Array.isArray(out.files) || out.files.length === 0)) {
+      throw new Error('Tugas meminta ZIP, tetapi belum ada file proyek nyata untuk dikemas. Laporan Markdown tidak boleh dianggap sebagai arsip proyek.');
+    }
     if (emp.idx === 6 && requestedOutput === 'mp4') {
       animationDispatch = await dispatchVideoProductionTask(t, emp, out.hasil);
       out.hasil += '\n\nSTATUS PRODUKSI MP4: Permintaan video dikenali sebagai MP4. Workflow ' + animationDispatch.production_type +
