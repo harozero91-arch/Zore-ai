@@ -62,7 +62,7 @@ jobs:
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
           inkscape --version | head -n 1
-          krita --version | head -n 1
+          QT_QPA_PLATFORM=offscreen krita --version 2>&1 | sed -n '1p'
 
       - name: Prepare task metadata and production script
         env:
