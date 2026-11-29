@@ -1,10 +1,11 @@
 import {
   Engine, Scene, ArcRotateCamera, Vector3, Color4, Color3,
   HemisphericLight, DirectionalLight, MeshBuilder, StandardMaterial,
-  DynamicTexture, GlowLayer, ActionManager, ExecuteCodeAction, TransformNode, SceneLoader
+  DynamicTexture, GlowLayer, ActionManager, ExecuteCodeAction, TransformNode
 } from "@babylonjs/core";
 import { supabase } from "./supabase.js";
 import "@babylonjs/loaders/glTF";
+import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 
 const canvas = document.getElementById("zore-office-canvas");
 const engine = new Engine(canvas, true, { antialias: true, preserveDrawingBuffer: false, stencil: true });
