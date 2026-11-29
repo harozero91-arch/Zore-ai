@@ -184,7 +184,23 @@ function makeEmployeeCharacter(idx, name) {
   }
   const spawn=departments[idx % departments.length];
   root.position.set(spawn[1],0.12,spawn[2]-2.65);
-  const actor={index:idx,employeeIdx:idx,name:name||("Karyawan "+(idx+1)),root,body,head,mouth,eyes,brows,arms,legs,
+  // Speech bubble is a real 3D billboard attached to the employee, so it follows the head.
+  const bubbleTexture=new DynamicTexture("employee-bubble-texture-"+idx,{width:640,height:180},scene,false);
+  bubbleTexture.hasAlpha=true;
+  const bubbleMat=new StandardMaterial("employee-bubble-material-"+idx,scene);
+  bubbleMat.diffuseTexture=bubbleTexture;
+  bubbleMat.opacityTexture=bubbleTexture;
+  bubbleMat.emissiveColor=new Color3(1,1,1);
+  bubbleMat.disableLighting=true;
+  bubbleMat.backFaceCulling=false;
+  const bubble=MeshBuilder.CreatePlane("employee-speech-bubble-"+idx,{width:2.9,height:0.82},scene);
+  bubble.parent=root;
+  bubble.position.set(0,2.55,0);
+  bubble.billboardMode=Mesh.BILLBOARDMODE_ALL;
+  bubble.material=bubbleMat;
+  bubble.isPickable=false;
+  bubble.setEnabled(false);
+  const actor={index:idx,employeeIdx:idx,name:name||("Karyawan "+(idx+1)),root,body,head,mouth,eyes,brows,arms,legs,bubble,bubbleTexture,
     phase:idx*0.83,status:"available",taskTitle:"",emotion:"senang",activity:"idle",
     target:null,walkNode:(idx*2)%safeWalkNodes.length,conversation:null,conversationUntil:0,
     speed:1.05+((idx%3)*0.08),baseX:root.position.x,baseZ:root.position.z};
@@ -197,6 +213,83 @@ function makeEmployeeCharacter(idx, name) {
   return actor;
 }
 for(let i=0;i<12;i++) makeEmployeeCharacter(i,"Karyawan "+(i+1));
+
+// Restore each employee's last position for this signed-in owner on this device.
+let restoredPositionOwner=null;
+let lastPositionSaveAt=0;
+function officePositionStorageKey(ownerId){return "zore-office-positions:"+ownerId;}
+function restoreOfficePositions(ownerId){
+  if(!ownerId||restoredPositionOwner===ownerId)return;
+  restoredPositionOwner=ownerId;
+  try{
+    const raw=localStorage.getItem(officePositionStorageKey(ownerId));
+    if(!raw)return;
+    const saved=JSON.parse(raw);
+    for(const actor of avatarActors){
+      const point=saved?.[actor.employeeIdx];
+      if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.z))continue;
+      actor.root.position.set(
+        Math.max(-15,Math.min(15,point.x)),
+        0.12,
+        Math.max(-12,Math.min(12,point.z))
+      );
+      if(Number.isFinite(point.rotationY))actor.root.rotation.y=point.rotationY;
+      if(Number.isInteger(point.walkNode))actor.walkNode=((point.walkNode%safeWalkNodes.length)+safeWalkNodes.length)%safeWalkNodes.length;
+      actor.target=null;
+      actor.activity="idle";
+    }
+  }catch(error){console.warn("Posisi kantor sebelumnya tidak dapat dipulihkan.",error);}
+}
+function saveOfficePositions(force=false){
+  const ownerId=officePositionOwner;
+  if(!ownerId)return;
+  const now=performance.now();
+  if(!force&&now-lastPositionSaveAt<2000)return;
+  lastPositionSaveAt=now;
+  try{
+    const snapshot={};
+    for(const actor of avatarActors){
+      snapshot[actor.employeeIdx]={
+        x:Number(actor.root.position.x.toFixed(3)),
+        z:Number(actor.root.position.z.toFixed(3)),
+        rotationY:Number(actor.root.rotation.y.toFixed(3)),
+        walkNode:actor.walkNode
+      };
+    }
+    localStorage.setItem(officePositionStorageKey(ownerId),JSON.stringify(snapshot));
+  }catch(error){console.warn("Posisi kantor tidak dapat disimpan di perangkat ini.",error);}
+}
+let officePositionOwner=null;
+
+function setSpeechBubble(actor,message,visible=true){
+  if(!actor?.bubble||!actor?.bubbleTexture)return;
+  const texture=actor.bubbleTexture;
+  const ctx=texture.getContext();
+  ctx.clearRect(0,0,640,180);
+  if(visible){
+    ctx.fillStyle="rgba(5,20,32,0.94)";
+    ctx.strokeStyle="#58dfff";
+    ctx.lineWidth=6;
+    ctx.beginPath();
+    ctx.roundRect(8,8,624,164,28);
+    ctx.fill();ctx.stroke();
+    ctx.fillStyle="#f2fbff";
+    ctx.font="bold 31px Arial";
+    ctx.textAlign="center";
+    ctx.textBaseline="middle";
+    const words=String(message||"").split(/\\s+/);
+    const rows=[];let line="";
+    for(const word of words){
+      const next=line?line+" "+word:word;
+      if(ctx.measureText(next).width>560&&line){rows.push(line);line=word;}else line=next;
+    }
+    if(line)rows.push(line);
+    const shown=rows.slice(0,3);
+    shown.forEach((row,index)=>ctx.fillText(row,320,90-(shown.length-1)*19+index*38,570));
+  }
+  texture.update();
+  actor.bubble.setEnabled(!!visible);
+}
 function showEmployee(actor){
   if(!officeInfoPanel)return;
   officeInfoPanel.hidden=false;
@@ -233,6 +326,7 @@ function endConversation(){
   const {a,b,lines}=activePair;
   const feed=document.getElementById("office-social-feed");
   if(feed) feed.textContent=b.name+": "+lines[1];
+  setSpeechBubble(a,"",false);setSpeechBubble(b,"",false);
   a.conversation=null;b.conversation=null;a.emotion="senang";b.emotion="senang";
   a.activity="idle";b.activity="idle";a.target=null;b.target=null;
   activePair=null;nextSocialAt=performance.now()+8500;
@@ -249,6 +343,8 @@ function updateLivingEmployees(dt,now){
     if(distance<1.55){
       a.conversation=b;b.conversation=a;
       a.activity="talking";b.activity="listening";
+      setSpeechBubble(a,lines[0],true);
+      setSpeechBubble(b,lines[1],true);
       activePair={a,b,started:now,lines};
       pendingPair=null;
       const feed=document.getElementById("office-social-feed");
@@ -401,6 +497,8 @@ async function loadOfficeWorkforce() {
     return;
   }
   const ownerId = authData.user.id;
+  officePositionOwner=ownerId;
+  restoreOfficePositions(ownerId);
   const [employeesResult, tasksResult] = await Promise.all([
     supabase.from("office_employees").select("idx,name,role").eq("owner_id", ownerId).order("idx"),
     supabase.from("office_tasks").select("id,employee_idx,title,status,progress,updated_at").eq("owner_id", ownerId).in("status", ["queued","in_progress","submitted","revision","failed"]).order("updated_at", { ascending: false }).limit(100)
@@ -470,7 +568,9 @@ scene.onBeforeRenderObservable.add(() => {
   const now=performance.now();
   const dt=Math.min((now-previousFrame)/1000,0.05); previousFrame=now;
   updateLivingEmployees(dt,now);
+  saveOfficePositions(false);
 });
+window.addEventListener("pagehide",()=>saveOfficePositions(true));
 document.getElementById("office-talk-to-employee")?.addEventListener("click",()=>{
   const actor=window.selectedOfficeActor;
   if(!actor)return;
