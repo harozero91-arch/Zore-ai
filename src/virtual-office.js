@@ -174,7 +174,8 @@ function setDrawer(open) {
   if (!staffDrawer || !staffToggle) return;
   staffDrawer.hidden = !open;
   staffToggle.setAttribute("aria-expanded", String(open));
-  staffToggle.textContent = open ? "Tutup" : "Karyawan";
+  staffToggle.textContent = open ? "Tutup" : `Karyawan · ${employeeNames.size || 12}`;
+  if (open && !employeeNames.size) loadOfficeWorkforce();
 }
 staffToggle?.addEventListener("click", () => setDrawer(staffDrawer?.hidden ?? true));
 document.getElementById("office-drawer-close")?.addEventListener("click", () => setDrawer(false));
@@ -226,16 +227,25 @@ function refreshActorState() {
   liveStatus.textContent = `Supabase · ${employeeNames.size} karyawan · ${working} aktif`;
 }
 async function loadOfficeWorkforce() {
-  if (!supabase) { liveStatus.textContent = "Supabase belum dikonfigurasi."; return; }
+  if (staffList) {
+    staffList.hidden = false;
+    staffList.textContent = "Memuat 12 karyawan…";
+  }
+  if (!supabase) { liveStatus.textContent = "Supabase belum dikonfigurasi."; staffList.textContent = "Koneksi database belum tersedia."; return; }
   const { data: authData, error: authError } = await supabase.auth.getUser();
-  if (authError || !authData?.user) { liveStatus.textContent = "Masuk melalui dashboard untuk melihat karyawan."; return; }
+  if (authError || !authData?.user) {
+    liveStatus.textContent = "Sesi login belum terbaca.";
+    staffList.textContent = "Silakan masuk melalui dashboard ZORE AI, lalu buka kembali kantor virtual.";
+    return;
+  }
   const ownerId = authData.user.id;
   const [employeesResult, tasksResult] = await Promise.all([
     supabase.from("office_employees").select("idx,name,role").eq("owner_id", ownerId).order("idx"),
     supabase.from("office_tasks").select("id,employee_idx,title,status,progress,updated_at").eq("owner_id", ownerId).in("status", ["queued","in_progress","submitted","revision","failed"]).order("updated_at", { ascending: false }).limit(100)
   ]);
   if (employeesResult.error || tasksResult.error) {
-    liveStatus.textContent = "Gagal memuat data. Periksa koneksi dan izin akun.";
+    liveStatus.textContent = "Gagal memuat data karyawan.";
+    staffList.textContent = "Data gagal dimuat: " + (employeesResult.error?.message || tasksResult.error?.message || "Kesalahan database");
     console.error("ZORE office data error", employeesResult.error || tasksResult.error);
     return;
   }
@@ -267,7 +277,7 @@ async function loadOfficeWorkforce() {
     }
     staffList.append(button);
   }
-  if (!employeeNames.size) staffList.textContent = "Belum ada profil karyawan di database.";
+  if (!employeeNames.size) staffList.textContent = "Tidak ada karyawan untuk akun ini. Pastikan akun yang digunakan sama dengan pemilik data kantor.";
   staffToggle.textContent = `Karyawan · ${employeeNames.size}`;
 }
 staffList?.addEventListener("click", event => {
