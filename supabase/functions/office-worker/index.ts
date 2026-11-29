@@ -93,7 +93,7 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
         body: JSON.stringify({
           model: DEEPSEEK_MODEL,
           messages: [
-            { role: 'system', content: system + '\\n\\nKeluarkan satu objek JSON valid saja, tanpa markdown atau teks di luar JSON.' },
+            { role: 'system', content: system + '\n\nKeluarkan satu objek JSON valid saja, tanpa markdown atau teks di luar JSON.' },
             { role: 'user', content: prompt }
           ],
           response_format: { type: 'json_object' },
