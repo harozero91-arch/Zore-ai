@@ -570,15 +570,16 @@ async function performOfficeSync(redraw=false){
     const monitor=document.querySelector(".work-monitor");
     if(monitor){
       // Pertahankan status accordion agar laporan tidak menutup saat sinkronisasi otomatis.
-      const detailStates=[...monitor.querySelectorAll("details")].map(detail=>detail.open);
-      const temp=document.createElement("div");temp.innerHTML=renderWorkspaceSnapshot();
-      const updated=temp.querySelector(".work-monitor");
-      if(updated){
-        [...updated.querySelectorAll("details")].forEach((detail,index)=>{
-          if(index<detailStates.length)detail.open=detailStates[index];
-        });
-        monitor.replaceWith(updated);
-        bindWorkMonitor();
+      // Jangan mengganti DOM monitor ketika pemilik sedang membaca laporan/accordion.
+      // Data tetap disinkronkan di memori; tampilan diperbarui setelah semua laporan ditutup.
+      const reportIsOpen=monitor.querySelector("details[open]");
+      if(!reportIsOpen){
+        const temp=document.createElement("div");temp.innerHTML=renderWorkspaceSnapshot();
+        const updated=temp.querySelector(".work-monitor");
+        if(updated){
+          monitor.replaceWith(updated);
+          bindWorkMonitor();
+        }
       }
     }
     const feed=document.querySelector(".activity-feed");
@@ -666,7 +667,7 @@ function bindWorkMonitor(){
       return;
     }
     if(event.target.closest("[data-load-more-tasks]")){activeTaskPage++;const temp=document.createElement("div");temp.innerHTML=renderWorkMonitorContent();monitor.querySelector(".work-stats")?.replaceWith(temp.querySelector(".work-stats"));monitor.querySelector(".work-list")?.replaceWith(temp.querySelector(".work-list"));monitor.querySelector(".work-load-more, .work-list-count")?.remove();const footer=temp.querySelector(".work-load-more, .work-list-count");if(footer)monitor.append(footer);return;}
-    if(event.target.closest("#refresh-work"))syncOffice(true);
+    if(event.target.closest("#refresh-work"))syncOffice(false);
   });
 }
 function renderWorkspaceSnapshot(){
