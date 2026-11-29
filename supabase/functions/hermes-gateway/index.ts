@@ -6,8 +6,8 @@ const geminiKey = Deno.env.get("GEMINI_API_KEY") ?? "";
 const groqKey = Deno.env.get("GROQ_API_KEY") ?? "";
 const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
 
-const json = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store" } });
+const json = (body: unknown, status = 200, extraHeaders: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", "cache-control": "no-store", ...extraHeaders } });
 
 async function sha256(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
@@ -32,14 +32,26 @@ Deno.serve(async (req) => {
       Number(grant.request_count) >= Number(grant.max_requests)) {
     return json({ error: { message: "Task token invalid, expired, revoked, or rate-limited" } }, 401);
   }
-  const { error: countError } = await db.from("hermes_task_tokens")
-    .update({ request_count: Number(grant.request_count) + 1 })
-    .eq("id", grant.id).eq("request_count", grant.request_count).is("revoked_at", null);
-  if (countError) return json({ error: { message: "Unable to authorize task request" } }, 503);
-  const { data: confirmed } = await db.from("hermes_task_tokens").select("request_count").eq("id", grant.id).maybeSingle();
-  if (!confirmed || Number(confirmed.request_count) !== Number(grant.request_count) + 1) {
-    return json({ error: { message: "Task token request limit reached; retry safely" } }, 429);
+  // Atomic compare-and-swap with bounded retries. Parallel Hermes tool calls must not
+  // be mistaken for a token-limit violation when another request increments first.
+  let authorized = false;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const { data: current, error: readError } = await db.from("hermes_task_tokens")
+      .select("request_count,max_requests,expires_at,revoked_at").eq("id", grant.id).maybeSingle();
+    if (readError) return json({ error: { message: "Unable to verify task token quota" } }, 503, { "retry-after": "2" });
+    if (!current || current.revoked_at || new Date(current.expires_at).getTime() <= Date.now())
+      return json({ error: { message: "Task token expired or revoked" } }, 401);
+    if (Number(current.request_count) >= Number(current.max_requests))
+      return json({ error: { message: "Task token request limit reached; request a fresh task token" } }, 429, { "retry-after": "30" });
+    const { data: incremented, error: incrementError } = await db.from("hermes_task_tokens")
+      .update({ request_count: Number(current.request_count) + 1 })
+      .eq("id", grant.id).eq("request_count", current.request_count).is("revoked_at", null)
+      .select("request_count").maybeSingle();
+    if (incrementError) return json({ error: { message: "Unable to authorize task request" } }, 503, { "retry-after": "2" });
+    if (incremented) { authorized = true; break; }
+    await new Promise((resolve) => setTimeout(resolve, 25 * (attempt + 1)));
   }
+  if (!authorized) return json({ error: { message: "Task token authorization is busy; retry this request" } }, 503, { "retry-after": "2" });
 
 
   const requestPath = new URL(req.url).pathname;
@@ -100,7 +112,7 @@ Deno.serve(async (req) => {
     });
     if (!groqResponse.ok) {
       const detail = (await groqResponse.text()).slice(0, 500);
-      return json({ error: { message: "Groq HTTP " + groqResponse.status + ": " + detail, type: "upstream_error" }, provider: "groq" }, 502);
+      return json({ error: { message: "Groq HTTP " + groqResponse.status + ": " + detail, type: "upstream_error" }, provider: "groq" }, groqResponse.status === 429 ? 429 : 502, groqResponse.status === 429 ? { "retry-after": groqResponse.headers.get("retry-after") || "30" } : {});
     }
     const groqData: any = await groqResponse.json();
     const groqText = String(groqData?.choices?.[0]?.message?.content ?? "");
@@ -153,7 +165,10 @@ Deno.serve(async (req) => {
       return json({ error: { message: lastUpstreamError, type: "upstream_error" } }, response.status >= 500 ? 502 : response.status);
     }
   }
-  if (!data) return json({ error: { message: "All configured Gemini fallback models failed: " + lastUpstreamError, type: "upstream_error" } }, 502);
+  if (!data) {
+    const rateLimited = /HTTP 429/.test(lastUpstreamError);
+    return json({ error: { message: "All configured Gemini fallback models failed: " + lastUpstreamError, type: rateLimited ? "rate_limit" : "upstream_error" } }, rateLimited ? 429 : 502, rateLimited ? { "retry-after": "30" } : {});
+  }
   const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("");
   if (!text) return json({ error: { message: "Gemini returned no text", type: "empty_response" } }, 502);
   const id = "chatcmpl-zore-" + crypto.randomUUID();
