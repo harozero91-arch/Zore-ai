@@ -943,3 +943,14 @@ body::before{
 .ai-stack-usage strong{color:#eaf7ff}
 .ai-stack-disclaimer{padding-top:10px;border-top:1px solid rgba(255,255,255,.1);font-size:10px}
 @media(max-width:680px){.employee-ai-stack{padding:13px}.ai-stack-grid{grid-template-columns:1fr}.employee-ai-heading h3{font-size:15px}}
+
+
+/* Organization hierarchy clarity */
+.org-structure-note,.org-structure-footnote{max-width:980px;margin:0 auto 18px;color:var(--muted,#aeb8c8);font-size:.92rem;line-height:1.65}
+.org-structure-footnote{margin:18px auto 0}
+.org-manager{display:flex;flex-direction:column;align-items:center}
+.org-tier-label{margin:0 0 10px;color:var(--muted,#aeb8c8);font-size:.68rem;font-weight:800;letter-spacing:.12em;text-align:center}
+.org-unit-count{display:inline-flex;margin:0 0 12px;padding:4px 9px;border:1px solid var(--border,rgba(255,255,255,.12));border-radius:999px;color:var(--muted,#aeb8c8);font-size:.7rem}
+.org-person small{display:block;line-height:1.45}
+.org-person[data-employee-id="office-employee-0"]{border-color:var(--accent,#d7b46a)}
+@media(max-width:760px){.org-structure-note,.org-structure-footnote{font-size:.84rem;padding-inline:4px}.org-manager{width:100%}.org-unit-count{margin-bottom:9px}}
