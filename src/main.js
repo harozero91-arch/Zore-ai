@@ -8,6 +8,7 @@ import { supabase } from "./supabase.js";
 import { EMPLOYEE_PROFILES, ORG_DEPARTMENTS, getCharacterState, getCollaborators } from "./employee-character-system.js";
 import { buildEmployeeTaskBrief } from "./ai-agent-policy.js";
 import { createTaskMp4 } from "./task-video.js";
+import { createPiperFallbackAudio } from "./piper-fallback.js";
 
 const app=document.querySelector("#app");
 const prefersReducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches??false;
@@ -712,9 +713,21 @@ async function exportTaskMp4(taskId,button){
     if(!cleanText)throw new Error("Tidak ditemukan teks narasi yang dapat dibacakan dari hasil akhir.");
     const narration="Hasil penggabungan akhir ZORE AI. Judul pekerjaan: "+task.title+". Pemeriksaan dan penggabungan dilakukan oleh "+(employee?.name||"Manajer ZORE AI")+". Berikut ringkasan isi hasil akhir. "+cleanText;
     if(narration.length>14000)throw new Error("Hasil gabungan terlalu panjang untuk dubbing otomatis. Ringkas hasil final terlebih dahulu, lalu coba lagi.");
-    const {data:voiceData,error:voiceError}=await supabase.functions.invoke("office-voice",{body:{text:narration}});
-    if(voiceError)throw new Error(voiceError.message||"Layanan dubbing tidak merespons.");
-    if(!voiceData?.ok||!voiceData.audio_base64)throw new Error(voiceData?.message||voiceData?.error||"Audio dubbing tidak berhasil dibuat.");
+    let voiceData=null, voiceProvider="Gemini TTS";
+    try {
+      const {data,error}=await supabase.functions.invoke("office-voice",{body:{text:narration}});
+      if(error)throw error;
+      if(!data?.ok||!data.audio_base64)throw new Error(data?.message||data?.error||"Gemini TTS tidak menghasilkan audio.");
+      voiceData=data;
+    } catch(geminiError) {
+      const detail=String(geminiError?.message||geminiError||"");
+      const quotaExceeded=/429|quota|kuota|resource_exhausted|KUOTA_TTS_HABIS/i.test(detail);
+      if(!quotaExceeded)throw geminiError;
+      button.textContent="Kuota Gemini habis · menyiapkan Piper...";
+      showNotice("Kuota Gemini TTS habis. ZORE AI beralih ke suara cadangan Piper Indonesia di perangkat ini.","info");
+      voiceData=await createPiperFallbackAudio(narration,message=>{button.textContent=message;});
+      voiceProvider="Piper TTS lokal";
+    }
     button.textContent="Menyusun video dan audio…";
     const blob=await createTaskMp4({
       title:task.title,
@@ -730,7 +743,7 @@ async function exportTaskMp4(taskId,button){
     link.href=url;link.download=safeName+"-dubbing.mp4";document.body.appendChild(link);link.click();link.remove();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
     button.textContent="MP4 + dubbing berhasil dibuat";
-    showNotice("MP4 hasil penggabungan beserta dubbing Bahasa Indonesia berhasil dibuat.","success");
+    showNotice("MP4 hasil penggabungan beserta dubbing Bahasa Indonesia berhasil dibuat menggunakan "+voiceProvider+".","success");
   }catch(error){
     button.disabled=false;button.textContent=original;
     showNotice("MP4 belum dapat dibuat: "+(error?.message||"Kesalahan tidak diketahui."),"error");
