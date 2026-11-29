@@ -19,6 +19,7 @@ on:
         options:
           - blender
           - pillow
+          - krita
       production_script:
         description: "Skrip produksi Python Blender atau Pillow"
         required: true
@@ -58,7 +59,7 @@ jobs:
           python3 -m venv .venv
           .venv/bin/python -m pip install --upgrade pip
           .venv/bin/python -m pip install Pillow
-          krita --version | head -n 1
+          QT_QPA_PLATFORM=offscreen krita --version | head -n 1
           blender --version | head -n 1
           ffmpeg -version | head -n 1
           ffprobe -version | head -n 1
@@ -88,8 +89,8 @@ jobs:
           if not script.strip() or len(script) > 30000:
               raise SystemExit("Skrip produksi kosong atau melebihi 30.000 karakter.")
           engine = os.environ.get("ENGINE", "")
-          if engine not in ("blender", "pillow"):
-              raise SystemExit("Mesin produksi harus blender atau pillow.")
+          if engine not in ("blender", "pillow", "krita"):
+              raise SystemExit("Mesin produksi harus blender, pillow, atau krita.")
           duration = int(os.environ.get("DURATION", "8"))
           fps = int(os.environ.get("FPS", "24"))
           if not 1 <= duration <= 120 or not 12 <= fps <= 60:
@@ -137,6 +138,30 @@ jobs:
             echo "Pillow tidak menghasilkan frame PNG. MP4 tidak akan dibuat." | tee -a output/render.log
             exit 1
           }
+
+      - name: MEMBUAT ASET VISUAL DENGAN KRITA (HEADLESS)
+        if: inputs.production_engine == 'krita'
+        env:
+          ZORE_OUTPUT_DIR: ${{ github.workspace }}/output
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          set -euo pipefail
+          mkdir -p output/frames output/assets
+          .venv/bin/python output/production.py 2>&1 | tee output/render.log
+          mapfile -t sources < <(find output -maxdepth 2 -type f \\( -iname '*.kra' -o -iname '*.ora' -o -iname '*.svg' \\) ! -path 'output/frames/*' | sort)
+          if [ "${#sources[@]}" -eq 0 ]; then
+            echo "Mesin Krita memerlukan minimal satu file .kra, .ora, atau .svg dari production.py." | tee -a output/render.log
+            exit 1
+          fi
+          index=0
+          for source in "${sources[@]}"; do
+            target=$(printf 'output/frames/frame_%06d.png' "$index")
+            QT_QPA_PLATFORM=offscreen krita --nosplash --export --export-filename "$target" "$source" 2>&1 | tee -a output/render.log
+            test -s "$target" || { echo "Krita gagal mengekspor $source" | tee -a output/render.log; exit 1; }
+            index=$((index+1))
+          done
+          cp "${sources[@]}" output/assets/
+          echo "Krita mengekspor $index aset/frame." | tee -a output/render.log
 
       - name: MENGEKSPOR MP4 DENGAN FFMPEG
         id: encode
