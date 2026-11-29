@@ -137,7 +137,6 @@ jobs:
           fps = int(os.environ.get("FPS", "24"))
           if not 1 <= duration <= 120 or not 12 <= fps <= 60:
               raise SystemExit("Durasi/FPS di luar batas yang didukung (1-120 detik, 12-60 fps).")
-          clean = re.sub(r"\s*\[ZORE_(?:TASK_ID|VERSION):[^]]+\]", "", raw).strip()
           pathlib.Path("output").mkdir(exist_ok=True)
           pathlib.Path("output/production.py").write_text(script, encoding="utf-8")
           voice_raw = os.environ.get("VOICE_SCRIPT", "").strip()
