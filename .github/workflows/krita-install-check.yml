@@ -1,0 +1,26 @@
+name: ZORE AI Krita Installation Check
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/krita-install-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-krita:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Install Krita
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y krita
+      - name: Verify Krita installation
+        run: |
+          command -v krita
+          krita --version
