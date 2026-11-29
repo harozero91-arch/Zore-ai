@@ -17,6 +17,31 @@ function startZoreSmoothScroll(){
   if(prefersReducedMotion||zoreLenis)return;
   zoreLenis=new Lenis({autoRaf:true,anchors:true,smoothWheel:true,syncTouch:false,lerp:0.1});
 }
+// Lightweight depth parallax for the ZORE AI workspace.
+const zoreParallaxSelector=".office-intro,.employee-card,.org-unit,.org-person,.activity-monitor,.work-card,.task-panel";
+let zoreParallaxFrame=0;
+function updateZoreParallax(){
+  zoreParallaxFrame=0;
+  if(prefersReducedMotion)return;
+  const compact=window.matchMedia?.("(max-width: 760px)")?.matches??false;
+  const nodes=app?.querySelectorAll?.(zoreParallaxSelector)||[];
+  for(const el of nodes){
+    const rect=el.getBoundingClientRect();
+    if(rect.bottom < -120 || rect.top > window.innerHeight+120) continue;
+    const center=rect.top+rect.height/2-window.innerHeight/2;
+    const depth=el.matches(".office-intro")?0.035:el.matches(".activity-monitor,.task-panel")?0.012:0.018;
+    const limit=compact?5:12;
+    const offset=Math.max(-limit,Math.min(limit,-center*depth));
+    el.style.setProperty("--zore-parallax-y",offset.toFixed(2)+"px");
+  }
+}
+function requestZoreParallax(){
+  if(!zoreParallaxFrame)zoreParallaxFrame=requestAnimationFrame(updateZoreParallax);
+}
+if(!prefersReducedMotion){
+  window.addEventListener("scroll",requestZoreParallax,{passive:true});
+  window.addEventListener("resize",requestZoreParallax,{passive:true});
+}
 const motionRevealSelector=".office-intro h2,.section-heading h2,.org-person,.org-unit,.team-stage,.work-card,.task-panel,.quick-task-helper,.activity-feed,.profile-panel";
 const motionInitialized=new WeakSet();
 function applyZoreMotion(root=document){
