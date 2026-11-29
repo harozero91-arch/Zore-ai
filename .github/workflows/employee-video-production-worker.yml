@@ -189,7 +189,19 @@ jobs:
           set -euo pipefail
           mkdir -p output/frames output/assets
           .venv/bin/python output/production.py 2>&1 | tee output/render.log
-          mapfile -t sources < <(find output -maxdepth 2 -type f \( -iname '*.kra' -o -iname '*.ora' -o -iname '*.svg' \) ! -path 'output/frames/*' | sort)
+          .venv/bin/python - <<'PY'
+          from pathlib import Path
+          extensions = {".kra", ".ora", ".svg"}
+          files = sorted(
+              p for p in Path("output").rglob("*")
+              if p.is_file() and p.suffix.lower() in extensions
+              and "frames" not in p.relative_to("output").parts
+          )
+          Path("output/krita-sources.txt").write_text(
+              "\n".join(str(p) for p in files), encoding="utf-8"
+          )
+          PY
+          mapfile -t sources < output/krita-sources.txt
           if [ "${#sources[@]}" -eq 0 ]; then
             echo "Mesin Krita memerlukan minimal satu file .kra, .ora, atau .svg dari production.py." | tee -a output/render.log
             exit 1
