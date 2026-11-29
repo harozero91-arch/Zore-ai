@@ -24,7 +24,7 @@ async function importVideoProductionArtifacts(build: any, run: any) {
     { path:'project-assets.zip', type:'application/zip' },
     { path:'production.py', type:'text/x-python' },
     { path:'animation.json', type:'application/json' },
-    { path:'video-qa-report.json', type:'application/json' },
+    { path:'video-qa-report.json', type:'application/json' },\n    { path:'audio.wav', type:'audio/wav', optional:true },
   ];
   const files: any[] = [];
   for (const spec of specs) {
@@ -32,7 +32,7 @@ async function importVideoProductionArtifacts(build: any, run: any) {
       headers: { Authorization: 'Bearer ' + githubToken, Accept: 'application/vnd.github.raw' },
       signal: AbortSignal.timeout(45000),
     });
-    if (!response.ok) throw new Error('File hasil ' + spec.path + ' tidak dapat diambil dari branch (' + response.status + ').');
+    if (!response.ok && spec.optional && response.status === 404) continue;\n    if (!response.ok) throw new Error('File hasil ' + spec.path + ' tidak dapat diambil dari branch (' + response.status + ').');
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (!bytes.length) throw new Error('File hasil ' + spec.path + ' kosong.');
     files.push({ ...spec, bytes });
@@ -181,6 +181,16 @@ async function monitorOne(build: any) {
       console.error('Video production artifact import failed', videoError);
     }
   }
+  const activeStep = jobs.flatMap((job:any) => job.steps.map((step:any) => ({...step, job:job.name})))
+    .find((step:any) => step.status === 'in_progress');
+  const completedStepNames = jobs.flatMap((job:any) => job.steps.filter((step:any) => step.conclusion === 'success').map((step:any) => step.name));
+  const stageText = status === 'passed' ? 'BERHASIL' : status === 'failed' ? 'GAGAL' :
+    status === 'queued' ? 'MENUNGGU PRODUKSI' :
+    activeStep ? (/blender|adegan|frame|storyboard/i.test(activeStep.name) ? 'MEMBUAT ADEGAN' :
+      /render/i.test(activeStep.name) ? 'MENJALANKAN RENDER' :
+      /ffmpeg|ekspor|encode/i.test(activeStep.name) ? 'MENGEKSPOR MP4' :
+      /ffprobe|memeriksa|validat|decode/i.test(activeStep.name) ? 'MEMERIKSA VIDEO' : activeStep.name) :
+    completedStepNames.some((name:string)=>/ffmpeg|ekspor|encode/i.test(name)) ? 'MEMERIKSA VIDEO' : 'MENJALANKAN RENDER';
   const totalSteps = jobs.reduce((sum: number, job: any) => sum + job.steps.length, 0);
   const doneSteps = jobs.reduce((sum: number, job: any) => sum + job.steps.filter((step: any) => ['success','failure','cancelled','skipped'].includes(step.conclusion)).length, 0);
   const progress = totalSteps ? Math.round(doneSteps * 100 / totalSteps) : 0;
