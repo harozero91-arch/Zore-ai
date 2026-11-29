@@ -322,6 +322,58 @@ async function dispatchBlenderTask(t: Task, emp: Employee, designBrief: string) 
   }
   return { workflow_url: 'https://github.com/harozero91-arch/Zore-ai/actions/workflows/' + workflow, script_length: script.length, production_type: is2D ? '2D Pillow + FFmpeg' : 'Blender 3D + FFmpeg' };
 }
+function classifyRequestedOutput(t: Task): 'mp4' | 'image' | 'zip' | 'document' {
+  const text = (t.title + ' ' + t.instructions).toLowerCase();
+  if (/\bmp4\b|\bvideo\b|\bfilm\b|\bmovie\b/.test(text)) return 'mp4';
+  if (/\.png\b|\.jpe?g\b|\bpng\b|\bjpg\b|\bjpeg\b/.test(text)) return 'image';
+  if (/\.zip\b|\bzip\b|arsip proyek|project archive/.test(text)) return 'zip';
+  return 'document';
+}
+async function dispatchVideoProductionTask(t: Task, emp: Employee, designBrief: string) {
+  const token = Deno.env.get('GITHUB_ACTIONS_TOKEN') ?? '';
+  if (!token) throw new Error('Produksi MP4 belum dapat dijalankan: secret GITHUB_ACTIONS_TOKEN tidak tersedia di Supabase.');
+  const taskText = (t.title + ' ' + t.instructions).toLowerCase();
+  const engine = /\bblender\b|\b3d\b|model(?:ing)? 3d|animasi 3d/.test(taskText) ? 'blender' : 'pillow';
+  const durationMatch = taskText.match(/(\d{1,3})\s*(?:detik|seconds?|secs?)/);
+  const duration = Math.max(1, Math.min(120, Number(durationMatch?.[1] || 8)));
+  const fps = 24;
+  const workflow = 'employee-video-production-worker.yml';
+  const workflowUrl = 'https://github.com/harozero91-arch/Zore-ai/actions/workflows/' + workflow;
+  const metadataTitle = (t.title.slice(0, 105) + ' [ZORE_TASK_ID:' + t.id + '] [ZORE_VERSION:' + String(t.version || 1) + ']').slice(0, 200);
+  const brief = 'TUGAS: ' + t.title + '\nINSTRUKSI PEMILIK: ' + t.instructions + '\nBRIEF DAN HASIL SEBELUMNYA: ' + designBrief.slice(0, 9000) +
+    '\nTARGET: video MP4 1280x720, 24 fps, durasi ' + duration + ' detik. Storyboard berurutan, subjek dan latar sesuai tugas, gerakan nyata, transisi dan komposisi sinematik. Jangan mengganti subjek dengan template generik.';
+  const scriptPrompt = engine === 'blender'
+    ? 'Buat HANYA skrip Python Blender bpy. ' + brief +
+      '\nWAJIB: adegan 3D asli, kamera, pencahayaan, material, objek/karakter, animasi keyframe. Atur scene.render.resolution_x=1280, resolution_y=720, resolution_percentage=100, fps=24, frame_start=1, frame_end=' + (duration * fps) +
+      ', file_format PNG. Buat output/frames, set scene.render.filepath ke folder frames ditambah frame_, simpan file .blend di ZORE_OUTPUT_DIR, lalu jalankan bpy.ops.render.render(animation=True). Wajib render PNG berurutan, bukan hanya menyimpan .blend. Dilarang jaringan, subprocess, shell, os.system, eval, exec, requests, urllib, socket.'
+    : 'Buat HANYA skrip Python Pillow. ' + brief +
+      '\nWAJIB: buat karakter/objek konsisten bergerak dengan easing, latar detail, minimal 4 adegan. Simpan tepat ' + (duration * fps) +
+      ' PNG 1280x720 di os.path.join(os.environ["ZORE_OUTPUT_DIR"],"frames") dengan nama frame_0000.png dst. Gerakan nyata, jangan gambar diam. Jangan membuat MP4 sendiri; runner meng-encode dengan FFmpeg.';
+  let script = (await askGemini('Kamu sutradara produksi video ZORE AI. Hasil harus benar-benar menghasilkan frame video, bukan laporan.', scriptPrompt, emp)).trim();
+  script = script.replace(/^\x60\x60\x60(?:python)?\s*/i, '').replace(/\s*\x60\x60\x60$/, '');
+  if (!script || script.length > 30000) throw new Error('Skrip video kosong atau melebihi 30.000 karakter.');
+  const lower = script.toLowerCase();
+  if (['os.system(', 'subprocess', 'eval(', 'exec(', 'requests', 'urllib', 'socket', 'httpx'].some(x => lower.includes(x))) throw new Error('Skrip video ditolak oleh pemeriksaan keamanan.');
+  const api = 'https://api.github.com/repos/harozero91-arch/Zore-ai/actions/workflows/' + workflow;
+  const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' };
+  const check = await fetch(api, { headers, signal: AbortSignal.timeout(12000) });
+  if (!check.ok) throw new Error('Workflow produksi MP4 tidak dapat diperiksa (' + check.status + '): ' + (await check.text()).slice(0, 300));
+  const info = await check.json();
+  if (info.state !== 'active') throw new Error('Workflow produksi MP4 tidak aktif.');
+  const response = await fetch(api + '/dispatches', {
+    method: 'POST', headers,
+    body: JSON.stringify({ ref: 'main', inputs: {
+      task_name: metadataTitle, employee: emp.name + ' — ' + emp.role,
+      production_engine: engine, production_script: script,
+      duration_seconds: String(duration), fps: String(fps)
+    }}), signal: AbortSignal.timeout(15000)
+  });
+  if (response.status !== 204) throw new Error('GitHub menolak dispatch MP4 (' + response.status + '): ' + (await response.text()).slice(0, 350));
+  return { workflow_url: workflowUrl, workflow_name: workflow, script_length: script.length,
+    production_type: engine === 'blender' ? 'Blender 3D + FFmpeg' : 'Pillow 2D + FFmpeg',
+    production_engine: engine, duration_seconds: duration, fps,
+    branch: 'zore-video-' + t.id + '-v' + String(t.version || 1) };
+}
 async function dispatchChromeDevToolsTask(t: Task) {
   const token = Deno.env.get('GITHUB_ACTIONS_TOKEN') ?? '';
   if (!token) throw new Error('Chrome DevTools MCP belum dapat dijalankan: secret GITHUB_ACTIONS_TOKEN tidak tersedia di Supabase.');
@@ -438,15 +490,13 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
       out.laporan = [out.laporan, 'Workflow QA browser Chrome DevTools MCP berhasil dikirim ke GitHub Actions; hasil menunggu penyelesaian runner.'].filter(Boolean).join(' ');
     }
     let animationDispatch: any = null;
-    if (emp.idx === 6 && /animasi 2d|2d animation|animasi karakter|kartun|frame[- ]by[- ]frame|motion graphic|motion graphics|gif|mp4 2d/i.test(t.title + ' ' + t.instructions) && !/blender|model(ing)? 3d|aset 3d|animasi 3d|glb|blend/i.test(t.title + ' ' + t.instructions)) {
-      animationDispatch = await dispatch2DAnimationTask(t, emp, out.hasil);
-      out.hasil += '\n\nSTATUS EKSEKUSI ANIMASI 2D: Dimas telah membuat skrip animasi dan backend berhasil memicu GitHub Actions. Worker akan membuat frame PNG, MP4, GIF pratinjau, dan storyboard jika skrip berhasil. Hasil: ' + animationDispatch.workflow_url + '\nPanjang skrip: ' + animationDispatch.script_length + ' karakter. Audio hanya tersedia jika benar-benar dibuat oleh skrip.';
-      out.laporan = [out.laporan, 'Skrip animasi 2D dibuat dan workflow otomatis berhasil dipicu.'].filter(Boolean).join(' ');
-    }
-    if (emp.idx === 6 && /blender|model(ing)? 3d|aset 3d|animasi 3d|glb|blend/i.test(t.title + ' ' + t.instructions)) {
-      const dispatched = await dispatchBlenderTask(t, emp, out.hasil);
-      out.hasil += '\n\nSTATUS EKSEKUSI BLENDER: Dimas telah membuat skrip dan backend mengirim tugas otomatis ke GitHub Actions. CEO tidak perlu memasukkan kode atau menekan Run workflow. Pantau hasil: ' + dispatched.workflow_url + '\nPanjang skrip: ' + dispatched.script_length + ' karakter. Artefak tersedia setelah workflow selesai.';
-      out.laporan = [out.laporan, 'Skrip Blender dibuat oleh Dimas dan workflow otomatis berhasil dipicu.'].filter(Boolean).join(' ');
+    const requestedOutput = classifyRequestedOutput(t);
+    if (emp.idx === 6 && requestedOutput === 'mp4') {
+      animationDispatch = await dispatchVideoProductionTask(t, emp, out.hasil);
+      out.hasil += '\n\nSTATUS PRODUKSI MP4: Permintaan video dikenali sebagai MP4. Workflow ' + animationDispatch.production_type +
+        ' telah dipicu. Status belum BERHASIL sampai FFmpeg/ffprobe memvalidasi file MP4, durasi, codec, resolusi, dan full decode lalu file tersimpan di Supabase Storage. Pantau: ' +
+        animationDispatch.workflow_url + '\nSkrip produksi: ' + animationDispatch.script_length + ' karakter.';
+      out.laporan = [out.laporan, 'Pipeline produksi MP4 ' + animationDispatch.production_type + ' dikirim; menunggu render, encoding, validasi, dan penyimpanan.'].filter(Boolean).join(' ');
     }
     // Preserve every upstream employee deliverable verbatim in the manager's final artifact.
     if (emp.idx === 1 && t.stage_order > 0 && previous.trim()) {
@@ -470,7 +520,7 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
     }
     const { data: ok, error } = await db.rpc('office_complete_task', {
       p_task: t.id, p_worker: workerId, p_content: out.hasil, p_model: emp.ai_model || MODEL,
-      p_report: out.laporan, p_issues: out.kendala, p_requires_build: Array.isArray(out.files) && out.files.length > 0,
+      p_report: out.laporan, p_issues: out.kendala, p_requires_build: classifyRequestedOutput(t) === 'mp4' || (Array.isArray(out.files) && out.files.length > 0),
     });
     if (error) throw new Error(error.message);
     // Persist each completed deliverable as a real downloadable Markdown artifact.
@@ -522,16 +572,18 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
             message:'Chrome DevTools MCP mulai memeriksa '+qaDispatch.target_url+' untuk tugas '+t.title+'.' });
         }
         if (animationDispatch) {
-          const animationBranch = 'zore-animation-' + t.id + '-v' + version;
-          const animationWorkflow = 'employee-2d-animation-worker.yml';
+          const animationBranch = animationDispatch.branch;
+          const animationWorkflow = animationDispatch.workflow_name;
           const { error: animationBuildError } = await db.from('office_build_runs').insert({
             owner_id: t.owner_id, task_id: t.id, result_id: resultId, version,
             workflow_name: animationWorkflow, github_run_id: null, status: 'queued',
             branch: animationBranch, commit_sha: null, log_url: animationDispatch.workflow_url,
             started_at: new Date().toISOString(), finished_at: null,
-            details: { employee: emp.name, production_type: '2D Pillow + FFmpeg + WAV SFX',
-              required_inputs: ['task_name','employee','animation_script'], dispatch_status: animationDispatch.dispatch_status,
-              preview_path: 'animation-preview.gif', export_paths: ['animation.mp4','animation-preview.gif','storyboard.png','sound.wav'] }
+            details: { workflow_type: 'video-production', employee: emp.name,
+              production_type: animationDispatch.production_type, production_engine: animationDispatch.production_engine,
+              duration_seconds: animationDispatch.duration_seconds, fps: animationDispatch.fps,
+              required_outputs: ['video.mp4','preview.gif','storyboard.png','project-assets.zip','production.py','video-qa-report.json'],
+              validation_required: ['mp4_container','video_codec','duration','resolution','full_decode','storage_verification'] }
           });
           if (animationBuildError) throw animationBuildError;
           const { error: animationResultError } = await db.from('office_task_results').update({
