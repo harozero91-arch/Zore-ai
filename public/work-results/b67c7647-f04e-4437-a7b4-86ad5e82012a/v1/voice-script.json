@@ -1,0 +1,32 @@
+{
+  "language": "id-ID",
+  "segments": [
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "Dalam sunyi batas ruang... denyut kehidupan menuntut arah.",
+      "start_time_seconds": 0,
+      "emotion": "calm",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "Setiap aliran adalah tekad. Setiap lompatan adalah keyakinan.",
+      "start_time_seconds": 7,
+      "emotion": "inspire",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "Impossible is nothing.",
+      "start_time_seconds": 18,
+      "emotion": "powerful",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    }
+  ]
+}
