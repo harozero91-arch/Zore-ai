@@ -28,7 +28,7 @@ function applyZoreMotion(root=document){
     motionInitialized.add(el);
     const wordTargets=el.matches(".office-intro h2")?(()=>{
       const title=el.textContent.trim();
-      const parts=title.split(/\\s+/);
+      const parts=title.split(/\s+/);
       el.setAttribute("aria-label",title);
       const spans=parts.map((word,index)=>{
         const span=document.createElement("span");
