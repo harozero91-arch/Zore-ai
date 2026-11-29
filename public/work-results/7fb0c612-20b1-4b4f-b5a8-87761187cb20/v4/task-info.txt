@@ -1,0 +1,5 @@
+Tugas: Tahap 2: Eksekusi Skrip Python, Rendering Blender, dan Encoding MP4 oleh Fajar Nugroho
+Karyawan: Fajar Nugroho — AI Visual Reverse Engineer & Code Specialist
+Mesin: pillow
+Durasi target: 4 detik
+FPS: 24

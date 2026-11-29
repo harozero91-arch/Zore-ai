@@ -1,0 +1,13 @@
+{
+  "task_id": "7fb0c612-20b1-4b4f-b5a8-87761187cb20",
+  "version": 4,
+  "task_name": "Tahap 2: Eksekusi Skrip Python, Rendering Blender, dan Encoding MP4 oleh Fajar Nugroho",
+  "employee": "Fajar Nugroho — AI Visual Reverse Engineer & Code Specialist",
+  "engine": "pillow",
+  "duration_seconds": 4,
+  "fps": 24,
+  "frame_count": 96,
+  "resolution": "1280x720",
+  "video_file": "video.mp4",
+  "preview_file": "preview.gif"
+}
