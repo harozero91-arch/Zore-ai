@@ -852,3 +852,26 @@ body::before{
     translate:none!important;transition:none!important;will-change:auto;
   }
 }
+
+
+/* ZORE AI Innovation Lab */
+.innovation-lab{max-width:1180px;margin:26px auto;padding:22px;border:1px solid #80643b;border-radius:16px;background:linear-gradient(145deg,rgba(53,39,25,.96),rgba(30,24,18,.96))}
+.innovation-live{align-self:center;padding:6px 9px;border:1px solid #54785c;border-radius:999px;color:#a9e0b3;font-size:9px;font-weight:800;letter-spacing:.08em}
+.innovation-intro,.innovation-footnote{color:#b7a58b;font-size:12px;line-height:1.65}
+.innovation-form{display:grid;grid-template-columns:2fr 1fr;gap:12px;margin:18px 0;padding:16px;border:1px solid #6a5032;border-radius:12px;background:#17130f77}
+.innovation-form label{display:grid;gap:6px;color:#e4d1b0;font-size:11px;font-weight:700}
+.innovation-form label:nth-child(3){grid-column:1/-1}
+.innovation-form input,.innovation-form select,.innovation-form textarea{width:100%;padding:11px;border:1px solid #705638;border-radius:8px;background:#17130f;color:#f4e8d4;font:inherit}
+.innovation-form button{justify-self:start}
+.innovation-ideas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.innovation-idea{min-width:0;padding:15px;border:1px solid #6a5032;border-radius:11px;background:#17130f99}
+.innovation-idea-top{display:flex;justify-content:space-between;gap:8px;color:#d7b77d;font-size:10px;font-weight:800}
+.innovation-state{color:#a9e0b3}
+.innovation-idea h3{margin:10px 0 7px;color:#f3d69d;font-size:14px}
+.innovation-idea p{color:#c6b49a;font-size:11px;line-height:1.65}
+.innovation-idea-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}
+.innovation-idea-actions button{padding:8px 10px;border:1px solid #80643b;border-radius:8px;background:#342719;color:#ead7b6;font-size:10px;font-weight:700;cursor:pointer}
+.innovation-idea-actions button:hover{background:#594126}
+.innovation-footnote{margin:14px 0 0;padding-top:12px;border-top:1px solid #ffffff18;font-size:10px}
+@media(max-width:850px){.innovation-ideas{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:600px){.innovation-lab{margin:16px 12px;padding:15px}.innovation-form,.innovation-ideas{grid-template-columns:1fr}.innovation-form label:nth-child(3){grid-column:auto}.innovation-form button{width:100%}.innovation-lab .section-heading{align-items:flex-start;flex-direction:column}}
