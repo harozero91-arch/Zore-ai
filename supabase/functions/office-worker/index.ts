@@ -590,7 +590,7 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
       out.laporan = [out.laporan, 'Lampiran lengkap seluruh hasil tahap sebelumnya disertakan tanpa menghilangkan naskah dan kontribusi tiap karyawan.'].filter(Boolean).join(' ');
     }
     const qaOnlyTask = /chrome devtools|browser qa|qa browser|uji browser|tes browser|uji website|tes website|audit website|cek website|debug website/i.test(t.title + ' ' + t.instructions);
-    const codeTask = !qaOnlyTask && /website|web app|html|css|javascript|coding|source code|program|dashboard|aplikasi|software|build/i.test(t.title + ' ' + t.instructions);
+    const codeTask = !qaOnlyTask && /\bwebsite\b|\bweb app\b|\bhtml\b|\bcss\b|\bjavascript\b|\bcoding\b|\bsource code\b|\bprogram\b|\bdashboard\b|\baplikasi\b|\bsoftware\b|\bbuild\b/i.test(t.title + ' ' + t.instructions);
     if (codeTask && (!Array.isArray(out.files) || out.files.length === 0)) {
       throw new Error('Karyawan tidak menyerahkan file source code. Tugas coding tidak boleh diselesaikan hanya dengan laporan teks.');
     }
