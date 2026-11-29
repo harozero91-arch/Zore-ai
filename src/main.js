@@ -714,7 +714,7 @@ async function exportTaskMp4(taskId,button){
     if(narration.length>14000)throw new Error("Hasil gabungan terlalu panjang untuk dubbing otomatis. Ringkas hasil final terlebih dahulu, lalu coba lagi.");
     const {data:voiceData,error:voiceError}=await supabase.functions.invoke("office-voice",{body:{text:narration}});
     if(voiceError)throw new Error(voiceError.message||"Layanan dubbing tidak merespons.");
-    if(!voiceData?.ok||!voiceData.audio_base64)throw new Error(voiceData?.error||"Audio dubbing tidak berhasil dibuat.");
+    if(!voiceData?.ok||!voiceData.audio_base64)throw new Error(voiceData?.message||voiceData?.error||"Audio dubbing tidak berhasil dibuat.");
     button.textContent="Menyusun video dan audio…";
     const blob=await createTaskMp4({
       title:task.title,
