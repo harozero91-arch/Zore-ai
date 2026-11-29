@@ -1,0 +1,10 @@
+{
+  "engine": "Gemini 3.8 Flash TTS",
+  "language": "Indonesian",
+  "multi_speaker": true,
+  "audio_file": "audio.wav",
+  "codec": "pcm_s16le",
+  "sample_rate": "24000",
+  "channels": 1,
+  "verified": true
+}

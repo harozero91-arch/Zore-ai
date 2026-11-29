@@ -1,0 +1,13 @@
+{
+  "task_id": "173142cc-8351-4973-bfe0-f97daec66720",
+  "version": 1,
+  "task_name": "Tahap 4: Eksekusi Visual & Render MP4",
+  "employee": "Fajar Nugroho — AI Visual Reverse Engineer & Code Specialist",
+  "engine": "pillow",
+  "duration_seconds": 30,
+  "fps": 24,
+  "frame_count": 720,
+  "resolution": "1280x720",
+  "video_file": "video.mp4",
+  "preview_file": "preview.gif"
+}

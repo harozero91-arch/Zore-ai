@@ -1,0 +1,32 @@
+{
+  "language": "id-ID",
+  "segments": [
+    {
+      "speaker": "Pak Budi",
+      "voice_gender": "male",
+      "text": "Dulu... subuh-subuh sudah harus antre. Berkas setumpuk, punggung pegal, harap-harap cemas.",
+      "start_time_seconds": 0,
+      "emotion": "lelah dan pasrah",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Siti",
+      "voice_gender": "female",
+      "text": "Selamat pagi, Pak! Sekarang tinggal tap dari rumah, semua selesai dalam hitungan detik.",
+      "start_time_seconds": 8.5,
+      "emotion": "ramah dan bersemangat",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "Pemerintah hadir, cepat, transparan, dan membahagiakan warga. Layanan publik masa kini.",
+      "start_time_seconds": 20,
+      "emotion": "berwibawa dan hangat",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    }
+  ]
+}
