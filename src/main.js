@@ -1,5 +1,8 @@
 import "./styles.css";
+import "lenis/dist/lenis.css";
 import "../office.css";
+import { animate, hover, inView } from "motion";
+import Lenis from "lenis";
 import { mountZoreVirtualOffice } from "../index.js";
 import { supabase } from "./supabase.js";
 import { EMPLOYEE_PROFILES, ORG_DEPARTMENTS, getCharacterState, getCollaborators } from "./employee-character-system.js";
@@ -7,6 +10,44 @@ import { buildEmployeeTaskBrief } from "./ai-agent-policy.js";
 import { createTaskMp4 } from "./task-video.js";
 
 const app=document.querySelector("#app");
+const prefersReducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches??false;
+let zoreLenis=null;
+function startZoreSmoothScroll(){
+  if(prefersReducedMotion||zoreLenis)return;
+  zoreLenis=new Lenis({autoRaf:true,anchors:true,smoothWheel:true,syncTouch:false,lerp:0.1});
+}
+const motionRevealSelector=".office-intro h2,.section-heading h2,.org-person,.org-unit,.team-stage,.work-card,.task-panel,.quick-task-helper,.activity-feed,.profile-panel";
+const motionInitialized=new WeakSet();
+function applyZoreMotion(root=document){
+  if(prefersReducedMotion)return;
+  const elements=[];
+  if(root instanceof Element&&root.matches(motionRevealSelector))elements.push(root);
+  root.querySelectorAll?.(motionRevealSelector).forEach(el=>elements.push(el));
+  for(const el of elements){
+    if(motionInitialized.has(el))continue;
+    motionInitialized.add(el);
+    el.style.opacity="0";
+    el.style.transform="translateY(18px)";
+    inView(el,()=>{animate(el,{opacity:[0,1],y:[18,0]},{duration:0.52,ease:[0.22,1,0.36,1]});},{amount:0.12});
+    if(el.matches(".org-person,.team-stage,.work-card,.quick-task-helper")){
+      hover(el,()=>{
+        const effect=animate(el,{filter:"brightness(1.07)"},{duration:0.18,ease:"ease-out"});
+        return ()=>effect.cancel();
+      });
+    }
+  }
+}
+const zoreMotionObserver=new MutationObserver(records=>{
+  for(const record of records){
+    for(const node of record.addedNodes){
+      if(node.nodeType===Node.ELEMENT_NODE)applyZoreMotion(node);
+    }
+  }
+});
+if(app){
+  zoreMotionObserver.observe(app,{childList:true,subtree:true});
+  applyZoreMotion(app);
+}
 const OWNER_EMAIL="rendareza83@gmail.com";
 
 let officeInstance=null, currentUser=null, officeData={tasks:[],reports:[],activity:[]}, resultRows=[], selectedEmployee=EMPLOYEE_PROFILES[0], syncTimer=null;
@@ -693,6 +734,7 @@ async function enterWorkspace(user){
   syncTimer=setInterval(()=>syncOffice(false),20000);
 }
 async function boot(){
+  startZoreSmoothScroll();
   if(!supabase){renderAuth("Konfigurasi koneksi belum tersedia. Periksa pengaturan proyek.");return;}
   const {data:{session}}=await supabase.auth.getSession();
   if(session?.user)await enterWorkspace(session.user);else renderAuth();
