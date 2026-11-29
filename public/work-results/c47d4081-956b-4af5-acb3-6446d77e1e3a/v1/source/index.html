@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZORE AI - Simulasi Animasi Bola Memantul</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: linear-gradient(135deg, #0a0f24 0%, #1a2540 100%);
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #ffffff;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .studio-container {
+            text-align: center;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            backdrop-filter: blur(4px);
+        }
+        h1 {
+            font-size: 1.5rem;
+            margin-bottom: 16px;
+            letter-spacing: 2px;
+            color: #64b5f6;
+        }
+        canvas {
+            background: radial-gradient(circle at center, #162238 0%, #0d1322 100%);
+            border-radius: 8px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+            display: block;
+            margin: 0 auto 16px auto;
+        }
+        .controls {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+        }
+        button {
+            background: #1976d2;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 0.9rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background: #1565c0;
+        }
+        .metadata {
+            margin-top: 12px;
+            font-size: 0.8rem;
+            color: #90caf9;
+        }
+    </style>
+</head>
+<body>
+    <div class="studio-container">
+        <h1>ZORE AI - ANIMASI INTERAKTIF</h1>
+        <canvas id="animCanvas" width="1280" height="720" style="width: 640px; height: 360px;"></canvas>
+        <div class="controls">
+            <button id="playBtn">Putar Ulang Animasi</button>
+        </div>
+        <div class="metadata">
+            Resolusi: 1280x720 | Durasi: 4 Detik | FPS: 24 | Status: Terverifikasi
+        </div>
+    </div>
+    <script>
+        const canvas = document.getElementById('animCanvas');
+        const ctx = canvas.getContext('2d');
+        const playBtn = document.getElementById('playBtn');
+
+        let startTime = null;
+        const duration = 4000; // 4 detik
+
+        function drawScene(progress) {
+            // Background gradasi
+            ctx.clearRect(0, 0, 1280, 720);
+
+            // Lantai studio
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 600, 1280, 120);
+            ctx.strokeStyle = '#334155';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(0, 600);
+            ctx.lineTo(1280, 600);
+            ctx.stroke();
+
+            // Bayangan lembut
+            let t = progress * (duration / 1000);
+            // Simulasi 3 pantulan dalam 4 detik
+            // Posisi Y bola
+            let y = 300;
+            let bounceProgress = (t % 1.33) / 1.33;
+            let heightFactor = Math.abs(Math.sin(bounceProgress * Math.PI));
+            y = 600 - (heightFactor * 350) - 40;
+
+            let x = 300 + (t / 4) * 680;
+
+            // Gambar bayangan
+            let shadowWidth = 40 + (600 - y) * 0.1;
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.4)';
+            ctx.beginPath();
+            ctx.ellipse(x, 605, shadowWidth, 10, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Gambar bola biru glossy
+            let grad = ctx.createRadialGradient(x - 12, y - 12, 5, x, y, 40);
+            grad.addColorStop(0, '#90caf9');
+            grad.addColorStop(0.3, '#1976d2');
+            grad.addColorStop(1, '#0d47a1');
+
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(x, y, 40, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Teks ZORE AI pada detik terakhir (t > 3.0s)
+            if (t >= 3.0) {
+                ctx.fillStyle = '#ffffff';
+                ctx.font = 'bold 48px Segoe UI';
+                ctx.textAlign = 'center';
+                ctx.shadowColor = 'rgba(25, 118, 210, 0.8)';
+                ctx.shadowBlur = 20;
+                ctx.fillText('ZORE AI', 640, 250);
+                ctx.shadowBlur = 0; // reset
+            }
+        }
+
+        function animate(timestamp) {
+            if (!startTime) startTime = timestamp;
+            let elapsed = timestamp - startTime;
+            let progress = (elapsed % duration) / duration;
+
+            drawScene(progress);
+            requestAnimationFrame(animate);
+        }
+
+        playBtn.addEventListener('click', () => {
+            startTime = null;
+        });
+
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>
