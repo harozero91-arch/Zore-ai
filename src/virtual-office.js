@@ -160,14 +160,14 @@ function makeEmployeeCharacter(idx, name) {
   head.parent=root; head.position.set(0,1.62,0); head.scaling.set(0.92,1.02,0.88); head.material=skin;
   const hairCap=MeshBuilder.CreateSphere("employee-hair-"+idx,{diameter:0.72,segments:16},scene);
   hairCap.parent=root; hairCap.position.set(0,1.87,0.045); hairCap.scaling.set(1.0,0.52,0.94); hairCap.material=hair;
-  const eyes=[];
+  const eyes=[]; const brows=[];
   for(const side of [-1,1]){
     const eye=MeshBuilder.CreateSphere("employee-eye-"+idx+"-"+side,{diameter:0.105,segments:12},scene);
     eye.parent=root; eye.position.set(side*0.145,1.66,-0.285); eye.scaling.set(1,1.18,0.48); eye.material=white; eyes.push(eye);
     const pupil=MeshBuilder.CreateSphere("employee-pupil-"+idx+"-"+side,{diameter:0.052,segments:10},scene);
     pupil.parent=root; pupil.position.set(side*0.145,1.655,-0.315); pupil.material=iris;
     const brow=MeshBuilder.CreateCapsule("employee-brow-"+idx+"-"+side,{height:0.17,radius:0.022},scene);
-    brow.parent=root; brow.position.set(side*0.145,1.77,-0.29); brow.rotation.z=side*0.12; brow.material=hair;
+    brow.parent=root; brow.position.set(side*0.145,1.77,-0.29); brow.rotation.z=side*0.12; brow.material=hair; brows.push(brow);
   }
   const mouth=MeshBuilder.CreateSphere("employee-mouth-"+idx,{diameter:0.11,segments:12},scene);
   mouth.parent=root; mouth.position.set(0,1.49,-0.302); mouth.scaling.set(1.35,0.25,0.35); mouth.material=dark;
@@ -184,7 +184,7 @@ function makeEmployeeCharacter(idx, name) {
   }
   const spawn=departments[idx % departments.length];
   root.position.set(spawn[1],0.12,spawn[2]-2.65);
-  const actor={index:idx,employeeIdx:idx,name:name||("Karyawan "+(idx+1)),root,body,head,mouth,eyes,arms,legs,
+  const actor={index:idx,employeeIdx:idx,name:name||("Karyawan "+(idx+1)),root,body,head,mouth,eyes,brows,arms,legs,
     phase:idx*0.83,status:"available",taskTitle:"",emotion:"senang",activity:"idle",
     target:null,walkNode:(idx*2)%safeWalkNodes.length,conversation:null,conversationUntil:0,
     speed:1.05+((idx%3)*0.08),baseX:root.position.x,baseZ:root.position.z};
@@ -207,7 +207,7 @@ function showEmployee(actor){
   if(actions) actions.hidden=false;
 }
 function chooseWalkTarget(actor){
-  let next=(actor.walkNode+1+Math.floor(Math.random()*3))%safeWalkNodes.length;
+  let next=(actor.walkNode+(Math.random()<0.5?1:safeWalkNodes.length-1))%safeWalkNodes.length;
   actor.walkNode=next; actor.target=safeWalkNodes[next].clone();
   actor.activity="walking";
 }
@@ -240,8 +240,8 @@ function endConversation(){
 function updateLivingEmployees(dt,now){
   if(!activePair && !pendingPair && now>nextSocialAt && avatarActors.length>1){
     const a=avatarActors[Math.floor(Math.random()*avatarActors.length)];
-    const b=avatarActors[(a.index+1+Math.floor(Math.random()*3))%avatarActors.length];
-    beginConversation(a,b);
+    const b=avatarActors.filter(item=>item!==a&&!item.conversation).sort((x,y)=>Vector3.Distance(a.root.position,x.root.position)-Vector3.Distance(a.root.position,y.root.position))[0];
+    if(b)beginConversation(a,b);
   }
   if(pendingPair){
     const {a,b,lines}=pendingPair;
@@ -284,6 +284,8 @@ function updateLivingEmployees(dt,now){
       actor.arms[0].rotation.x=Math.sin(now*0.006+actor.phase)*0.32;
     }else actor.mouth.scaling.y=actor.activity==="working"?0.12:0.25;
     actor.head.rotation.y=Math.sin(now*0.0015+actor.phase)*0.055;
+    const browTilt=actor.emotion==="marah"||actor.emotion==="frustrasi"?0.34:actor.emotion==="penasaran"?-0.22:actor.emotion==="sedih"?-0.3:0.05;
+    actor.brows.forEach((brow,i)=>{brow.rotation.z=(i===0?1:-1)*browTilt;});
     actor.eyes.forEach((eye,i)=>{const blink=Math.sin(now*0.003+actor.phase+i*2.7)>0.985?0.12:1;eye.scaling.y=blink;});
     if(!actor.target&&!actor.conversation&&Math.random()<0.0015) chooseWalkTarget(actor);
   }
