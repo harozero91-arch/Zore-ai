@@ -133,8 +133,41 @@ function renderAuth(message=""){
   });
 }
 function renderOrganization(){
-  const card=id=>{const e=EMPLOYEE_PROFILES.find(x=>x.id===id);if(!e)return "";const isBoss=e.level===0;return `<article class="org-person level-${e.level}" style="--accent:${e.accent}"><span class="org-dept">${esc(e.department)}</span><strong>${esc(e.name)}</strong><span>${esc(e.title)}</span><small>${isBoss?"Pimpinan perusahaan":e.level===1?"Melapor kepada Direktur Utama":"Melapor kepada Manajer Kreatif"}</small><span class="org-ai-chip">AI inti · Gemini</span><button type="button" data-org-profile="${e.id}">Lihat profil & AI</button></article>`;};
-  return `<section class="org-section"><div class="section-heading"><div><span>ORGANIZATION CHART</span><h2>Struktur Organisasi Karyawan</h2></div><span>${EMPLOYEE_PROFILES.length} PERSONEL · ${ORG_DEPARTMENTS.length} UNIT</span></div><div class="org-tree"><div class="org-top">${card("office-employee-0")}</div><div class="org-connector"></div><div class="org-manager">${card("office-employee-1")}</div><div class="org-connector"></div><div class="org-departments">${ORG_DEPARTMENTS.filter(d=>!["Direksi","Manajemen Operasional"].includes(d.name)).map(d=>`<div class="org-unit"><h3>${esc(d.name)}</h3><p>${esc(d.description)}</p><div>${d.members.map(card).join("")}</div></div>`).join("")}</div></div></section>`;
+  const card=id=>{
+    const e=EMPLOYEE_PROFILES.find(x=>x.id===id);
+    if(!e)return "";
+    const manager=e.reportsTo?EMPLOYEE_PROFILES.find(x=>x.id===e.reportsTo):null;
+    const relation=manager?`Melapor langsung kepada ${manager.name}`:e.level===0?"Pimpinan tertinggi · keputusan akhir":"Belum ada atasan yang ditetapkan";
+    return `<article class="org-person level-${e.level}" style="--accent:${e.accent}" data-employee-id="${e.id}">
+      <span class="org-dept">${esc(e.department)}</span>
+      <strong>${esc(e.name)}</strong>
+      <span>${esc(e.title)}</span>
+      <small>${esc(relation)}</small>
+      <span class="org-ai-chip">AI inti · Gemini</span>
+      <button type="button" data-org-profile="${e.id}">Lihat profil & AI</button>
+    </article>`;
+  };
+  const departments=ORG_DEPARTMENTS.filter(d=>!["Direksi","Manajemen Operasional"].includes(d.name));
+  const specialistIds=departments.flatMap(d=>d.members);
+  const manager=EMPLOYEE_PROFILES.find(e=>e.id==="office-employee-1");
+  return `<section class="org-section">
+    <div class="section-heading"><div><span>ORGANIZATION CHART</span><h2>Struktur Organisasi Karyawan</h2></div><span>${EMPLOYEE_PROFILES.length} PERSONEL · ${departments.length} DIVISI PRODUKSI</span></div>
+    <p class="org-structure-note">Garis komando: Direktur Utama menetapkan arah dan keputusan akhir. Manajer Kreatif mengoordinasikan seluruh spesialis, membagi pekerjaan, memeriksa hasil, lalu melaporkan hasil akhir kepada Direktur Utama.</p>
+    <div class="org-tree">
+      <div class="org-top">${card("office-employee-0")}</div>
+      <div class="org-connector" aria-hidden="true"></div>
+      <div class="org-manager">
+        <div class="org-tier-label">MANAJEMEN OPERASIONAL · 1 ORANG</div>
+        ${card("office-employee-1")}
+      </div>
+      <div class="org-connector" aria-hidden="true"></div>
+      <div class="org-departments">${departments.map(d=>{
+        const members=d.members.filter(id=>specialistIds.includes(id));
+        return `<div class="org-unit"><h3>${esc(d.name)}</h3><p>${esc(d.description)}</p><span class="org-unit-count">${members.length} anggota</span><div>${members.map(card).join("")}</div></div>`;
+      }).join("")}</div>
+    </div>
+    <p class="org-structure-footnote">Setiap kartu membuka profil, keahlian, atasan langsung, rekan kolaborasi, kepribadian, serta AI dan toolchain jabatan tersebut.</p>
+  </section>`;
 }
 const EMPLOYEE_AI_TOOLS = {
   "CEO":["Gemini untuk analisis strategi dan keputusan","Hermes Agent + GroqCloud untuk tinjauan independen bila workflow review tersedia"],
