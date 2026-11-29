@@ -1,0 +1,13 @@
+{
+  "task_id": "b67c7647-f04e-4437-a7b4-86ad5e82012a",
+  "version": 3,
+  "task_name": "Tahap 5: Eksekusi Visual, Cleanup, dan Render MP4",
+  "employee": "Fajar Nugroho — AI Visual Reverse Engineer & Code Specialist",
+  "engine": "pillow",
+  "duration_seconds": 30,
+  "fps": 24,
+  "frame_count": 720,
+  "resolution": "1280x720",
+  "video_file": "video.mp4",
+  "preview_file": "preview.gif"
+}
