@@ -215,7 +215,7 @@ async function startPipeline(t: Task, manager: Employee, staff: Employee[], work
   plan.stages = plan.stages.map((stage: any, index: number) => index === plan.stages.length - 1 ? stage : ({
     ...stage,
     instructions: String(stage.instructions ?? '') +
-      '\\n\\nKETENTUAN SERAH-TERIMA: Kerjakan hanya bagian sesuai keahlian jabatanmu. Mulai dari brief pemilik dan hasil semua tahap sebelumnya; jangan mengulang pekerjaan spesialis lain. Serahkan hasil konkret, keputusan penting, spesifikasi/aset yang tersedia, kendala, dan daftar pemeriksaan kepada tahap berikutnya. Jika bagian di luar keahlianmu diperlukan, jelaskan kebutuhan dan teruskan sebagai dependensi—jangan mengarang hasil.'
+      '\n\nKETENTUAN SERAH-TERIMA: Kerjakan hanya bagian sesuai keahlian jabatanmu. Mulai dari brief pemilik dan hasil semua tahap sebelumnya; jangan mengulang pekerjaan spesialis lain. Serahkan hasil konkret, keputusan penting, spesifikasi/aset yang tersedia, kendala, dan daftar pemeriksaan kepada tahap berikutnya. Jika bagian di luar keahlianmu diperlukan, jelaskan kebutuhan dan teruskan sebagai dependensi—jangan mengarang hasil.'
   }));
   const managerContent = `RINGKASAN RENCANA: ${plan.summary}\n\nALUR SERAH-TERIMA:\n${plan.stages.map((s: any, i: number) => `${i + 1}. ${staff.find(e => e.idx === s.employee_idx)?.name ?? 'Karyawan'} — ${s.title}: ${s.instructions}`).join('\n')}\n\nTugas sudah dibagi. Setiap tahap baru akan dimulai setelah tahap sebelumnya menyerahkan hasil.`;
   const { data: chainId, error } = await db.rpc('office_start_task_chain', {
