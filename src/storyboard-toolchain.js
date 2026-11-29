@@ -49,7 +49,7 @@ export function bindStoryboardToolchain(root=document){
       "Setiap karyawan wajib membaca hasil tahap sebelumnya dan menyerahkan deliverable konkret untuk tahap berikutnya. Nadia melakukan pemeriksaan dan penggabungan akhir.",
       "Arah visual/gaya: [isi gaya visual]. Target durasi: [isi durasi]. Audiens: [isi audiens]. Format akhir: storyboard panel dan shot list.",
       "Jangan mengaku membuat file gambar, animatic, BLEND, GLB, atau video jika artefaknya belum benar-benar dihasilkan. Sertakan daftar aset dan format ekspor yang disarankan."
-    ].join("\\n");
+    ].join("\n");
     employee.value="3";
     root.querySelector("#task-panel")?.scrollIntoView({behavior:"smooth",block:"start"});
     title.focus();
