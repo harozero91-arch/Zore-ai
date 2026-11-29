@@ -1,7 +1,7 @@
 import {
   Engine, Scene, ArcRotateCamera, Vector3, Color4, Color3,
   HemisphericLight, DirectionalLight, MeshBuilder, StandardMaterial,
-  DynamicTexture, GlowLayer, ActionManager, ExecuteCodeAction
+  DynamicTexture, GlowLayer, ActionManager, ExecuteCodeAction, TransformNode
 } from "@babylonjs/core";
 import { supabase } from "./supabase.js";
 
@@ -120,15 +120,161 @@ departments.forEach(([name, x, z, description], index) => {
     box("monitor-" + index + "-" + j, x + dx, 1.05, z - 0.08, 0.58, 0.48, 0.10, mats.seat);
     box("screen-" + index + "-" + j, x + dx, 1.06, z - 0.137, 0.46, 0.34, 0.015, mats.screen);
     box("chair-" + index + "-" + j, x + dx, 0.48, z - 0.98, 0.48, 0.48, 0.46, mats.seat);
-    const body = MeshBuilder.CreateCapsule("avatar-body-" + index + "-" + j, { height: 0.85, radius: 0.18 }, scene);
-    body.position.set(x + dx, 0.95, z - 0.98);
-    body.material = mats.glass;
-    const head = MeshBuilder.CreateSphere("avatar-head-" + index + "-" + j, { diameter: 0.34, segments: 12 }, scene);
-    head.position.set(x + dx, 1.52, z - 0.98);
-    head.material = mats.white;
-    avatarActors.push({ index, employeeIdx: index, body, head, baseY: body.position.y, phase: Math.random() * Math.PI * 2, status: "available", taskTitle: "" });
+    // Desks remain in each department; living employee characters are created below.
   });
 });
+
+
+// Living employee system: stylized 3D characters with autonomous movement, moods and conversations.
+const wardrobe = ["#2879a9","#8b5bb5","#d17b45","#3c927e","#b34f69","#6579bd","#b29a45","#4d899c","#956a54","#5a9b68","#9a668e","#567caa"];
+const skinTones = ["#f1c7a7","#dba889","#b97858","#efc6a4","#c58b6d","#e5b99a"];
+const hairTones = ["#29212d","#4a3026","#b8bdc8","#332a25","#7b4b38","#252b3a"];
+const lifeMats = {};
+function lifeMat(name, hex, emissive=false) {
+  if (lifeMats[name]) return lifeMats[name];
+  const m = new StandardMaterial("life-"+name, scene);
+  m.diffuseColor = Color3.FromHexString(hex);
+  m.specularColor = new Color3(0.32,0.32,0.38);
+  if (emissive) m.emissiveColor = Color3.FromHexString(hex);
+  lifeMats[name]=m; return m;
+}
+const safeWalkNodes = [
+  new Vector3(-6.4,0.12,-5.4), new Vector3(0,0.12,-6.2),
+  new Vector3(6.4,0.12,-5.4), new Vector3(7.1,0.12,0),
+  new Vector3(6.4,0.12,5.2), new Vector3(0,0.12,6.1),
+  new Vector3(-6.4,0.12,5.2), new Vector3(-7.1,0.12,0)
+];
+function makeEmployeeCharacter(idx, name) {
+  const root = new TransformNode("employee-root-"+idx, scene);
+  const clothing = lifeMat("clothes-"+idx, wardrobe[idx % wardrobe.length]);
+  const skin = lifeMat("skin-"+idx, skinTones[idx % skinTones.length]);
+  const hair = lifeMat("hair-"+idx, hairTones[idx % hairTones.length]);
+  const dark = lifeMat("face-dark-"+idx, "#30232b");
+  const white = lifeMat("eye-white-"+idx, "#fff4e9");
+  const iris = lifeMat("iris-"+idx, "#493d38");
+  const body = MeshBuilder.CreateCapsule("employee-body-"+idx,{height:0.9,radius:0.29, tessellation:12},scene);
+  body.parent=root; body.position.y=0.83; body.scaling.set(1.0,1.0,0.78); body.material=clothing;
+  const neck=MeshBuilder.CreateCylinder("employee-neck-"+idx,{height:0.16,diameter:0.18},scene);
+  neck.parent=root; neck.position.y=1.28; neck.material=skin;
+  const head=MeshBuilder.CreateSphere("employee-head-"+idx,{diameter:0.68,segments:20},scene);
+  head.parent=root; head.position.set(0,1.62,0); head.scaling.set(0.92,1.02,0.88); head.material=skin;
+  const hairCap=MeshBuilder.CreateSphere("employee-hair-"+idx,{diameter:0.72,segments:16},scene);
+  hairCap.parent=root; hairCap.position.set(0,1.87,0.045); hairCap.scaling.set(1.0,0.52,0.94); hairCap.material=hair;
+  const eyes=[];
+  for(const side of [-1,1]){
+    const eye=MeshBuilder.CreateSphere("employee-eye-"+idx+"-"+side,{diameter:0.105,segments:12},scene);
+    eye.parent=root; eye.position.set(side*0.145,1.66,-0.285); eye.scaling.set(1,1.18,0.48); eye.material=white; eyes.push(eye);
+    const pupil=MeshBuilder.CreateSphere("employee-pupil-"+idx+"-"+side,{diameter:0.052,segments:10},scene);
+    pupil.parent=root; pupil.position.set(side*0.145,1.655,-0.315); pupil.material=iris;
+    const brow=MeshBuilder.CreateCapsule("employee-brow-"+idx+"-"+side,{height:0.17,radius:0.022},scene);
+    brow.parent=root; brow.position.set(side*0.145,1.77,-0.29); brow.rotation.z=side*0.12; brow.material=hair;
+  }
+  const mouth=MeshBuilder.CreateSphere("employee-mouth-"+idx,{diameter:0.11,segments:12},scene);
+  mouth.parent=root; mouth.position.set(0,1.49,-0.302); mouth.scaling.set(1.35,0.25,0.35); mouth.material=dark;
+  const arms=[], legs=[];
+  for(const side of [-1,1]){
+    const arm=MeshBuilder.CreateCapsule("employee-arm-"+idx+"-"+side,{height:0.58,radius:0.105},scene);
+    arm.parent=root; arm.position.set(side*0.34,0.91,-0.005); arm.rotation.z=side*0.24; arm.material=clothing; arms.push(arm);
+    const hand=MeshBuilder.CreateSphere("employee-hand-"+idx+"-"+side,{diameter:0.17,segments:10},scene);
+    hand.parent=root; hand.position.set(side*0.43,0.61,-0.01); hand.material=skin;
+    const leg=MeshBuilder.CreateCapsule("employee-leg-"+idx+"-"+side,{height:0.48,radius:0.105},scene);
+    leg.parent=root; leg.position.set(side*0.15,0.29,0.015); leg.material=lifeMat("trousers-"+idx,idx%2?"#26364a":"#344052"); legs.push(leg);
+    const shoe=MeshBuilder.CreateBox("employee-shoe-"+idx+"-"+side,{width:0.22,height:0.12,depth:0.34},scene);
+    shoe.parent=root; shoe.position.set(side*0.15,0.07,-0.075); shoe.material=dark;
+  }
+  const spawn=departments[idx % departments.length];
+  root.position.set(spawn[1],0.12,spawn[2]-2.65);
+  const actor={index:idx,employeeIdx:idx,name:name||("Karyawan "+(idx+1)),root,body,head,mouth,eyes,arms,legs,
+    phase:idx*0.83,status:"available",taskTitle:"",emotion:"senang",activity:"idle",
+    target:null,walkNode:(idx*2)%safeWalkNodes.length,conversation:null,conversationUntil:0,
+    speed:1.05+((idx%3)*0.08),baseX:root.position.x,baseZ:root.position.z};
+  body.metadata={employeeActor:actor}; body.isPickable=true;
+  body.actionManager=new ActionManager(scene);
+  body.actionManager.registerAction(new ExecuteCodeAction(ActionManager.OnPickTrigger,()=>showEmployee(actor)));
+  head.metadata={employeeActor:actor}; head.isPickable=true; head.actionManager=new ActionManager(scene);
+  head.actionManager.registerAction(new ExecuteCodeAction(ActionManager.OnPickTrigger,()=>showEmployee(actor)));
+  avatarActors.push(actor);
+  return actor;
+}
+for(let i=0;i<12;i++) makeEmployeeCharacter(i,"Karyawan "+(i+1));
+function showEmployee(actor){
+  if(!officeInfoPanel)return;
+  officeInfoPanel.hidden=false;
+  officeInfoPanel.querySelector("strong").textContent=actor.name+" · "+actor.emotion;
+  officeInfoPanel.querySelector("span").textContent=(statusText[actor.status]||"Siap bekerja")+" · "+actor.activity+" · "+(actor.taskTitle||"Tidak ada tugas aktif");
+  window.selectedOfficeActor=actor;
+  const actions=document.getElementById("office-employee-actions");
+  if(actions) actions.hidden=false;
+}
+function chooseWalkTarget(actor){
+  let next=(actor.walkNode+1+Math.floor(Math.random()*3))%safeWalkNodes.length;
+  actor.walkNode=next; actor.target=safeWalkNodes[next].clone();
+  actor.activity="walking";
+}
+const socialLines=[
+  ["Ada perkembangan baru untuk proyek kita?","Saya sedang menyelesaikan bagian saya. Kita bisa tinjau bersama."],
+  ["Boleh minta pendapatmu?","Tentu. Coba tunjukkan ide yang sedang kamu kerjakan."],
+  ["Bagaimana kalau kita coba pendekatan berbeda?","Ide bagus. Saya akan bantu mengevaluasinya."],
+  ["Terima kasih sudah membantu.","Sama-sama. Kerja tim membuat hasil lebih baik."]
+];
+let nextSocialAt=performance.now()+6500;
+let activePair=null;
+function beginConversation(a,b){
+  if(a.conversation||b.conversation)return;
+  a.conversation=b; b.conversation=a;
+  a.emotion="penasaran"; b.emotion="ramah";
+  a.activity="talking"; b.activity="listening";
+  a.target=b.root.position.add(new Vector3(-0.72,0,0));
+  b.target=a.root.position.add(new Vector3(0.72,0,0));
+  activePair={a,b,started:performance.now(),lines:socialLines[(a.index+b.index)%socialLines.length]};
+  const feed=document.getElementById("office-social-feed");
+  if(feed) feed.textContent=a.name+": "+activePair.lines[0];
+}
+function endConversation(){
+  if(!activePair)return;
+  const {a,b,lines}=activePair;
+  const feed=document.getElementById("office-social-feed");
+  if(feed) feed.textContent=b.name+": "+lines[1];
+  a.conversation=null;b.conversation=null;a.emotion="senang";b.emotion="senang";
+  a.activity="idle";b.activity="idle";a.target=null;b.target=null;
+  activePair=null;nextSocialAt=performance.now()+8500;
+}
+function updateLivingEmployees(dt,now){
+  if(!activePair && now>nextSocialAt && avatarActors.length>1){
+    const a=avatarActors[Math.floor(Math.random()*avatarActors.length)];
+    const b=avatarActors[(a.index+1+Math.floor(Math.random()*3))%avatarActors.length];
+    beginConversation(a,b);
+  }
+  if(activePair && now-activePair.started>9000) endConversation();
+  for(const actor of avatarActors){
+    const moving=!!actor.target && !actor.conversation;
+    if(moving){
+      const dx=actor.target.x-actor.root.position.x,dz=actor.target.z-actor.root.position.z;
+      const distance=Math.hypot(dx,dz);
+      if(distance<0.16){actor.target=null;actor.activity="idle";actor.emotion=actor.status==="in_progress"?"fokus":"senang";}
+      else{
+        actor.root.position.x+=(dx/distance)*actor.speed*dt;
+        actor.root.position.z+=(dz/distance)*actor.speed*dt;
+        actor.root.rotation.y=Math.atan2(-dx,-dz);
+        const swing=Math.sin(now*0.009+actor.phase)*0.48;
+        actor.legs[0].rotation.x=swing;actor.legs[1].rotation.x=-swing;
+        actor.arms[0].rotation.x=-swing*0.65;actor.arms[1].rotation.x=swing*0.65;
+      }
+    } else {
+      actor.root.position.y=0.12+Math.sin(now*0.002+actor.phase)*0.018;
+      actor.legs.forEach(leg=>leg.rotation.x*=0.82);
+      actor.arms.forEach(arm=>arm.rotation.x*=0.82);
+    }
+    if(actor.conversation){
+      actor.root.rotation.y=Math.atan2(-(actor.conversation.root.position.x-actor.root.position.x),-(actor.conversation.root.position.z-actor.root.position.z));
+      actor.mouth.scaling.y=0.22+Math.abs(Math.sin(now*0.012+actor.phase))*0.55;
+      actor.arms[0].rotation.x=Math.sin(now*0.006+actor.phase)*0.32;
+    }else actor.mouth.scaling.y=actor.activity==="working"?0.12:0.25;
+    actor.head.rotation.y=Math.sin(now*0.0015+actor.phase)*0.055;
+    actor.eyes.forEach((eye,i)=>{const blink=Math.sin(now*0.003+actor.phase+i*2.7)>0.985?0.12:1;eye.scaling.y=blink;});
+    if(!actor.target&&!actor.conversation&&Math.random()<0.0015) chooseWalkTarget(actor);
+  }
+}
 
 box("command-base", 0, 0.22, -0.5, 8, 0.38, 7.2, mats.ground, {
   name: "COMMAND CENTER", description: "Pusat kendali dan pemantauan pekerjaan seluruh unit ZORE AI."
@@ -218,13 +364,14 @@ const statusText = {
 function refreshActorState() {
   for (const actor of avatarActors) {
     const task = employeeTasks.get(actor.employeeIdx);
+    actor.name = employeeNames.get(actor.employeeIdx) || actor.name;
     actor.status = task ? (task.status || "in_progress") : "available";
     actor.taskTitle = task?.title || "";
-    actor.body.material = actor.status === "in_progress" ? mats.cyan : mats.glass;
-    actor.head.material = mats.white;
+    actor.emotion = actor.status === "in_progress" ? "fokus" : actor.status === "failed" ? "frustrasi" : actor.status === "approved" ? "bangga" : "senang";
+    actor.activity = actor.status === "in_progress" ? "working" : actor.activity;
   }
   const working = [...employeeTasks.values()].filter(t => t.status === "in_progress").length;
-  liveStatus.textContent = `Supabase · ${employeeNames.size} karyawan · ${working} aktif`;
+  liveStatus.textContent = `Supabase · ${employeeNames.size} karyawan · ${working} aktif · 3D hidup`;
 }
 async function loadOfficeWorkforce() {
   if (staffList) {
@@ -308,14 +455,11 @@ if (supabase) {
     .on("postgres_changes", { event: "*", schema: "public", table: "office_employees" }, () => loadOfficeWorkforce())
     .subscribe();
 }
+let previousFrame=performance.now();
 scene.onBeforeRenderObservable.add(() => {
-  const t = performance.now() * 0.001;
-  for (const actor of avatarActors) {
-    const isWorking = actor.status === "in_progress";
-    const bob = isWorking ? Math.sin(t * 3.4 + actor.phase) * 0.045 : Math.sin(t * 1.1 + actor.phase) * 0.012;
-    actor.body.position.y = actor.baseY + bob;
-    actor.head.position.y = actor.baseY + 0.57 + bob;
-  }
+  const now=performance.now();
+  const dt=Math.min((now-previousFrame)/1000,0.05); previousFrame=now;
+  updateLivingEmployees(dt,now);
 });
 window.addEventListener("beforeunload", () => {
   if (workforceChannel && supabase) supabase.removeChannel(workforceChannel);
