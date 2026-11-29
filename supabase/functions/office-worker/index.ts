@@ -531,7 +531,7 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
     }
     const { data: ok, error } = await db.rpc('office_complete_task', {
       p_task: t.id, p_worker: workerId, p_content: out.hasil, p_model: emp.ai_model || MODEL,
-      p_report: out.laporan, p_issues: out.kendala, p_requires_build: classifyRequestedOutput(t, previous) === 'mp4' || (Array.isArray(out.files) && out.files.length > 0),
+      p_report: out.laporan, p_issues: out.kendala, p_requires_build: (emp.idx === 6 && classifyRequestedOutput(t, previous) === 'mp4') || (Array.isArray(out.files) && out.files.length > 0),
     });
     if (error) throw new Error(error.message);
     // Persist each completed deliverable as a real downloadable Markdown artifact.
