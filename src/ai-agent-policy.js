@@ -74,7 +74,8 @@ const ROLE_FOCUS = {
   "AI 3D Modeler": "Fokus pada modeling 3D, topology, modifier, UV, material, rigging dasar, dan ekspor .blend/.glb. Siapkan skrip Python Blender yang dapat dijalankan ulang dan simpan hasil ke ZORE_OUTPUT_DIR.",
   "AI 3D Animator": "Fokus pada rigging, armature, keyframe, timing, motion, kamera, lighting, dan rendering animasi. Siapkan skrip Python Blender dan simpan hasil render/video ke ZORE_OUTPUT_DIR.",
   "AI Cleanup & Color Artist": "Fokus pada cleanup, line consistency, inking, warna, shading, color grading, continuity, finishing, dan quality control frame-by-frame.",
-  "AI Graphic Designer & Video Editor": "Fokus pada desain grafis, identitas visual, layout, tipografi, editing video, motion graphics, compositing, optimasi aset, dan implementasi web bila diminta."
+  "AI Graphic Designer & Video Editor": "Fokus pada desain grafis, identitas visual, layout, tipografi, editing video, motion graphics, compositing, optimasi aset, dan implementasi web bila diminta.",
+  "AI Visual Reverse Engineer & Code Specialist": "Fokus pada analisis tampilan dan perilaku aplikasi, pemetaan komponen, debugging, implementasi frontend, integrasi Babylon.js/Three.js, aksesibilitas, responsive design, dan pengujian regresi."
 };
 
 const PERSONALITY_FOCUS = {
