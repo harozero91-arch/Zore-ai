@@ -4,6 +4,7 @@ import {
   DynamicTexture, GlowLayer, ActionManager, ExecuteCodeAction, TransformNode
 } from "@babylonjs/core";
 import { supabase } from "./supabase.js";
+import { getEmployee, getEmployeePersonality } from "./employee-character-system.js";
 import "@babylonjs/loaders/glTF";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 
@@ -258,7 +259,8 @@ function makeEmployeeCharacter(idx, name) {
   bubble.parent=root;bubble.position.set(0,2.65,0);bubble.billboardMode=Mesh.BILLBOARDMODE_ALL;
   bubble.material=bubbleMat;bubble.isPickable=false;bubble.setEnabled(false);
   const actor={index:idx,employeeIdx:idx,name:name||("Karyawan "+(idx+1)),root,body,head,mouth,eyes,brows,arms,legs,accessories,bubble,bubbleTexture,
-    phase:idx*0.83,status:"available",taskTitle:"",emotion:"senang",activity:"idle",
+    phase:idx*0.83,status:"available",taskTitle:"",emotion:"senang",moodSince:performance.now(),activity:"idle",
+    profile:getEmployee("office-employee-"+idx),personality:getEmployeePersonality("office-employee-"+idx),
     target:null,walkNode:(idx*2)%safeWalkNodes.length,conversation:null,conversationUntil:0,
     speed:1.05+((idx%3)*0.08),baseX:root.position.x,baseZ:root.position.z};
   body.metadata={employeeActor:actor};body.isPickable=true;body.actionManager=new ActionManager(scene);
@@ -382,6 +384,27 @@ function setSpeechBubble(actor,message,visible=true){
   texture.update();
   actor.bubble.setEnabled(!!visible);
 }
+
+const MOOD_PRESENTATION = {
+  senang:{brow:0.02,mouth:0.34,head:0.015,gesture:0.08},
+  ramah:{brow:-0.04,mouth:0.38,head:0.025,gesture:0.12},
+  fokus:{brow:0.14,mouth:0.12,head:-0.025,gesture:0.02},
+  serius:{brow:0.22,mouth:0.10,head:-0.035,gesture:0.01},
+  frustrasi:{brow:0.34,mouth:0.08,head:-0.04,gesture:0.03},
+  prihatin:{brow:-0.24,mouth:0.12,head:-0.08,gesture:0.02},
+  sedih:{brow:-0.30,mouth:0.10,head:-0.10,gesture:0.00},
+  kecewa:{brow:-0.22,mouth:0.08,head:-0.06,gesture:0.00},
+  bingung:{brow:-0.20,mouth:0.18,head:0.12,gesture:0.08},
+  penasaran:{brow:-0.18,mouth:0.22,head:0.10,gesture:0.10},
+  antusias:{brow:-0.08,mouth:0.48,head:0.06,gesture:0.42},
+  bangga:{brow:0.00,mouth:0.40,head:0.02,gesture:0.24},
+  lelah:{brow:-0.12,mouth:0.08,head:-0.12,gesture:0.00}
+};
+function setActorEmotion(actor,emotion){
+  if(!actor)return;
+  actor.emotion=MOOD_PRESENTATION[emotion]?emotion:"senang";
+  actor.moodSince=performance.now();
+}
 function showEmployee(actor){
   if(!officeInfoPanel)return;
   officeInfoPanel.hidden=false;
@@ -407,7 +430,7 @@ let activePair=null;
 let pendingPair=null;
 function beginConversation(a,b){
   if(a.conversation||b.conversation||pendingPair)return;
-  a.emotion="penasaran"; b.emotion="ramah";
+  setActorEmotion(a,"penasaran"); setActorEmotion(b,"ramah");
   a.activity="walking to colleague"; b.activity="walking to colleague";
   a.target=b.root.position.add(new Vector3(-0.72,0,0));
   b.target=a.root.position.add(new Vector3(0.72,0,0));
@@ -419,7 +442,7 @@ function endConversation(){
   const feed=document.getElementById("office-social-feed");
   if(feed) feed.textContent=b.name+": "+lines[1];
   setSpeechBubble(a,"",false);setSpeechBubble(b,"",false);
-  a.conversation=null;b.conversation=null;a.emotion="senang";b.emotion="senang";
+  a.conversation=null;b.conversation=null;setActorEmotion(a,"senang");setActorEmotion(b,"senang");
   a.activity="idle";b.activity="idle";a.target=null;b.target=null;
   activePair=null;nextSocialAt=performance.now()+8500;
 }
@@ -453,7 +476,7 @@ function updateLivingEmployees(dt,now){
     if(moving){
       const dx=actor.target.x-actor.root.position.x,dz=actor.target.z-actor.root.position.z;
       const distance=Math.hypot(dx,dz);
-      if(distance<0.16){actor.target=null;actor.activity="idle";actor.emotion=actor.status==="in_progress"?"fokus":"senang";}
+      if(distance<0.16){actor.target=null;actor.activity="idle";setActorEmotion(actor,actor.status==="in_progress"?"fokus":"senang");}
       else{
         actor.root.position.x+=(dx/distance)*actor.speed*dt;
         actor.root.position.z+=(dz/distance)*actor.speed*dt;
@@ -473,10 +496,18 @@ function updateLivingEmployees(dt,now){
       actor.arms[0].rotation.x=Math.sin(now*0.006+actor.phase)*0.32;
     }else actor.mouth.scaling.y=actor.activity==="working"?0.12:0.25;
     actor.head.rotation.y=Math.sin(now*0.0015+actor.phase)*0.055;
-    const browTilt=actor.emotion==="marah"||actor.emotion==="frustrasi"?0.34:actor.emotion==="penasaran"?-0.22:actor.emotion==="sedih"?-0.3:0.05;
-    actor.brows.forEach((brow,i)=>{brow.rotation.z=(i===0?1:-1)*browTilt;});
+    const mood=MOOD_PRESENTATION[actor.emotion]||MOOD_PRESENTATION.senang;
+    const moodPulse=actor.emotion==="antusias"||actor.emotion==="bangga" ? Math.sin(now*0.006+actor.phase) : 0;
+    actor.brows.forEach((brow,i)=>{brow.rotation.z=(i===0?1:-1)*(mood.brow+moodPulse*0.035);});
+    actor.mouth.scaling.y=actor.conversation ? 0.22+Math.abs(Math.sin(now*0.012+actor.phase))*0.55 : mood.mouth;
+    actor.head.rotation.x=mood.head+Math.sin(now*0.0018+actor.phase)*0.018;
     actor.eyes.forEach((eye,i)=>{const blink=Math.sin(now*0.003+actor.phase+i*2.7)>0.985?0.12:1;eye.scaling.y=blink;});
-    if(!actor.target&&!actor.conversation&&Math.random()<0.0015) chooseWalkTarget(actor);
+    if(!actor.target&&!actor.conversation){
+      const idleGesture=Math.sin(now*0.0025+actor.phase)*mood.gesture;
+      actor.arms[0].rotation.z=-0.24+idleGesture;
+      actor.arms[1].rotation.z=0.24-idleGesture;
+      if(Math.random()<0.0015) chooseWalkTarget(actor);
+    }
   }
 }
 
@@ -571,7 +602,7 @@ function refreshActorState() {
     actor.name = employeeNames.get(actor.employeeIdx) || actor.name;
     actor.status = task ? (task.status || "in_progress") : "available";
     actor.taskTitle = task?.title || "";
-    actor.emotion = actor.status === "in_progress" ? "fokus" : actor.status === "failed" ? "frustrasi" : actor.status === "approved" ? "bangga" : "senang";
+    setActorEmotion(actor, actor.status === "in_progress" ? "fokus" : actor.status === "failed" ? "frustrasi" : actor.status === "approved" ? "bangga" : actor.status === "revision" ? "bingung" : "senang");
     actor.activity = actor.status === "in_progress" ? "working" : actor.activity;
   }
   const working = [...employeeTasks.values()].filter(t => t.status === "in_progress").length;
@@ -677,7 +708,7 @@ document.getElementById("office-call-employee")?.addEventListener("click",()=>{
   if(!actor)return;
   if(actor.conversation)endConversation();
   actor.target=new Vector3(0,0.12,-6.2);actor.activity="walking to command center";
-  actor.emotion="antusias";
+  setActorEmotion(actor,"antusias");
   if(officeInfoPanel)officeInfoPanel.hidden=true;
 });
 window.addEventListener("beforeunload", () => {
