@@ -23,12 +23,12 @@ export function initComfyUIVisualEngine({ supabase, employees = [] } = {}) {
         <select id="zore-comfy-employee"><option value="">Tim kreatif ZORE AI</option>${employees.filter(e=>[3,4,5,6,8].includes(Number(e.idx))).map(e=>`<option value="${esc(e.name)}">${esc(e.name)} — ${esc(e.title)}</option>`).join("")}</select>
         <label for="zore-comfy-prompt">Deskripsi visual</label>
         <textarea id="zore-comfy-prompt" rows="4" maxlength="4000" placeholder="Contoh: karakter robot kecil biru, desain 3D sinematik, tampak depan, latar studio sederhana..."></textarea>
-        <div class="comfyui-actions"><button type="button" class="primary" id="zore-comfy-generate">Buat gambar dengan FLUX</button><span id="zore-comfy-status" role="status">Menunggu koneksi mesin GPU.</span></div>
+        <div class="comfyui-actions"><button type="button" class="primary" id="zore-comfy-generate">Buat melalui ComfyUI</button><button type="button" class="primary" id="zore-hf-generate">Buat melalui Hugging Face ZeroGPU</button><span id="zore-comfy-status" role="status">Menunggu koneksi mesin GPU.</span></div>
       </div>
       <div id="zore-comfy-result" class="comfyui-result" aria-live="polite"></div>
       <p class="google-tools-note">Catatan: GPU ComfyUI bukan bagian dari Vercel. Pemilik perlu menghubungkan URL server ComfyUI dan workflow API FLUX melalui secret Supabase. Tanpa konfigurasi tersebut, tombol akan menampilkan pesan setup, bukan membuat gambar palsu.</p>`;
     host.insertAdjacentElement("afterend", panel);
-    panel.querySelector("#zore-comfy-generate").addEventListener("click", generate);
+    panel.querySelector("#zore-comfy-generate").addEventListener("click", generate);\n    panel.querySelector("#zore-hf-generate").addEventListener("click", generateWithHuggingFace);
   }
 
   async function invoke(body) {
