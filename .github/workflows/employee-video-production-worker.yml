@@ -65,7 +65,7 @@ jobs:
         run: |
           set -euo pipefail
           sudo apt-get update
-          sudo apt-get install -y krita blender ffmpeg handbrake-cli python3 python3-pip python3-venv
+          sudo apt-get install -y krita blender ffmpeg handbrake-cli espeak-ng python3 python3-pip python3-venv
           python3 -m venv .venv
           .venv/bin/python -m pip install --upgrade pip
           .venv/bin/python -m pip install Pillow faster-whisper "av<19"
@@ -176,6 +176,7 @@ jobs:
         if: inputs.production_engine == 'pillow'
         env:
           ZORE_OUTPUT_DIR: ${{ github.workspace }}/output
+          VOICE_SCRIPT: ${{ inputs.voice_script }}
         run: |
           set -euo pipefail
           mkdir -p output/frames
@@ -246,6 +247,60 @@ jobs:
           Path("output/dubbing-report.json").write_text(json.dumps(report,ensure_ascii=False,indent=2))
           print(json.dumps(report,ensure_ascii=False))
           PY
+
+      - name: MEMBUAT DUBBING CADANGAN GRATIS (ESPEAK-NG)
+        if: always()
+        env:
+          VOICE_SCRIPT: ${{ inputs.voice_script }}
+          DURATION: ${{ inputs.duration_seconds }}
+        run: |
+          set -euo pipefail
+          if [ -s output/audio.wav ]; then
+            echo "Audio utama tersedia; dubbing cadangan tidak diperlukan."
+            exit 0
+          fi
+          if [ -z "${VOICE_SCRIPT}" ]; then
+            echo "Tidak ada cue sheet dialog; audio narasi tidak dapat dibuat." | tee output/voice-fallback.log
+            exit 0
+          fi
+          .venv/bin/python - <<'PY'
+          import json, os, pathlib, subprocess, wave
+          from array import array
+          out=pathlib.Path("output"); data=json.loads(os.environ["VOICE_SCRIPT"])
+          segments=data.get("segments", [])
+          if not segments: raise SystemExit("Cue sheet kosong.")
+          duration=float(os.environ.get("DURATION","8")); rate=22050
+          total=int(duration*rate); mix=array('h',[0])*total
+          tmp=out/"tts-segments"; tmp.mkdir(exist_ok=True); made=[]
+          for i,seg in enumerate(segments):
+              text=str(seg.get("text","")).strip()
+              if not text: continue
+              path=tmp/f"seg_{i:03d}.wav"
+              speed=155 if seg.get("voice_gender")=="male" else 165
+              subprocess.run(["espeak-ng","-v","id","-s",str(speed),"-a","170","-w",str(path),text],check=True,timeout=45)
+              with wave.open(str(path),"rb") as wav:
+                  channels=wav.getnchannels(); width=wav.getsampwidth(); src_rate=wav.getframerate()
+                  if width!=2: raise SystemExit("Format WAV espeak tidak didukung.")
+                  samples=array('h'); samples.frombytes(wav.readframes(wav.getnframes()))
+              if channels>1: samples=array('h',[sum(samples[j:j+channels])//channels for j in range(0,len(samples),channels)])
+              if src_rate!=rate:
+                  new_len=max(1,round(len(samples)*rate/src_rate))
+                  samples=array('h',[int(samples[min(len(samples)-1,int(j*src_rate/rate))]) for j in range(new_len)])
+              start=max(0,min(total-1,int(float(seg.get("start_time_seconds",0))*rate)))
+              for j in range(start,min(total,start+len(samples))):
+                  mix[j]=max(-32768,min(32767,mix[j]+samples[j-start]))
+              made.append({"speaker":seg.get("speaker","Narator"),"text":text,"start":seg.get("start_time_seconds",0)})
+          if not made: raise SystemExit("Tidak ada segmen dubbing yang berhasil dibuat.")
+          with wave.open(str(out/"audio.wav"),"wb") as wav:
+              wav.setnchannels(1); wav.setsampwidth(2); wav.setframerate(rate); wav.writeframes(mix.tobytes())
+          (out/"voice-fallback-report.json").write_text(json.dumps({
+            "provider":"espeak-ng","voice":"id","language":"id-ID","verified":True,
+            "segments":made,"duration_seconds":duration
+          },ensure_ascii=False,indent=2))
+          print(f"Dubbing Indonesia cadangan dibuat: {len(made)} segmen, {duration:.1f} detik.")
+          PY
+          test -s output/audio.wav
+          ffprobe -v error -show_entries stream=codec_type -of csv=p=0 output/audio.wav | grep -q audio
 
       - name: PEMROSESAN AUDIO OTOMATIS (NOISE REDUCTION & LOUDNESS)
         if: always()
