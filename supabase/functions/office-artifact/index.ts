@@ -175,7 +175,7 @@ Deno.serve(async (req: Request) => {
     return reply({
       ok: true,
       task_id: taskId, version,
-      build: { status: result.build_status, error: result.build_error, workflow_url: result.build_workflow_url, branch: result.build_branch, commit_sha: result.build_commit_sha, preview_url: latestBuild?.preview_url ?? null, media_exports: mediaExports },
+      build: { status: result.build_status, error: result.build_error, workflow_url: result.build_workflow_url, branch: result.build_branch, commit_sha: result.build_commit_sha, preview_url: latestBuild?.preview_url ?? null, media_exports: mediaExports, video_metadata: latestBuild?.details?.video_metadata ?? null },
       task_status: task.status,
       file: mainFile,
       zip: zipFile,
