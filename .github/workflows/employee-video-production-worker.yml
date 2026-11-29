@@ -459,6 +459,38 @@ jobs:
           print(json.dumps(report))
           PY
 
+      - name: MENERBITKAN HASIL VIDEO KE BRANCH UNTUK ZORE AI
+        if: success()
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -s output/video.mp4
+          test -s output/video-qa-report.json
+          test -s output/preview.gif
+          test -s output/storyboard.png
+          test -s output/project-assets.zip
+          META=$(cat task-meta.json)
+          TASK_ID=$(printf '%s' "$META" | .venv/bin/python -c 'import json,sys; print(json.load(sys.stdin)["task_id"])')
+          VERSION=$(printf '%s' "$META" | .venv/bin/python -c 'import json,sys; print(json.load(sys.stdin)["version"])')
+          BRANCH="zore-video-${TASK_ID}-v${VERSION}"
+          DEST="public/work-results/${TASK_ID}/v${VERSION}"
+          mkdir -p "$DEST"
+          for name in video.mp4 video-optimized.mp4 preview.gif storyboard.png project-assets.zip production.py animation.json video-qa-report.json optimized-video-report.json subtitles-id.srt subtitle-report.json audio.wav voice-script.json dubbing-report.json dubbing-audio-probe.json render.log; do
+            if [ -s "output/$name" ]; then
+              cp "output/$name" "$DEST/$name"
+            fi
+          done
+          test -s "$DEST/video.mp4"
+          test -s "$DEST/video-qa-report.json"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan "$BRANCH"
+          git add -f "$DEST"
+          git commit -m "Publish verified ZORE MP4 task ${TASK_ID} v${VERSION}"
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+          echo "Published verified video files to $BRANCH:$DEST"
+          
       - name: TIGRIS DINONAKTIFKAN UNTUK MENCEGAH BIAYA
         if: ${{ false }}
         run: |
