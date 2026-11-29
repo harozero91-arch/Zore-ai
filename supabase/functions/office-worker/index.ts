@@ -593,30 +593,54 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
           }).eq('id', resultId).eq('owner_id', t.owner_id);
           if (animationResultError) throw animationResultError;
         }
-        const safeName = (t.title || 'hasil-pekerjaan').toLowerCase()
-          .normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70) || 'hasil-pekerjaan';
-        const detected = detectArtifact(out.hasil, t.title || '');
-        const fileName = `${safeName}-v${version}.${detected.extension}`;
-        const relativePath = 'hasil/' + fileName;
-        const path = `${t.owner_id}/${t.id}/v${version}/${relativePath}`;
-        const blob = new Blob([detected.content], { type: detected.contentType });
-        const { error: uploadError } = await db.storage.from('zore-work-results').upload(path, blob, { contentType: detected.contentType, upsert: true });
-        if (uploadError) throw new Error('Gagal menyimpan file utama: ' + uploadError.message);
-        const { data: storedBlob, error: verifyError } = await db.storage.from('zore-work-results').download(path);
-        if (verifyError || !storedBlob) throw new Error('File hasil diunggah tetapi gagal diverifikasi: ' + (verifyError?.message || 'file tidak ditemukan'));
-        const storedBytes = new Uint8Array(await storedBlob.arrayBuffer());
-        const expectedBytes = new TextEncoder().encode(detected.content);
-        if (storedBytes.length !== expectedBytes.length || storedBytes.length === 0) throw new Error('Verifikasi ukuran file hasil gagal.');
-        const mainDigest = await crypto.subtle.digest('SHA-256', storedBytes);
-        const mainSha = Array.from(new Uint8Array(mainDigest)).map(x => x.toString(16).padStart(2,'0')).join('');
-        const { error: mainArtifactError } = await db.from('office_task_artifacts').upsert({ owner_id:t.owner_id, task_id:t.id, result_id:resultId, version, relative_path:relativePath, file_name:fileName, content_type:detected.contentType, storage_path:path, size_bytes:storedBytes.length, sha256:mainSha }, { onConflict:'result_id,relative_path' });
-        if (mainArtifactError) throw new Error('Metadata file utama gagal disimpan: ' + mainArtifactError.message);
-        const { error: metadataError } = await db.from('office_task_results').update({ storage_path:path, file_name:fileName, content_type:detected.contentType }).eq('id',resultId).eq('task_id',t.id).eq('owner_id',t.owner_id).eq('version',version);
-        if (metadataError) throw new Error('Metadata hasil gagal disimpan: ' + metadataError.message);
-        artifact = { path, file_name:fileName, kind:detected.kind, content_type:detected.contentType, verified:true, size_bytes:storedBytes.length, sha256:mainSha };
-        if (out.files?.length) {
-          const build = await persistAndBuildFiles(t, emp, resultId, version, out.files);
-          artifact = { ...artifact, build };
+        if (requestedOutput === 'mp4') {
+          // A Markdown report is supporting evidence only; it must never masquerade as the requested MP4.
+          const reportPath = t.owner_id + '/' + t.id + '/v' + version + '/support/production-report.md';
+          const reportBlob = new Blob([out.hasil], { type:'text/markdown; charset=utf-8' });
+          const { error: reportUploadError } = await db.storage.from('zore-work-results').upload(reportPath, reportBlob, {
+            contentType:'text/markdown; charset=utf-8', upsert:true
+          });
+          if (reportUploadError) throw new Error('Laporan pendukung gagal disimpan: ' + reportUploadError.message);
+          const { data: reportStored, error: reportVerifyError } = await db.storage.from('zore-work-results').download(reportPath);
+          if (reportVerifyError || !reportStored || reportStored.size !== reportBlob.size) throw new Error('Verifikasi laporan pendukung gagal.');
+          const reportBytes = new Uint8Array(await reportStored.arrayBuffer());
+          const reportDigest = await crypto.subtle.digest('SHA-256', reportBytes);
+          const reportSha = Array.from(new Uint8Array(reportDigest)).map(x => x.toString(16).padStart(2,'0')).join('');
+          const { error: reportRowError } = await db.from('office_task_artifacts').upsert({
+            owner_id:t.owner_id, task_id:t.id, result_id:resultId, version,
+            relative_path:'support/production-report.md', file_name:'production-report.md',
+            content_type:'text/markdown; charset=utf-8', storage_path:reportPath,
+            size_bytes:reportBytes.length, sha256:reportSha
+          }, { onConflict:'result_id,relative_path' });
+          if (reportRowError) throw new Error('Metadata laporan pendukung gagal disimpan: ' + reportRowError.message);
+          artifact = { path:reportPath, file_name:'production-report.md', kind:'supporting-report', verified:true, size_bytes:reportBytes.length, sha256:reportSha };
+        } else {
+          const safeName = (t.title || 'hasil-pekerjaan').toLowerCase()
+            .normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70) || 'hasil-pekerjaan';
+          const detected = detectArtifact(out.hasil, t.title || '');
+          const fileName = `${safeName}-v${version}.${detected.extension}`;
+          const relativePath = 'hasil/' + fileName;
+          const path = `${t.owner_id}/${t.id}/v${version}/${relativePath}`;
+          const blob = new Blob([detected.content], { type: detected.contentType });
+          const { error: uploadError } = await db.storage.from('zore-work-results').upload(path, blob, { contentType: detected.contentType, upsert: true });
+          if (uploadError) throw new Error('Gagal menyimpan file utama: ' + uploadError.message);
+          const { data: storedBlob, error: verifyError } = await db.storage.from('zore-work-results').download(path);
+          if (verifyError || !storedBlob) throw new Error('File hasil diunggah tetapi gagal diverifikasi: ' + (verifyError?.message || 'file tidak ditemukan'));
+          const storedBytes = new Uint8Array(await storedBlob.arrayBuffer());
+          const expectedBytes = new TextEncoder().encode(detected.content);
+          if (storedBytes.length !== expectedBytes.length || storedBytes.length === 0) throw new Error('Verifikasi ukuran file hasil gagal.');
+          const mainDigest = await crypto.subtle.digest('SHA-256', storedBytes);
+          const mainSha = Array.from(new Uint8Array(mainDigest)).map(x => x.toString(16).padStart(2,'0')).join('');
+          const { error: mainArtifactError } = await db.from('office_task_artifacts').upsert({ owner_id:t.owner_id, task_id:t.id, result_id:resultId, version, relative_path:relativePath, file_name:fileName, content_type:detected.contentType, storage_path:path, size_bytes:storedBytes.length, sha256:mainSha }, { onConflict:'result_id,relative_path' });
+          if (mainArtifactError) throw new Error('Metadata file utama gagal disimpan: ' + mainArtifactError.message);
+          const { error: metadataError } = await db.from('office_task_results').update({ storage_path:path, file_name:fileName, content_type:detected.contentType }).eq('id',resultId).eq('task_id',t.id).eq('owner_id',t.owner_id).eq('version',version);
+          if (metadataError) throw new Error('Metadata hasil gagal disimpan: ' + metadataError.message);
+          artifact = { path, file_name:fileName, kind:detected.kind, content_type:detected.contentType, verified:true, size_bytes:storedBytes.length, sha256:mainSha };
+          if (out.files?.length) {
+            const build = await persistAndBuildFiles(t, emp, resultId, version, out.files);
+            artifact = { ...artifact, build };
+          }
+  
         }
       } catch (e) {
         artifactError = e instanceof Error ? e.message : String(e);
