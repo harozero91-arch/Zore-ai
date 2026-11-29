@@ -1,4 +1,5 @@
 import "./styles.css";
+import "./comfyui-visual-engine.css";
 import "lenis/dist/lenis.css";
 import "../office.css";
 import { animate, hover, inView } from "motion";
@@ -9,6 +10,9 @@ import { EMPLOYEE_PROFILES, ORG_DEPARTMENTS, getCharacterState, getCollaborators
 import { buildEmployeeTaskBrief } from "./ai-agent-policy.js";
 import { createTaskMp4 } from "./task-video.js";
 import { createPiperFallbackAudio } from "./piper-fallback.js";
+import { initComfyUIVisualEngine } from "./comfyui-visual-engine.js";
+
+initComfyUIVisualEngine({ supabase, employees: EMPLOYEE_PROFILES });
 
 const app=document.querySelector("#app");
 const prefersReducedMotion=window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches??false;
