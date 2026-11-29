@@ -183,10 +183,40 @@ async function startPipeline(t: Task, manager: Employee, staff: Employee[], work
       { employee_idx: 5, title: 'Desain latar dan lingkungan — Laras Ayu', instructions: 'Gunakan panel Sinta dan referensi Bima. Buat daftar lokasi per scene, layout lingkungan, perspektif, komposisi, palet, pencahayaan, atmosfer, waktu, serta continuity properti/latar. Berikan arahan background per shot dan kebutuhan aset 2D/3D. Serahkan paket environment yang cocok dengan shot list.' }
     ];
     if (has3D) required.push({ employee_idx: 9, title: 'Previsualisasi dan kebutuhan aset 3D — Maya Kusuma', instructions: 'Gunakan storyboard, character sheet, dan environment brief. Susun spesifikasi aset 3D, skala, topology/detail yang diperlukan, material, kamera, blocking, layout, dan format ekspor GLB/BLEND. Jika tool eksekusi tersedia, buat aset nyata; jika tidak, serahkan spesifikasi teknis yang siap dikerjakan dan nyatakan keterbatasannya.' });
-    if (hasAnimation) required.push({ employee_idx: 6, title: 'Rencana animasi dan timing — Dimas Kurniawan', instructions: 'Gunakan storyboard dan seluruh referensi desain. Turunkan panel menjadi key pose, timing, spacing, easing, ekspresi, lip-sync bila ada, transisi, dan kebutuhan frame/animasi. Jika diminta 3D, koordinasikan dengan spesifikasi aset Maya; jangan mengklaim render atau animasi selesai tanpa file hasil yang benar-benar dibuat.' });
+    if (hasAnimation) required.push({ employee_idx: has3D ? 10 : 6, title: has3D ? 'Animasi 3D dan rigging — Rizky Aditya' : 'Animasi 2D dan timing — Dimas Kurniawan', instructions: 'Gunakan storyboard dan seluruh referensi desain. Turunkan panel menjadi key pose, timing, spacing, easing, ekspresi, lip-sync bila ada, transisi, dan kebutuhan frame/animasi. Jika diminta 3D, koordinasikan dengan spesifikasi aset Maya; jangan mengklaim render atau animasi selesai tanpa file hasil yang benar-benar dibuat.' });
     else if (hasVideo && required.length < 5) required.push({ employee_idx: 8, title: 'Paket editorial dan post-production — Fajar Nugroho', instructions: 'Gunakan shot list, desain karakter, dan environment. Susun urutan shot, estimasi durasi, transisi, kebutuhan grafis, rasio publikasi, audio/SFX, dan catatan editing. Jangan mengklaim video final dibuat jika belum ada proses render nyata.' });
     plan = { summary: 'Alur storyboard khusus: Sinta menyusun panel dan shot list, lalu hasilnya diteruskan berurutan ke spesialis karakter, lingkungan, dan produksi yang relevan sebelum pemeriksaan akhir Nadia.', stages: [...required, { employee_idx: 1, title: 'Pemeriksaan akhir dan penggabungan paket storyboard', instructions: 'Audit semua hasil Sinta dan spesialis lanjutan. Pastikan setiap panel punya framing, kamera, aksi, durasi, continuity, dan prompt visual; cocokkan karakter/latar dengan shot list; tandai konflik dan bagian yang belum tersedia; gabungkan paket storyboard, shot list, catatan aset, serta handoff produksi menjadi satu hasil final. Jangan mengklaim file aplikasi/animatic dibuat jika tidak ada artefaknya.' }] };
   }
+  // Normalize AI-generated assignments against the actual 12-person ZORE roster.
+  // This prevents legacy role/index names in older planning prompts from sending work to the wrong specialist.
+  const expertiseOwner = (stage: any): number | null => {
+    const value = (String(stage.title ?? '') + ' ' + String(stage.instructions ?? '')).toLowerCase();
+    const has = (pattern: RegExp) => pattern.test(value);
+    if (has(/storyboard|shot.?list|papan cerita|panel adegan|animatic/)) return 3;
+    if (has(/desain karakter|character design|character sheet|turnaround|siluet karakter/)) return 4;
+    if (has(/background|latar|environment|lingkungan|layout lokasi/)) return 5;
+    if (has(/cleanup|clean.?up|line art|inking|color grading|pewarnaan|finishing frame/)) return 7;
+    if (has(/3d model|modeling 3d|sculpt|topology|retopology|uv mapping|pbr|aset 3d/)) return 9;
+    if (has(/3d animation|animasi 3d|rigging|skinning|facial rig|walk cycle/)) return 10;
+    if (has(/2d animation|animasi 2d|keyframe 2d|inbetween|spacing.*easing/)) return 6;
+    if (has(/programmer|coding|programming|debug|bug|error|build|typescript|javascript|react|api|database|supabase|vercel|frontend|website|dashboard|ui\/ux|aksesibilitas|responsivitas|qa.*kode|test automation/)) return 11;
+    if (has(/video edit|editing|montase|motion graphic|grafis|post.?production|render video/)) return 8;
+    if (has(/naskah|scriptwriter|skenario|dialog|cerita|storytelling|copywriting/)) return 2;
+    return null;
+  };
+  plan.stages = plan.stages.map((stage: any, index: number) => {
+    if (index === plan.stages.length - 1) return stage; // Nadia remains final reviewer.
+    const owner = expertiseOwner(stage);
+    const assigned = owner == null ? null : staff.find(e => e.idx === owner);
+    if (!assigned) return stage;
+    return { ...stage, employee_idx: assigned.idx };
+  });
+  // Rebuild the handoff chain with an explicit deliverable contract at every stage.
+  plan.stages = plan.stages.map((stage: any, index: number) => index === plan.stages.length - 1 ? stage : ({
+    ...stage,
+    instructions: String(stage.instructions ?? '') +
+      '\\n\\nKETENTUAN SERAH-TERIMA: Kerjakan hanya bagian sesuai keahlian jabatanmu. Mulai dari brief pemilik dan hasil semua tahap sebelumnya; jangan mengulang pekerjaan spesialis lain. Serahkan hasil konkret, keputusan penting, spesifikasi/aset yang tersedia, kendala, dan daftar pemeriksaan kepada tahap berikutnya. Jika bagian di luar keahlianmu diperlukan, jelaskan kebutuhan dan teruskan sebagai dependensi—jangan mengarang hasil.'
+  }));
   const managerContent = `RINGKASAN RENCANA: ${plan.summary}\n\nALUR SERAH-TERIMA:\n${plan.stages.map((s: any, i: number) => `${i + 1}. ${staff.find(e => e.idx === s.employee_idx)?.name ?? 'Karyawan'} — ${s.title}: ${s.instructions}`).join('\n')}\n\nTugas sudah dibagi. Setiap tahap baru akan dimulai setelah tahap sebelumnya menyerahkan hasil.`;
   const { data: chainId, error } = await db.rpc('office_start_task_chain', {
     p_task: t.id, p_worker: workerId, p_plan: plan.stages,
