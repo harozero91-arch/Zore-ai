@@ -1,0 +1,10 @@
+{
+  "project": "ZORE AI Animasi Satir Birokrasi",
+  "duration": "30 seconds",
+  "fps": 30,
+  "scenes": [
+    {"start": 0, "end": 10, "action": "Karakter masuk dan duduk di meja birokrasi"},
+    {"start": 10, "end": 20, "action": "Reaksi penumpukan berkas dan stempel lambat"},
+    {"start": 20, "end": 30, "action": "Resolusi satir dan penutupan adegan"}
+  ]
+}
