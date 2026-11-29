@@ -330,6 +330,12 @@ function classifyRequestedOutput(t: Task, context = ''): 'mp4' | 'image' | 'zip'
   if (/\.zip\b|\bzip\b|arsip proyek|project archive/.test(text)) return 'zip';
   return 'document';
 }
+function isVideoRenderStage(t: Task, emp: Employee, context = ''): boolean {
+  const text = (t.title + ' ' + t.instructions).toLowerCase();
+  const inherited = classifyRequestedOutput(t, context) === 'mp4';
+  const executionStage = /render|eksekusi.{0,40}skrip|produksi.{0,30}gerak|produksi video|encoding|encode mp4|kompilasi video/i.test(text);
+  return inherited && executionStage && [6,8].includes(emp.idx);
+}
 async function dispatchVideoProductionTask(t: Task, emp: Employee, designBrief: string) {
   const token = Deno.env.get('GITHUB_ACTIONS_TOKEN') ?? '';
   if (!token) throw new Error('Produksi MP4 belum dapat dijalankan: secret GITHUB_ACTIONS_TOKEN tidak tersedia di Supabase.');
@@ -502,7 +508,7 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
     if (requestedOutput === 'zip' && (!Array.isArray(out.files) || out.files.length === 0)) {
       throw new Error('Tugas meminta ZIP, tetapi belum ada file proyek nyata untuk dikemas. Laporan Markdown tidak boleh dianggap sebagai arsip proyek.');
     }
-    if (emp.idx === 6 && requestedOutput === 'mp4') {
+    if (isVideoRenderStage(t, emp, previous)) {
       animationDispatch = await dispatchVideoProductionTask(t, emp, previous + '\n\nHASIL TAHAP PRODUKSI SAAT INI:\n' + out.hasil);
       out.hasil += '\n\nSTATUS PRODUKSI MP4: Permintaan video dikenali sebagai MP4. Workflow ' + animationDispatch.production_type +
         ' telah dipicu. Status belum BERHASIL sampai FFmpeg/ffprobe memvalidasi file MP4, durasi, codec, resolusi, dan full decode lalu file tersimpan di Supabase Storage. Pantau: ' +
@@ -531,7 +537,7 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
     }
     const { data: ok, error } = await db.rpc('office_complete_task', {
       p_task: t.id, p_worker: workerId, p_content: out.hasil, p_model: emp.ai_model || MODEL,
-      p_report: out.laporan, p_issues: out.kendala, p_requires_build: (emp.idx === 6 && classifyRequestedOutput(t, previous) === 'mp4') || (Array.isArray(out.files) && out.files.length > 0),
+      p_report: out.laporan, p_issues: out.kendala, p_requires_build: isVideoRenderStage(t, emp, previous) || (Array.isArray(out.files) && out.files.length > 0),
     });
     if (error) throw new Error(error.message);
     // Persist each completed deliverable as a real downloadable Markdown artifact.
@@ -604,7 +610,7 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
           }).eq('id', resultId).eq('owner_id', t.owner_id);
           if (animationResultError) throw animationResultError;
         }
-        if (requestedOutput === 'mp4' && emp.idx === 6) {
+        if (requestedOutput === 'mp4' && isVideoRenderStage(t, emp, previous)) {
           // Only the designated render stage may treat MP4 as the primary deliverable. Other stages must save their own reviewable files.
           // A Markdown report is supporting evidence only; it must never masquerade as the requested MP4.
           const reportPath = t.owner_id + '/' + t.id + '/v' + version + '/support/production-report.md';
