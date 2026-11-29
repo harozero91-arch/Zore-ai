@@ -339,8 +339,9 @@ function isVideoRenderStage(t: Task, emp: Employee, context = ''): boolean {
 async function dispatchVideoProductionTask(t: Task, emp: Employee, designBrief: string) {
   const token = Deno.env.get('GITHUB_ACTIONS_TOKEN') ?? '';
   if (!token) throw new Error('Produksi MP4 belum dapat dijalankan: secret GITHUB_ACTIONS_TOKEN tidak tersedia di Supabase.');
-  const taskText = (t.title + ' ' + t.instructions).toLowerCase();
-  const engine = /\bblender\b|\b3d\b|model(?:ing)? 3d|animasi 3d/.test(taskText) ? 'blender' : 'pillow';
+  const taskText = (t.title + ' ' + t.instructions + ' ' + designBrief).toLowerCase();
+  const is2D = /\b2d\b|dua dimensi|2 dimensi/.test(taskText);
+  const engine = !is2D && /\bblender\b|\b3d\b|model(?:ing)? 3d|animasi 3d/.test(taskText) ? 'blender' : 'pillow';
   const durationMatch = taskText.match(/(\d{1,3})\s*(?:detik|seconds?|secs?)/);
   const duration = Math.max(1, Math.min(120, Number(durationMatch?.[1] || 8)));
   const fps = 24;
