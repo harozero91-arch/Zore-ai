@@ -26,6 +26,9 @@ html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;backgr
 #office-info strong,#office-info span{display:block}
 #office-info strong{color:#4bd8ff;margin-bottom:6px}
 #office-info span{font-size:13px;line-height:1.5;color:#d5e8f4}
+#office-employee-actions{display:flex;gap:8px;margin-top:10px}
+#office-employee-actions button{border:1px solid #287b9a;border-radius:9px;background:#0b3a50;color:#e5faff;padding:8px 11px;font-weight:700;font-size:12px}
+#office-social-feed{position:fixed;z-index:9;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 62px);width:min(460px,calc(100vw - 24px));padding:8px 12px;border:1px solid #24617a;border-radius:12px;background:#071a2bd9;color:#c9f3ff;font-size:11px;line-height:1.4;text-align:center;pointer-events:none;backdrop-filter:blur(12px)}
 #office-info-close{position:absolute;right:7px;top:7px;min-height:30px;width:30px;padding:0;font-size:19px}
 #office-menu-popover{position:fixed;z-index:13;top:calc(env(safe-area-inset-top,0px) + 60px);left:12px;display:grid;gap:9px;padding:13px 15px;max-width:calc(100vw - 24px);border:1px solid #267d9c;border-radius:12px;background:#061522ed;backdrop-filter:blur(16px)}
 #office-menu-popover a{color:#8de6ff;text-decoration:none;font-size:13px}
@@ -64,7 +67,8 @@ html,body{margin:0;width:100%;height:100%;min-height:100%;overflow:hidden;backgr
   <div class="drawer-heading"><strong>Karyawan ZORE AI</strong><button id="office-drawer-close" type="button" aria-label="Tutup daftar">×</button></div>
   <div id="office-workforce-list" hidden></div>
 </aside>
-<div id="office-info" hidden><button id="office-info-close" type="button" aria-label="Tutup detail">×</button><strong>ZORE AI</strong><span>Pilih salah satu ruangan untuk melihat detail.</span></div>
+<div id="office-info" hidden><button id="office-info-close" type="button" aria-label="Tutup detail">×</button><strong>ZORE AI</strong><span>Pilih salah satu ruangan untuk melihat detail.</span><div id="office-employee-actions" hidden><button id="office-talk-to-employee" type="button">Ajak bicara</button><button id="office-call-employee" type="button">Panggil ke tengah</button></div></div>
+<div id="office-social-feed" aria-live="polite">Karyawan ZORE AI sedang beraktivitas.</div>
 <div id="office-menu-popover" hidden><a href="/">← Kembali ke dashboard</a><small>Geser untuk memutar · Cubit untuk zoom · Ketuk ruangan untuk detail</small></div>
 <script type="module" src="/src/virtual-office.js"></script>
 </body></html>
