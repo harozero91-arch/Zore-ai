@@ -355,7 +355,8 @@ async function dispatchVideoProductionTask(t: Task, emp: Employee, designBrief: 
   if (!token) throw new Error('Produksi MP4 belum dapat dijalankan: secret GITHUB_ACTIONS_TOKEN tidak tersedia di Supabase.');
   const taskText = (t.title + ' ' + t.instructions + ' ' + designBrief).toLowerCase();
   const is2D = /\b2d\b|dua dimensi|2 dimensi/.test(taskText);
-  const engine = !is2D && /\bblender\b|\b3d\b|model(?:ing)? 3d|animasi 3d/.test(taskText) ? 'blender' : 'pillow';
+  const isKrita = /\bkrita\b|ilustrasi digital|digital painting|lukisan digital|gambar vektor berurutan/.test(taskText);
+  const engine = isKrita ? 'krita' : (!is2D && /\bblender\b|\b3d\b|model(?:ing)? 3d|animasi 3d/.test(taskText) ? 'blender' : 'pillow');
   const durationMatch = taskText.match(/(\d{1,3})\s*(?:detik|seconds?|secs?)/);
   const duration = Math.max(1, Math.min(120, Number(durationMatch?.[1] || 8)));
   const fps = 24;
@@ -366,11 +367,16 @@ async function dispatchVideoProductionTask(t: Task, emp: Employee, designBrief: 
     '\nTARGET: video MP4 1280x720, 24 fps, durasi ' + duration + ' detik. Storyboard berurutan, subjek dan latar sesuai tugas, gerakan nyata, transisi dan komposisi sinematik. Jangan mengganti subjek dengan template generik.';
   const scriptPrompt = engine === 'blender'
     ? 'Buat HANYA skrip Python Blender bpy. ' + brief +
-      '\nWAJIB: adegan 3D asli, kamera, pencahayaan, material, objek/karakter, animasi keyframe. Atur scene.render.resolution_x=1280, resolution_y=720, resolution_percentage=100, fps=24, frame_start=1, frame_end=' + (duration * fps) +
+      '\\nWAJIB: adegan 3D asli, kamera, pencahayaan, material, objek/karakter, animasi keyframe. Atur scene.render.resolution_x=1280, resolution_y=720, resolution_percentage=100, fps=24, frame_start=1, frame_end=' + (duration * fps) +
       ', file_format PNG. Buat output/frames, set scene.render.filepath ke folder frames ditambah frame_, simpan file .blend di ZORE_OUTPUT_DIR, lalu jalankan bpy.ops.render.render(animation=True). Wajib render PNG berurutan, bukan hanya menyimpan .blend. Dilarang jaringan, subprocess, shell, os.system, eval, exec, requests, urllib, socket.'
-    : 'Buat HANYA skrip Python Pillow. ' + brief +
-      '\nWAJIB: buat karakter/objek konsisten bergerak dengan easing, latar detail, minimal 4 adegan. Simpan tepat ' + (duration * fps) +
-      ' PNG 1280x720 di os.path.join(os.environ["ZORE_OUTPUT_DIR"],"frames") dengan nama frame_0000.png dst. Gerakan nyata, jangan gambar diam. Jangan membuat MP4 sendiri; runner meng-encode dengan FFmpeg.';
+    : engine === 'krita'
+      ? 'Buat HANYA skrip Python standar untuk membuat frame SVG yang akan dirender dengan Krita. ' + brief +
+        '\\nWAJIB: buat folder ZORE_OUTPUT_DIR/frames-src dan tepat ' + (duration * fps) +
+        ' file SVG berurutan bernama frame_0000.svg sampai frame_' + String(duration * fps - 1).padStart(4, '0') +
+        '.svg. Setiap SVG berukuran 1280x720, adegan berubah antar-frame dengan gerakan nyata, subjek dan latar konsisten. Gunakan SVG murni tanpa aset eksternal. Jangan gunakan jaringan, subprocess, shell, eval, exec, requests, urllib, socket. Runner akan mengekspor setiap SVG dengan Krita headless menjadi PNG lalu FFmpeg membuat MP4.'
+      : 'Buat HANYA skrip Python Pillow. ' + brief +
+        '\\nWAJIB: buat karakter/objek konsisten bergerak dengan easing, latar detail, minimal 4 adegan. Simpan tepat ' + (duration * fps) +
+        ' PNG 1280x720 di os.path.join(os.environ["ZORE_OUTPUT_DIR"],"frames") dengan nama frame_0000.png dst. Gerakan nyata, jangan gambar diam. Jangan membuat MP4 sendiri; runner meng-encode dengan FFmpeg.';
   const smokeTest = /^uji render mp4 2d/i.test(t.title);
   const smokeScript = `import os, math
 from pathlib import Path
@@ -446,7 +452,7 @@ print("Rendered", FPS*DURATION, "frames")
   });
   if (response.status !== 204) throw new Error('GitHub menolak dispatch MP4 (' + response.status + '): ' + (await response.text()).slice(0, 350));
   return { workflow_url: workflowUrl, workflow_name: workflow, script_length: script.length,
-    production_type: engine === 'blender' ? 'Blender 3D + FFmpeg' : 'Pillow 2D + FFmpeg',
+    production_type: engine === 'blender' ? 'Blender 3D + FFmpeg' : engine === 'krita' ? 'Krita SVG frame rendering + FFmpeg' : 'Pillow 2D + FFmpeg',
     production_engine: engine, duration_seconds: duration, fps,
     branch: 'zore-video-' + t.id + '-v' + String(t.version || 1) };
 }
