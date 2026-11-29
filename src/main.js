@@ -1,6 +1,7 @@
 import "./styles.css";
 import "lenis/dist/lenis.css";
 import "../office.css";
+import "./innovation-refresh.css";
 import { animate, hover, inView } from "motion";
 import Lenis from "lenis";
 import { mountZoreVirtualOffice } from "../index.js";
@@ -94,7 +95,7 @@ function showNotice(message,type="info"){
 }
 function renderAuth(message=""){
   if(officeInstance){officeInstance.destroy();officeInstance=null;}
-  app.innerHTML=`<main class="auth-shell"><section class="auth-card"><div class="auth-brand">ZORE <span>AI</span></div><p class="eyebrow">WORKFORCE MANAGEMENT</p><h1>Masuk ke kantor ZORE AI</h1><p class="auth-copy">Masuk menggunakan akun Google pemilik yang sudah ditetapkan untuk ZORE AI. Jangan membuat akun baru dengan email lain karena data perusahaan hanya dapat dibuka oleh anggota yang berwenang.</p><div class="auth-actions"><button class="primary" id="google-login" type="button">Masuk dengan Google</button></div><p id="auth-message" class="auth-message" role="status" aria-live="polite">${esc(message)}</p><p class="auth-foot">Akses kantor dan data karyawan diperiksa oleh server. Akun Google yang belum diberi peran CEO/anggota tidak akan memperoleh akses. Sembilan profil karyawan dan data pekerjaan tidak dibuat ulang oleh halaman login ini.</p></section></main>`;
+  app.innerHTML=`<main class="auth-shell"><section class="auth-card"><div class="auth-brand">ZORE <span>AI</span></div><p class="eyebrow">WORKFORCE MANAGEMENT</p><h1>Masuk ke kantor ZORE AI</h1><p class="auth-copy">Masuk menggunakan akun Google pemilik yang sudah ditetapkan untuk ZORE AI. Jangan membuat akun baru dengan email lain karena data perusahaan hanya dapat dibuka oleh anggota yang berwenang.</p><div class="auth-actions"><button class="primary" id="google-login" type="button">Masuk dengan Google</button></div><p id="auth-message" class="auth-message" role="status" aria-live="polite">${esc(message)}</p><p class="auth-foot">Akses kantor dan data karyawan diperiksa oleh server. Akun Google yang belum diberi peran CEO/anggota tidak akan memperoleh akses. ${EMPLOYEE_PROFILES.length} profil karyawan dan data pekerjaan tidak dibuat ulang oleh halaman login ini.</p></section></main>`;
   document.querySelector("#google-login").addEventListener("click",async()=>{
     const button=document.querySelector("#google-login");
     const message=document.querySelector("#auth-message");
@@ -107,8 +108,25 @@ function renderAuth(message=""){
   });
 }
 function renderOrganization(){
-  const card=id=>{const e=EMPLOYEE_PROFILES.find(x=>x.id===id);if(!e)return "";const isBoss=e.level===0;return `<article class="org-person level-${e.level}" style="--accent:${e.accent}"><span class="org-dept">${esc(e.department)}</span><strong>${esc(e.name)}</strong><span>${esc(e.title)}</span><small>${isBoss?"Pimpinan perusahaan":e.level===1?"Melapor kepada Direktur Utama":"Melapor kepada Manajer Kreatif"}</small><button type="button" data-org-profile="${e.id}">Lihat tanggung jawab</button></article>`;};
-  return `<section class="org-section"><div class="section-heading"><div><span>ORGANIZATION CHART</span><h2>Struktur Organisasi Karyawan</h2></div><span>${EMPLOYEE_PROFILES.length} PERSONEL · ${ORG_DEPARTMENTS.length} UNIT</span></div><div class="org-tree"><div class="org-top">${card("office-employee-0")}</div><div class="org-connector"></div><div class="org-manager">${card("office-employee-1")}</div><div class="org-connector"></div><div class="org-departments">${ORG_DEPARTMENTS.filter(d=>!["Direksi","Manajemen Operasional"].includes(d.name)).map(d=>`<div class="org-unit"><h3>${esc(d.name)}</h3><p>${esc(d.description)}</p><div>${d.members.map(card).join("")}</div></div>`).join("")}</div></div></section>`;
+  const card=id=>{
+    const e=EMPLOYEE_PROFILES.find(x=>x.id===id);
+    if(!e)return "";
+    const isBoss=e.level===0;
+    const initials=e.name.split(/\s+/).filter(Boolean).map(part=>part[0]).slice(0,2).join("").toUpperCase();
+    const reporting=isBoss?"Pimpinan perusahaan":e.level===1?"Melapor kepada Direktur Utama":"Melapor kepada Manajer Kreatif";
+    return `<article class="org-person level-${e.level}" style="--accent:${e.accent}" data-employee-idx="${e.idx}">
+      <div class="org-card-top"><span class="org-avatar" aria-hidden="true">${esc(initials)}</span><span class="org-index">PERSONEL ${String(e.idx+1).padStart(2,"0")}</span></div>
+      <span class="org-dept">${esc(e.department)}</span><strong>${esc(e.name)}</strong>
+      <span class="org-person-title">${esc(e.title)}</span><small>${reporting}</small>
+      <button type="button" data-org-profile="${e.id}">Lihat profil <span aria-hidden="true">↗</span></button>
+    </article>`;
+  };
+  return `<section class="org-section">
+    <div class="section-heading"><div><span>ORGANIZATION · LIVE ROSTER</span><h2>Struktur Organisasi Karyawan</h2><p class="org-intro-copy">Satu tim terpadu dengan pembagian tanggung jawab yang jelas dari ide hingga produk akhir.</p></div><span class="org-total"><strong>${EMPLOYEE_PROFILES.length}</strong> PERSONEL · <strong>${ORG_DEPARTMENTS.length}</strong> UNIT</span></div>
+    <div class="org-tree"><div class="org-top">${card("office-employee-0")}</div><div class="org-connector"></div><div class="org-manager">${card("office-employee-1")}</div><div class="org-connector"></div>
+      <div class="org-departments">${ORG_DEPARTMENTS.filter(d=>!["Direksi","Manajemen Operasional"].includes(d.name)).map(d=>`<div class="org-unit"><div class="org-unit-heading"><h3>${esc(d.name)}</h3><span>${d.members.length} ORANG</span></div><p>${esc(d.description)}</p><div>${d.members.map(card).join("")}</div></div>`).join("")}</div>
+    </div>
+  </section>`;
 }
 function renderProfile(employee){
   const colleagues=getCollaborators(employee.id);
