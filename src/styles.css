@@ -875,3 +875,15 @@ body::before{
 .innovation-footnote{margin:14px 0 0;padding-top:12px;border-top:1px solid #ffffff18;font-size:10px}
 @media(max-width:850px){.innovation-ideas{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.innovation-lab{margin:16px 12px;padding:15px}.innovation-form,.innovation-ideas{grid-template-columns:1fr}.innovation-form label:nth-child(3){grid-column:auto}.innovation-form button{width:100%}.innovation-lab .section-heading{align-items:flex-start;flex-direction:column}}
+
+
+/* Shared Supabase innovation discussions */
+.innovation-comments{margin-top:14px;padding-top:11px;border-top:1px solid #ffffff20}
+.innovation-comments>strong{display:block;color:#e4d1b0;font-size:11px;margin-bottom:7px}
+.innovation-comments p{margin:6px 0;color:#c6b49a;font-size:10px;line-height:1.5;overflow-wrap:anywhere}
+.innovation-comments p b{color:#f0d6a5}
+.innovation-comment-form{display:flex;gap:6px;margin-top:9px}
+.innovation-comment-form input{min-width:0;flex:1;padding:9px;border:1px solid #705638;border-radius:8px;background:#17130f;color:#f4e8d4;font:inherit;font-size:11px}
+.innovation-comment-form button{padding:8px 10px;border:1px solid #80643b;border-radius:8px;background:#342719;color:#ead7b6;font-size:10px;font-weight:700;cursor:pointer}
+.innovation-idea-actions select{max-width:100%;min-width:0;padding:8px;border:1px solid #80643b;border-radius:8px;background:#211a13;color:#ead7b6;font-size:10px}
+.innovation-idea-actions button:disabled{opacity:.65;cursor:default}
