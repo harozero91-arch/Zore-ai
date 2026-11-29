@@ -18,7 +18,10 @@ jobs:
       - name: Install Blender and image tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-pil
+          sudo apt-get install -y blender python3-numpy python3-pil
+      - name: Verify Blender Python dependencies
+        run: |
+          blender --background --python-expr "import numpy; print('BLENDER_NUMPY=' + numpy.__version__)"
       - name: Render all 12 employee models
         env:
           ZORE_MODEL_DIR: public/models/employees
