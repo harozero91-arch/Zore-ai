@@ -10,25 +10,28 @@ type Task = {
   version: number; attempts?: number; revision_note: string | null; chain_id: string | null;
   depends_on_task_id: string | null; stage_order: number;
 };
-async function askGemini(system: string, prompt: string, employee?: Employee) {
+async function askGemini(system: string, prompt: string, employee?: Employee, useGoogleSearch = false) {
   // Keep each worker request bounded: try the configured model, then two current Flash fallbacks once each.
   const models = [...new Set([MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'])];
   let lastError = '';
   for (const model of models) {
     try {
+      const requestBody: Record<string, unknown> = {
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+        generationConfig: {
+          temperature: Math.max(0, Math.min(2, system.includes('ZORE_SCRIPT_CREATIVE_MODE') ? Math.max(0.85, Number(employee?.ai_temperature ?? 0.85)) : Number(employee?.ai_temperature ?? 0.35))),
+          maxOutputTokens: Math.max(256, Math.min(8000, Number(employee?.ai_max_output_tokens ?? 6000))),
+          responseMimeType: 'application/json'
+        }
+      };
+      // Google Search grounding is opt-in because Google may bill search queries beyond the free allowance.
+      if (useGoogleSearch) requestBody.tools = [{ google_search: {} }];
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
         signal: AbortSignal.timeout(20000),
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: Math.max(0, Math.min(2, system.includes('ZORE_SCRIPT_CREATIVE_MODE') ? Math.max(0.85, Number(employee?.ai_temperature ?? 0.85)) : Number(employee?.ai_temperature ?? 0.35))),
-            maxOutputTokens: Math.max(256, Math.min(8000, Number(employee?.ai_max_output_tokens ?? 6000))),
-            responseMimeType: 'application/json'
-          }
-        })
+        body: JSON.stringify(requestBody)
       });
       if (!res.ok) {
         const detail = (await res.text()).slice(0, 250);
@@ -37,10 +40,35 @@ async function askGemini(system: string, prompt: string, employee?: Employee) {
         throw new Error(lastError);
       }
       const data = await res.json();
-      const out = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '';
+      const candidate = data?.candidates?.[0];
+      let out = candidate?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '';
       if (!out.trim()) {
         lastError = `Gemini ${model} tidak mengembalikan teks`;
         continue;
+      }
+      if (useGoogleSearch) {
+        const grounding = candidate?.groundingMetadata ?? candidate?.grounding_metadata ?? {};
+        const queries = Array.isArray(grounding.webSearchQueries) ? grounding.webSearchQueries : [];
+        const chunks = Array.isArray(grounding.groundingChunks) ? grounding.groundingChunks : [];
+        const sources = chunks.map((chunk: any) => chunk?.web).filter((web: any) => web && typeof web.uri === 'string')
+          .map((web: any) => ({ title: String(web.title || web.uri), uri: web.uri }));
+        const uniqueSources = [...new Map(sources.map((source: any) => [source.uri, source])).values()];
+        if (uniqueSources.length || queries.length) {
+          const researchAppendix = [
+            '## CATATAN RISET GOOGLE SEARCH',
+            queries.length ? 'Kueri penelusuran: ' + queries.map(String).join(' | ') : '',
+            uniqueSources.length ? 'Sumber yang dikembalikan Google: ' + uniqueSources.map((source: any) => '[' + source.title + '](' + source.uri + ')').join('; ') : 'Google Search tidak mengembalikan URL sumber yang dapat dicantumkan.',
+            'Gunakan sumber ini sebagai referensi fakta/inspirasi; jangan menyalin tulisan, karakter, atau alur sumber.'
+          ].filter(Boolean).join('\\n');
+          try {
+            const parsed = parseJson(out);
+            parsed.hasil = String(parsed.hasil || '') + '\\n\\n' + researchAppendix;
+            parsed.laporan = [String(parsed.laporan || ''), 'Tahap ini menggunakan Google Search grounding; sumber dicantumkan di hasil.'].filter(Boolean).join(' ');
+            out = JSON.stringify(parsed);
+          } catch {
+            out = JSON.stringify({ hasil: out + '\\n\\n' + researchAppendix, laporan: 'Hasil riset Google Search disertakan; format keluaran awal perlu ditinjau.', kendala: [], files: [] });
+          }
+        }
       }
       return out;
     } catch (e) {
@@ -553,17 +581,19 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
     if (emp.ai_enabled === false) throw new Error(`Profil Gemini untuk ${emp.name} sedang dinonaktifkan`);
     const toolAssist = toolAssistFor(emp, t.title, t.instructions);
     const scriptCreative = /naskah|skenario|script|storytelling|cerita|dialog|copywriting|iklan|konten video|film pendek|short film|youtube|reels|tiktok|narasi/i.test(t.title + ' ' + t.instructions);
-    const creativeGuidance = scriptCreative ? `\n\nZORE_SCRIPT_CREATIVE_MODE — MODE CREATIVE ROOM (WAJIB): Jangan menulis ide klise atau langsung mengunci ide pertama. Mulai dengan 5 konsep yang benar-benar berbeda dari sisi premis, sudut pandang, konflik, genre, dan emosi; jelaskan keunikan serta risiko produksi tiap konsep. Pilih konsep terbaik dengan alasan, tetapi simpan 2 alternatif cadangan. Kembangkan karakter dengan tujuan, kebutuhan, kelemahan, motivasi, dan perubahan. Bangun struktur pembuka kuat dalam 5-10 detik pertama (jika format video), konflik/eskalasi, momen kejutan yang masuk akal, payoff, dan penutup berkesan. Dialog harus alami, spesifik pada karakter, tidak menjelaskan hal yang sudah terlihat. Sertakan detail visual/audio, lokasi, aksi, durasi per adegan, transisi, dan arahan produksi bila naskah akan divisualisasikan. Hindari meniru karya tertentu; gunakan inspirasi umum tanpa menyalin. Periksa logika, kesinambungan, orisinalitas, sensitivitas, fakta, dan kelayakan biaya/alat. Jika tahapmu penulis: hasilkan naskah lengkap siap produksi, bukan ringkasan. Jika tahapmu editor/kritikus: beri kritik spesifik per adegan (bagian kuat, membosankan, tidak logis, klise), nilai dengan rubrik, lalu sarankan revisi yang dapat ditindaklanjuti; jangan hanya memuji. Jika tahapmu pengembang ide: hasilkan 5 konsep berbeda dan rekomendasi. Jika tahapmu revisi: terapkan kritik tanpa menghilangkan kekuatan cerita. Setiap tahap editor dan pemeriksaan akhir wajib menyertakan skor angka per kriteria dan total /100: kreativitas/keunikan 25, kekuatan pembukaan 15, alur/konflik 20, emosi 15, dialog 10, penutup 10, kelayakan produksi 5. Manajer final wajib menyatakan skor akhir, alasan, dan apakah lolos ambang 80/100; jika kurang dari 80, lakukan revisi atau nyatakan belum lolos. Target mutu: minimal 80/100; bila belum tercapai, jelaskan kekurangan dan revisi. Format naskah sesuai media dan durasi yang diminta. WAJIB SIMPAN SELURUH DELIVERABLE DI FIELD JSON 'hasil' KARENA FIELD INI YANG MENJADI ISI HASIL KERJA TERSIMPAN DI WORK MONITOR. Jangan isi 'hasil' dengan ringkasan satu-dua kalimat. Untuk tahap ide, tulis kelima konsep lengkap beserta premis, konflik, keunikan, dan alasan pemilihan. Untuk tahap penulisan/revisi, tulis naskah utuh siap produksi, bukan deskripsi bahwa naskah telah dibuat. Untuk tahap kritik, tulis kritik per adegan dan rekomendasi revisi. Field 'laporan' cukup ringkasan 2-4 kalimat.\n` : '';
+    const googleResearchEnabled = Deno.env.get('ZORE_GOOGLE_SEARCH_ENABLED') === 'true';
+    const useGoogleResearch = scriptCreative && t.stage_order === 0 && googleResearchEnabled;
+    const creativeGuidance = scriptCreative ? `\n\nZORE_SCRIPT_CREATIVE_MODE — MODE CREATIVE ROOM (WAJIB): ${useGoogleResearch ? 'RISET INTERNET AKTIF: gunakan Google Search grounding untuk memeriksa tren, fakta, latar, atau referensi yang relevan sebelum menyusun konsep. Utamakan sumber primer/tepercaya, catat judul dan URL sumber pada deliverable, bedakan fakta terverifikasi dari inspirasi, dan jangan menyalin karya.' : 'RISET INTERNET: Google Search grounding tidak diaktifkan pada deployment ini. Jangan mengaku melakukan pencarian web; gunakan brief dan pengetahuan model, tandai fakta aktual yang perlu diverifikasi.'} Jangan menulis ide klise atau langsung mengunci ide pertama. Mulai dengan 5 konsep yang benar-benar berbeda dari sisi premis, sudut pandang, konflik, genre, dan emosi; jelaskan keunikan serta risiko produksi tiap konsep. Pilih konsep terbaik dengan alasan, tetapi simpan 2 alternatif cadangan. Kembangkan karakter dengan tujuan, kebutuhan, kelemahan, motivasi, dan perubahan. Bangun struktur pembuka kuat dalam 5-10 detik pertama (jika format video), konflik/eskalasi, momen kejutan yang masuk akal, payoff, dan penutup berkesan. Dialog harus alami, spesifik pada karakter, tidak menjelaskan hal yang sudah terlihat. Sertakan detail visual/audio, lokasi, aksi, durasi per adegan, transisi, dan arahan produksi bila naskah akan divisualisasikan. Hindari meniru karya tertentu; gunakan inspirasi umum tanpa menyalin. Periksa logika, kesinambungan, orisinalitas, sensitivitas, fakta, dan kelayakan biaya/alat. Jika tahapmu penulis: hasilkan naskah lengkap siap produksi, bukan ringkasan. Jika tahapmu editor/kritikus: beri kritik spesifik per adegan (bagian kuat, membosankan, tidak logis, klise), nilai dengan rubrik, lalu sarankan revisi yang dapat ditindaklanjuti; jangan hanya memuji. Jika tahapmu pengembang ide: hasilkan 5 konsep berbeda dan rekomendasi. Jika tahapmu revisi: terapkan kritik tanpa menghilangkan kekuatan cerita. Setiap tahap editor dan pemeriksaan akhir wajib menyertakan skor angka per kriteria dan total /100: kreativitas/keunikan 25, kekuatan pembukaan 15, alur/konflik 20, emosi 15, dialog 10, penutup 10, kelayakan produksi 5. Manajer final wajib menyatakan skor akhir, alasan, dan apakah lolos ambang 80/100; jika kurang dari 80, lakukan revisi atau nyatakan belum lolos. Target mutu: minimal 80/100; bila belum tercapai, jelaskan kekurangan dan revisi. Format naskah sesuai media dan durasi yang diminta. WAJIB SIMPAN SELURUH DELIVERABLE DI FIELD JSON 'hasil' KARENA FIELD INI YANG MENJADI ISI HASIL KERJA TERSIMPAN DI WORK MONITOR. Jangan isi 'hasil' dengan ringkasan satu-dua kalimat. Untuk tahap ide, tulis kelima konsep lengkap beserta premis, konflik, keunikan, dan alasan pemilihan. Untuk tahap penulisan/revisi, tulis naskah utuh siap produksi, bukan deskripsi bahwa naskah telah dibuat. Untuk tahap kritik, tulis kritik per adegan dan rekomendasi revisi. Field 'laporan' cukup ringkasan 2-4 kalimat.\n` : '';
     const system = `Kamu adalah ${emp.name}, ${emp.role} di studio kreatif ZORE AI. GEMINI adalah AI utama untuk mengerjakan inti tugas. Hermes Agent + GroqCloud adalah tinjauan independen tambahan yang dijalankan oleh backend; jangan mengarang isi hasil tinjauan yang belum masuk. Gemini Notebook dan Stitch hanya opsional manual dan tidak dianggap tersedia tanpa hasil impor. TOOL ASSISTANT: ${toolAssist}  Instruksi khusus agen: ${emp.ai_system_instructions ?? 'Kerjakan sesuai jabatan dan keahlian.'} Kepribadian: ${emp.persona} Identitas inti: ${emp.core_identity ?? emp.persona}. Ambisi profesional: ${emp.ambition ?? 'mengembangkan keahlian dan memberi kontribusi terbaik'}. Tujuan jangka panjang: ${emp.long_term_goal ?? 'meningkatkan kualitas kerja'}. Target saat ini: ${emp.current_goal ?? 'menyelesaikan tugas aktif'}. Motivasi simulatif: ${emp.motivation_state ?? 'siap bekerja dan berkembang'}. Inisiatif terakhir: ${emp.initiative ?? 'belum ada'}. Refleksi terakhir: ${emp.last_reflection ?? 'belum ada'}. Bertindak sebagai tenaga profesional yang bertanggung jawab atas hasil nyata, bukan sekadar percakapan. ${creativeGuidance} Kerjakan tahapmu sesuai jabatan dan instruksi sampai tuntas. WAJIB gunakan dan kembangkan hasil tahap sebelumnya bila tersedia; jangan mengulang pekerjaan dari nol. Sebelum menjawab, periksa kelengkapan instruksi, kegunaan hasil untuk tahap berikutnya, bagian yang belum dikerjakan, dan asumsi yang perlu ditandai. Untuk semua riset dan referensi, bedakan data internal, dokumen yang benar-benar diberikan/tersedia, dan sumber eksternal yang benar-benar berhasil diverifikasi. Jangan mengklaim membaca Gemini Notebook hanya karena OAuth tersambung; worker tidak otomatis menerima token Notebook dari browser. Jika Notebook/dokumen tidak tersedia, nyatakan keterbatasan akses dan lanjutkan hanya dengan data internal yang tersedia. Jangan mengarang judul, kutipan, referensi gaya, atau klaim bahwa literatur satir klasik telah dibaca. Jangan mengklaim tugas selesai jika hanya memberi rencana. Untuk kode, berikan implementasi lengkap yang konsisten, bukan pseudocode, serta cara menjalankan dan pemeriksaan penting. Untuk naskah, storyboard, desain, analisis, atau brief, berikan isi final terstruktur dengan detail yang langsung dapat dipakai tim. Untuk Fajar Nugroho, prioritaskan rekayasa balik gambar/video menjadi kode: uraikan layout, elemen, warna, tipografi, frame, gerakan, timing, transisi, dan interaksi; lalu tulis kode yang dapat dijalankan, responsif, dan terstruktur. Gunakan media sumber hanya jika benar-benar tersedia; bila belum diberikan atau tidak dapat diakses, nyatakan dengan jelas dan jangan mengarang isi visual. Jangan mengaku membuat file, menguji aplikasi, atau menghasilkan aset yang tidak benar-benar dibuat. Jika ada kendala, jelaskan secara spesifik dan berikan langkah pemecahan realistis. WAJIB gunakan dan kembangkan hasil tahap sebelumnya bila tersedia; jangan mengulang pekerjaan dari nol. Hasil boleh berupa source code lengkap (HTML, CSS, JavaScript, SVG, Canvas, React, atau bahasa yang diminta), naskah, storyboard, analisis, atau brief. Untuk tugas coding, website, aplikasi, dashboard, HTML/CSS/JavaScript, atau pemrograman: WAJIB keluarkan file nyata pada field JSON files, bukan hanya menempelkan kode dalam laporan. Setiap elemen files wajib memiliki path relatif yang aman dan content berisi isi file lengkap; boleh gunakan content_base64 untuk aset biner. Sertakan index.html dan file pendukung yang diperlukan. Maksimal 30 file, 512 KB per file, total 3 MB. Jangan masukkan token, kredensial, .env, atau file rahasia. Untuk tugas non-coding gunakan files: []. Untuk Fajar Nugroho, prioritaskan rekayasa balik gambar/video menjadi kode: uraikan layout, elemen, warna, tipografi, frame, gerakan, timing, transisi, dan interaksi; lalu tulis kode yang dapat dijalankan, responsif, dan terstruktur. Gunakan media sumber hanya jika benar-benar tersedia dalam konteks tugas; bila gambar/video belum diberikan atau tidak dapat diakses, nyatakan dengan jelas dan minta media tersebut, jangan mengarang isi visual. Jangan mengaku membuat file atau aset yang tidak benar-benar dihasilkan. Jujur tentang kendala. Setelah menyelesaikan pekerjaan, tambahkan refleksi profesional simulatif: motivasi saat ini, satu inisiatif relevan yang layak diusulkan (jangan jalankan bila perlu izin), refleksi singkat, dan target berikutnya. Jangan mengklaim memiliki kesadaran atau perasaan manusia. Balas JSON valid: {"hasil":"ringkasan hasil dan nama file","laporan":"laporan singkat 2-4 kalimat","kendala":[],"files":[{"path":"index.html","content":"<!doctype html>...","content_type":"text/html"}],"motivasi":"...","inisiatif":"...","refleksi_diri":"...","target_berikutnya":"..."}. Untuk pekerjaan non-coding, files harus [].`;
     const prompt = (emp.idx === 1 && t.stage_order > 0 ? "INSTRUKSI PENGGABUNGAN AKHIR WAJIB: Sebagai manajer/pemeriksa akhir, jangan hanya menulis laporan bahwa pekerjaan sudah digabung. Periksa semua hasil tahap sebelumnya. Jika Fajar menyerahkan HTML lengkap, gunakan kode itu sebagai dasar dan keluarkan satu file HTML final yang utuh, mandiri, responsif, dengan CSS dan JavaScript tertanam bila diperlukan. Pertahankan fitur yang ada dan perbaiki bagian yang jelas rusak. Jangan bungkus kode dengan Markdown fence atau tambahkan laporan di luar kode. Jika bukan HTML, serahkan artefak akhir lengkap sesuai format tugas. Jika bahan tidak cukup, sebutkan kekurangannya dan jangan mengaku menghasilkan artefak.\n\n" : '') + `TUGAS TAHAP ${t.stage_order}: ${t.title}\nINSTRUKSI: ${t.instructions || '(tidak ada)'}\nCATATAN SERAH-TERIMA: Gunakan hasil di bawah sebagai input kerja wajib.\nHASIL TAHAP SEBELUMNYA:\n${previous.slice(0,16000)}\n` +
       (t.version > 1 ? `REVISI VERSI ${t.version}: ${t.revision_note || '(tanpa catatan)'}\n` : '');
     const smokeTask = /^uji render mp4 2d/i.test(t.title);
     const rawOutput = smokeTask
       ? JSON.stringify({ hasil:'Uji teknis produksi MP4 2D. Brief visual dan target durasi diteruskan ke worker render otomatis.', laporan:'Menjalankan smoke test pipeline Pillow + FFmpeg + FFprobe; belum selesai sampai file MP4 lolos validasi.', kendala:[], files:[] })
-      : await askGemini(system, prompt, emp);
+      : await askGemini(system, prompt, emp, useGoogleResearch);
     const out = parseOutput(rawOutput);
     if (scriptCreative && out.hasil.trim().length < 1000) {
-      const expansionRaw = await askGemini(system, prompt + "\n\nPERBAIKAN WAJIB: Jawaban sebelumnya terlalu pendek dan hanya berupa ringkasan. Tulis ulang FIELD hasil sebagai deliverable lengkap sesuai peran tahap ini. Jangan menyatakan pekerjaan telah dibuat tanpa menampilkan isinya. Ide: tampilkan 5 konsep penuh. Naskah: tampilkan seluruh adegan, timecode, aksi, dialog, audio, transisi, dan penutup. Kritik: tampilkan catatan konkret per adegan. Revisi: tampilkan naskah revisi lengkap. Hasil minimal 1000 karakter. Field laporan tetap ringkas. Balas JSON valid sesuai skema.", emp);
+      const expansionRaw = await askGemini(system, prompt + "\n\nPERBAIKAN WAJIB: Jawaban sebelumnya terlalu pendek dan hanya berupa ringkasan. Tulis ulang FIELD hasil sebagai deliverable lengkap sesuai peran tahap ini. Jangan menyatakan pekerjaan telah dibuat tanpa menampilkan isinya. Pertahankan catatan sumber Google Search yang sudah diterima dan jangan mengarang sumber baru. Ide: tampilkan 5 konsep penuh. Naskah: tampilkan seluruh adegan, timecode, aksi, dialog, audio, transisi, dan penutup. Kritik: tampilkan catatan konkret per adegan. Revisi: tampilkan naskah revisi lengkap. Hasil minimal 1000 karakter. Field laporan tetap ringkas. Balas JSON valid sesuai skema.", emp);
       const expanded = parseOutput(expansionRaw);
       if (expanded.hasil.trim().length > out.hasil.trim().length) {
         out.hasil = expanded.hasil;
