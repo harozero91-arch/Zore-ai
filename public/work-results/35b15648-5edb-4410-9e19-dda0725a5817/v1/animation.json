@@ -1,0 +1,13 @@
+{
+  "task_id": "35b15648-5edb-4410-9e19-dda0725a5817",
+  "version": 1,
+  "task_name": "Produksi Gerak dan Animasi 2D",
+  "employee": "Dimas Kurniawan — AI 2D Animator",
+  "engine": "pillow",
+  "duration_seconds": 30,
+  "fps": 24,
+  "frame_count": 720,
+  "resolution": "1280x720",
+  "video_file": "video.mp4",
+  "preview_file": "preview.gif"
+}

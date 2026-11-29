@@ -1,0 +1,42 @@
+name: Build ZORE AI Blender employee models
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/generate_zore_characters.py"
+      - ".github/workflows/build-zore-characters.yml"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: zore-character-assets
+  cancel-in-progress: false
+jobs:
+  generate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender python3-numpy
+          blender --version
+          python3 -c "import numpy; print('System NumPy', numpy.__version__)"
+          export PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}"
+      - name: Generate rigged GLB employee models
+        run: |
+          set -euo pipefail
+          PYTHONPATH="/usr/lib/python3/dist-packages:${PYTHONPATH:-}" blender --background --python scripts/generate_zore_characters.py
+          test "$(find public/models/employees -maxdepth 1 -name 'employee-*.glb' -type f | wc -l)" -eq 12
+          find public/models/employees -name '*.glb' -printf '%f %s bytes\n'
+      - name: Commit generated GLB models
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/models/employees/*.glb
+          git commit -m "Generate 12 rigged ZORE employee GLB models" || echo "No model changes"
+          git push
