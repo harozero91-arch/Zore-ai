@@ -33,7 +33,8 @@ async function importVideoProductionArtifacts(build: any, run: any) {
       headers: { Authorization: 'Bearer ' + githubToken, Accept: 'application/vnd.github.raw' },
       signal: AbortSignal.timeout(45000),
     });
-    if (!response.ok && spec.optional && response.status === 404) continue;\n    if (!response.ok) throw new Error('File hasil ' + spec.path + ' tidak dapat diambil dari branch (' + response.status + ').');
+    if (!response.ok && spec.optional && response.status === 404) continue;
+    if (!response.ok) throw new Error('File hasil ' + spec.path + ' tidak dapat diambil dari branch (' + response.status + ').');
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (!bytes.length) throw new Error('File hasil ' + spec.path + ' kosong.');
     files.push({ ...spec, bytes });
@@ -203,7 +204,7 @@ async function monitorOne(build: any) {
     log_url: logUrl, error_message: errorMessage,
     started_at: run.run_started_at || build.started_at,
     finished_at: run.status === 'completed' ? run.updated_at : null,
-    details: { ...(build.details || {}), jobs, progress_percent: progress, conclusion: run.conclusion, failed_steps: failedSteps,
+    details: { ...(build.details || {}), jobs, progress_percent: progress, conclusion: run.conclusion, failed_steps: failedSteps, current_stage:stageText,
       preview_lookup_attempts:previewLookupAttempts, preview_lookup_complete:previewLookupComplete,
        ...(videoImport ? { video_metadata:videoImport.metadata, video_files:videoImport.files, media_verified:true, storage_verified:true } : {}),
        ...(build.details?.workflow_type === 'video-production' && status === 'failed' && errorMessage ? { media_verified:false, storage_verified:false, video_import_error:errorMessage } : {}) },
