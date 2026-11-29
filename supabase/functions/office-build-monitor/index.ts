@@ -13,6 +13,81 @@ const ghHeaders = {
   'X-GitHub-Api-Version': '2022-11-28',
 };
 
+async function importVideoProductionArtifacts(build: any, run: any) {
+  if (!build.branch) throw new Error('Branch hasil video tidak tersedia setelah workflow berhasil.');
+  const base = 'https://raw.githubusercontent.com/harozero91-arch/Zore-ai/' +
+    encodeURIComponent(build.branch) + '/public/work-results/' + build.task_id + '/v' + build.version + '/';
+  const specs = [
+    { path:'video.mp4', type:'video/mp4', main:true },
+    { path:'preview.gif', type:'image/gif' },
+    { path:'storyboard.png', type:'image/png' },
+    { path:'project-assets.zip', type:'application/zip' },
+    { path:'production.py', type:'text/x-python' },
+    { path:'animation.json', type:'application/json' },
+    { path:'video-qa-report.json', type:'application/json' },
+  ];
+  const files: any[] = [];
+  for (const spec of specs) {
+    const response = await fetch(base + spec.path, {
+      headers: { Authorization: 'Bearer ' + githubToken, Accept: 'application/vnd.github.raw' },
+      signal: AbortSignal.timeout(45000),
+    });
+    if (!response.ok) throw new Error('File hasil ' + spec.path + ' tidak dapat diambil dari branch (' + response.status + ').');
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    if (!bytes.length) throw new Error('File hasil ' + spec.path + ' kosong.');
+    files.push({ ...spec, bytes });
+  }
+  const video = files.find(x => x.path === 'video.mp4');
+  const qa = files.find(x => x.path === 'video-qa-report.json');
+  if (video.bytes.length < 1024 || String.fromCharCode(...video.bytes.slice(4,8)) !== 'ftyp') {
+    throw new Error('File video tidak memiliki signature container MP4 yang valid.');
+  }
+  let metadata: any;
+  try { metadata = JSON.parse(new TextDecoder().decode(qa.bytes)); }
+  catch { throw new Error('Laporan QA video tidak valid atau bukan JSON.'); }
+  if (metadata.valid !== true || metadata.decode_check !== true || metadata.playable !== true ||
+      !String(metadata.container || '').includes('mp4') ||
+      !['h264','hevc','av1','mpeg4'].includes(String(metadata.codec || '')) ||
+      !(Number(metadata.duration_seconds) > 0) || !(Number(metadata.width) > 0) || !(Number(metadata.height) > 0) ||
+      Number(metadata.size_bytes) !== video.bytes.length) {
+    throw new Error('Validasi metadata MP4 gagal: container/codec/durasi/resolusi/decode/ukuran tidak cocok.');
+  }
+  const safeName = String(build.task_id).replace(/[^a-zA-Z0-9-]/g, '').slice(0,36);
+  const root = build.owner_id + '/' + build.task_id + '/v' + build.version + '/';
+  for (const file of files) {
+    const storagePath = root + file.path;
+    const blob = new Blob([file.bytes], { type:file.type });
+    const { error: uploadError } = await admin.storage.from('zore-work-results').upload(storagePath, blob, {
+      contentType:file.type, upsert:true
+    });
+    if (uploadError) throw new Error('Gagal menyimpan ' + file.path + ' ke Supabase Storage: ' + uploadError.message);
+    const { data: stored, error: verifyError } = await admin.storage.from('zore-work-results').download(storagePath);
+    if (verifyError || !stored || stored.size !== file.bytes.length) {
+      throw new Error('Verifikasi penyimpanan gagal untuk ' + file.path + '.');
+    }
+    const digest = await crypto.subtle.digest('SHA-256', file.bytes);
+    const sha = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2,'0')).join('');
+    const relative = 'video/' + file.path;
+    const { error: rowError } = await admin.from('office_task_artifacts').upsert({
+      owner_id:build.owner_id, task_id:build.task_id, result_id:build.result_id,
+      version:build.version, relative_path:relative, file_name:file.path, content_type:file.type,
+      storage_path:storagePath, size_bytes:file.bytes.length, sha256:sha,
+    }, { onConflict:'result_id,relative_path' });
+    if (rowError) throw new Error('Metadata artefak ' + file.path + ' gagal disimpan: ' + rowError.message);
+    if (file.main) {
+      const fileName = 'zore-video-' + safeName + '-v' + build.version + '.mp4';
+      const { error: mainError } = await admin.from('office_task_results').update({
+        storage_path:storagePath, file_name:fileName, content_type:'video/mp4',
+        build_status:'passed', build_error:null, build_run_id:Number(run.id),
+        build_workflow_url:run.html_url, build_branch:build.branch,
+        build_commit_sha:run.head_sha, build_updated_at:new Date().toISOString(),
+      }).eq('id',build.result_id).eq('task_id',build.task_id).eq('owner_id',build.owner_id).eq('version',build.version);
+      if (mainError) throw new Error('Metadata MP4 utama gagal disimpan: ' + mainError.message);
+    }
+  }
+  return { metadata, files:files.map(x=>({path:x.path,size_bytes:x.bytes.length,content_type:x.type})),
+    storage_verified:true, mp4_storage_path:root+'video.mp4' };
+}
 async function monitorOne(build: any) {
   let runId = build.github_run_id as number | null;
   let run: any = null;
@@ -55,7 +130,7 @@ async function monitorOne(build: any) {
     }));
   }
   const failedSteps = jobs.flatMap((job: any) => job.steps.filter((step: any) => step.conclusion === 'failure').map((step: any) => job.name + ' / ' + step.name));
-  const errorMessage = status === 'failed' || status === 'cancelled'
+  let errorMessage = status === 'failed' || status === 'cancelled'
     ? 'GitHub Actions ' + (run.conclusion || 'gagal') + (failedSteps.length ? ': ' + failedSteps.join('; ') : '. Buka log workflow untuk rincian.')
     : null;
   let previewUrl: string | null = build.preview_url || null;
@@ -95,6 +170,17 @@ async function monitorOne(build: any) {
     }
     if (previewLookupAttempts >= 30) previewLookupComplete = true;
   }
+  let videoImport: any = null;
+  if (build.details?.workflow_type === 'video-production' && status === 'passed') {
+    try {
+      videoImport = await importVideoProductionArtifacts(build, run);
+    } catch (videoError) {
+      status = 'failed';
+      errorMessage = 'Produksi MP4 gagal pada tahap penyimpanan/verifikasi: ' +
+        (videoError instanceof Error ? videoError.message : String(videoError));
+      console.error('Video production artifact import failed', videoError);
+    }
+  }
   const totalSteps = jobs.reduce((sum: number, job: any) => sum + job.steps.length, 0);
   const doneSteps = jobs.reduce((sum: number, job: any) => sum + job.steps.filter((step: any) => ['success','failure','cancelled','skipped'].includes(step.conclusion)).length, 0);
   const progress = totalSteps ? Math.round(doneSteps * 100 / totalSteps) : 0;
@@ -107,7 +193,7 @@ async function monitorOne(build: any) {
     started_at: run.run_started_at || build.started_at,
     finished_at: run.status === 'completed' ? run.updated_at : null,
     details: { ...(build.details || {}), jobs, progress_percent: progress, conclusion: run.conclusion, failed_steps: failedSteps,
-      preview_lookup_attempts:previewLookupAttempts, preview_lookup_complete:previewLookupComplete },
+      preview_lookup_attempts:previewLookupAttempts, preview_lookup_complete:previewLookupComplete,\n       ...(videoImport ? { video_metadata:videoImport.metadata, video_files:videoImport.files, media_verified:true, storage_verified:true } : {}),\n       ...(build.details?.workflow_type === 'video-production' && status === 'failed' && errorMessage ? { media_verified:false, storage_verified:false, video_import_error:errorMessage } : {}) },
     updated_at: new Date().toISOString(),
   };
   const { data: claimedUpdate, error: runError } = await admin.from('office_build_runs')
@@ -115,11 +201,16 @@ async function monitorOne(build: any) {
     .select('id').maybeSingle();
   if (runError) throw runError;
   if (!claimedUpdate) return { id: build.id, status: 'already_updated_by_another_monitor' };
-  const { error: resultError } = await admin.from('office_task_results').update({
+  const resultUpdate: Record<string, unknown> = {
     build_status: status, build_run_id: Number(run.id), build_workflow_url: logUrl,
     build_branch: build.branch, build_commit_sha: build.commit_sha || run.head_sha,
     build_error: errorMessage, build_updated_at: new Date().toISOString(),
-  }).eq('id', build.result_id).eq('owner_id', build.owner_id);
+  };
+  if (build.details?.workflow_type === 'video-production' && !videoImport && status !== 'passed') {
+    resultUpdate.build_error = errorMessage || 'Workflow video belum menghasilkan MP4 tervalidasi.';
+  }
+  const { error: resultError } = await admin.from('office_task_results').update(resultUpdate)
+    .eq('id', build.result_id).eq('owner_id', build.owner_id);
   if (resultError) throw resultError;
 
   if (status === 'passed') {
