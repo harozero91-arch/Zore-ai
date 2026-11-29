@@ -1,5 +1,11 @@
 name: ZORE Employee Avatar Visual Audit
 on:
+  push:
+    branches: [main]
+    paths:
+      - "public/models/employees/**"
+      - "scripts/render-employee-avatar-sheet.py"
+      - ".github/workflows/employee-avatar-visual-audit.yml"
   workflow_dispatch:
 permissions:
   contents: read
