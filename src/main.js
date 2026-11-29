@@ -625,6 +625,15 @@ function taskMatchesFilter(task,filter){
   if(filter==="ready_download")return build==="passed"&&Array.isArray(result?.files_manifest)&&result.files_manifest.length>0;
   return filter==="all"||task.status===filter;
 }
+function renderQuickDownloads(){
+  const ready=resultRows
+    .filter(r=>r.storage_path&&r.file_name)
+    .map(r=>({result:r,task:officeData.tasks.find(t=>String(t.id)===String(r.task_id))}))
+    .filter(x=>x.task&&["approved","submitted"].includes(x.task.status))
+    .sort((a,b)=>new Date(b.result.created_at||0)-new Date(a.result.created_at||0));
+  const latest=ready.filter((x,i)=>ready.findIndex(y=>String(y.result.task_id)===String(x.result.task_id))===i);
+  return '<details class="quick-downloads"><summary>⬇ Unduhan Cepat · '+latest.length+' hasil siap diunduh</summary><div class="quick-download-list">'+(latest.length?latest.map(({result,task})=>'<article class="quick-download-item"><strong>'+esc(task.title||"Hasil pekerjaan karyawan")+'</strong><small>'+esc(employeeByIdx(task.employee_idx)?.name||"Tim ZORE AI")+' · Versi '+esc(result.version)+'</small>'+renderResultToolbar(result,["approved","submitted"].includes(task.status),false)+'</article>').join(""):'<p class="empty-state">Belum ada hasil yang siap diunduh. Hasil akan muncul di sini setelah file tersimpan dan diserahkan.</p>')+'</div></details>';
+}
 function renderWorkMonitorContent(){
   const tasks=rootWorkTasks();
   const filters=[
@@ -641,7 +650,7 @@ function renderWorkMonitorContent(){
   const pageSize=8, pageCount=Math.max(1,Math.ceil(visible.length/pageSize));
   activeTaskPage=Math.min(activeTaskPage,pageCount);
   const shown=visible.slice(0,activeTaskPage*pageSize);
-  return '<div class="work-stats">'+filters.map(f=>'<button type="button" class="work-stat-filter '+(activeTaskFilter===f.id?'active':'')+'" data-status-filter="'+f.id+'" aria-pressed="'+(activeTaskFilter===f.id)+'"><strong>'+f.count+'</strong><span>'+f.label+'</span></button>').join("")+'</div><div class="work-list">'+(shown.length?shown.map(taskCard).join(""):'<p class="empty-state">'+(tasks.length?'Tidak ada tugas pada kategori ini.':'Belum ada pekerjaan. Kirim pekerjaan pertama melalui formulir di atas.')+'</p>')+'</div>'+(shown.length<visible.length?'<div class="work-load-more"><span>Menampilkan '+shown.length+' dari '+visible.length+' tugas</span><button type="button" class="secondary" data-load-more-tasks>Muat 8 tugas berikutnya</button></div>':'<p class="work-list-count">'+(visible.length?'Menampilkan '+visible.length+' tugas':'')+'</p>');
+  return renderQuickDownloads()+'<div class="work-stats">'+filters.map(f=>'<button type="button" class="work-stat-filter '+(activeTaskFilter===f.id?'active':'')+'" data-status-filter="'+f.id+'" aria-pressed="'+(activeTaskFilter===f.id)+'"><strong>'+f.count+'</strong><span>'+f.label+'</span></button>').join("")+'</div><div class="work-list">'+(shown.length?shown.map(taskCard).join(""):'<p class="empty-state">'+(tasks.length?'Tidak ada tugas pada kategori ini.':'Belum ada pekerjaan. Kirim pekerjaan pertama melalui formulir di atas.')+'</p>')+'</div>'+(shown.length<visible.length?'<div class="work-load-more"><span>Menampilkan '+shown.length+' dari '+visible.length+' tugas</span><button type="button" class="secondary" data-load-more-tasks>Muat 8 tugas berikutnya</button></div>':'<p class="work-list-count">'+(visible.length?'Menampilkan '+visible.length+' tugas':'')+'</p>');
 }
 function bindWorkMonitor(){
   const monitor=document.querySelector(".work-monitor");
