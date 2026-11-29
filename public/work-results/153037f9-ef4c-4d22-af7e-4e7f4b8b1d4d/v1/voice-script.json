@@ -1,0 +1,50 @@
+{
+  "language": "id-ID",
+  "segments": [
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "Tahap akhir revisi dan paket render animasi tiga dimensi iklan Adidas Urban Genesis.",
+      "start_time_seconds": 0,
+      "emotion": "profesional",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Dimas Kurniawan",
+      "voice_gender": "male",
+      "text": "Saya telah memperbaiki spesifikasi dan parameter render berdasarkan kritik dari Sinta Maharani.",
+      "start_time_seconds": 5,
+      "emotion": "antusias",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "Penyesuaian pencahayaan sinematik dan optimasi partikel neon kini berjalan lancar di Blender.",
+      "start_time_seconds": 11,
+      "emotion": "tegas",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Dimas Kurniawan",
+      "voice_gender": "male",
+      "text": "Paket produksi akhir siap dikompilasi menjadi berkas MP4 beresolusi tinggi.",
+      "start_time_seconds": 18,
+      "emotion": "puas",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "Artefak render video animasi tiga dimensi diserahkan sepenuhnya kepada Nadia Pratama.",
+      "start_time_seconds": 24,
+      "emotion": "pasti",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    }
+  ]
+}

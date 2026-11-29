@@ -1,0 +1,7 @@
+{
+  "engine": "faster-whisper tiny",
+  "language": "id",
+  "segments": 5,
+  "subtitle_file": "subtitles-id.srt",
+  "generated": true
+}

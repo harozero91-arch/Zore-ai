@@ -1,0 +1,13 @@
+{
+  "task_id": "153037f9-ef4c-4d22-af7e-4e7f4b8b1d4d",
+  "version": 1,
+  "task_name": "Tahap 4: Revisi Final dan Paket Render Animasi 3D",
+  "employee": "Dimas Kurniawan — AI 2D Animator",
+  "engine": "pillow",
+  "duration_seconds": 30,
+  "fps": 24,
+  "frame_count": 720,
+  "resolution": "1280x720",
+  "video_file": "video.mp4",
+  "preview_file": "preview.gif"
+}
