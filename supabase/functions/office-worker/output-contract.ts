@@ -1,8 +1,6 @@
 export type OutputFormat = 'mp4'|'gif'|'png'|'jpg'|'zip'|'pdf'|'docx'|'mp3'|'wav'|'website'|'auto';
 export type RequestSpec = { schema_version:1; original_title:string; original_instructions:string; goal:string; product_type:string; requested_format:OutputFormat; format_explicit:boolean; primary_extension:string; primary_content_type:string; final_filename:string; success_criteria:string[]; archive_separate:true };
 export type RequestTask = { title:string; instructions:string; handoff_context?:string|null };
-type OutputFormat = 'mp4'|'gif'|'png'|'jpg'|'zip'|'pdf'|'docx'|'mp3'|'wav'|'website'|'auto';
-type RequestSpec = { schema_version:1; original_title:string; original_instructions:string; goal:string; product_type:string; requested_format:OutputFormat; format_explicit:boolean; primary_extension:string; primary_content_type:string; final_filename:string; success_criteria:string[]; archive_separate:true };
 export function buildRequestSpec(t: RequestTask): RequestSpec {
   const raw = (t.title + '\n' + (t.instructions || '')).trim();
   const text = raw.toLowerCase();
