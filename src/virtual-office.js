@@ -237,7 +237,7 @@ async function loadOfficeWorkforce() {
   const list = document.createElement("div");
   list.id = "office-workforce-list";
   list.hidden = true;
-  list.style.cssText = "margin-top:9px;display:grid;gap:5px;max-height:25vh;overflow:auto";
+  list.style.cssText = "margin-top:9px;max-height:25vh;overflow:auto";
   const activeRows = [...employeeNames.entries()].map(([idx,name]) => {
     const task = employeeTasks.get(idx);
     const status = task?.status || "available";
