@@ -374,60 +374,116 @@ function renderGoogleTools(){
   ];
   return `<section class="google-tools-panel"><div class="section-heading"><div><span>GOOGLE AI TOOLKIT</span><h2>Alat AI pendukung ZORE AI</h2></div><span>MODE GRATIS / PREVIEW</span></div><p class="google-tools-intro">AI TOOL ASSISTANT memilih rekomendasi alat berdasarkan jabatan dan jenis pekerjaan. Koneksi Gemini Notebook menggunakan OAuth resmi; ZORE AI hanya meminta izin notebook, bukan kata sandi Google.</p><div class="google-tools-grid">${tools.map(t=>`<article class="google-tool-card"><span class="google-tool-tag">${esc(t.tag)}</span><h3>${esc(t.name)}</h3><p>${esc(t.desc)}</p><div class="google-tool-status">${esc(t.status)}</div><a href="${t.url}" target="_blank" rel="noopener noreferrer">${esc(t.action)} ↗</a></article>`).join("")}</div><div class="google-notebook-actions"><button type="button" class="primary" id="notebook-connect">${googleNotebookAccessToken?"Google Notebook terhubung":"Hubungkan Google Notebook (OAuth)"}</button><button type="button" class="secondary" id="notebook-sync">Kirim hasil gabungan terakhir ke Notebook</button><p class="google-tools-note">Sinkronisasi mengirim hasil final gabungan karyawan ke notebook milik akun Google yang Anda izinkan. Ini bukan akses baca otomatis ke seluruh isi Notebook; karyawan hanya boleh mengutip dokumen yang benar-benar tersedia dan berhasil dibaca.</p><p class="google-tools-note"><strong>Batasan saat ini:</strong> akses karyawan ke Notebook masih terbatas pada data internal dan hasil yang disinkronkan. Referensi gaya dari literatur satir klasik hanya boleh disebut jika dokumen/sumbernya benar-benar tersedia dan diperiksa. Sistem akan menandai sumber yang tidak dapat diakses sebagai belum terverifikasi.</p></div><p class="google-tools-note"><strong>Persiapan satu kali:</strong> Gemini Notebook API harus diaktifkan pada Google Cloud project yang dipakai OAuth ZORE AI, dan scope <code>https://www.googleapis.com/auth/notebook</code> harus diizinkan pada layar persetujuan Google. API gratis selama kuota Public Preview; bukan jaminan tanpa batas.</p></section>`;
 }
-const ZORE_IDEA_KEY="zoreInnovationIdeasV1";
-function loadInnovationIdeas(){
-  try{const rows=JSON.parse(localStorage.getItem(ZORE_IDEA_KEY)||"[]");return Array.isArray(rows)?rows:[];}catch{return [];}
-}
-function saveInnovationIdeas(rows){localStorage.setItem(ZORE_IDEA_KEY,JSON.stringify(rows.slice(0,80)));}
-function seedInnovationIdeas(){
-  const rows=loadInnovationIdeas();
-  if(rows.length)return rows;
-  const defaults=[
-    {id:"seed-1",title:"Pemeriksa website otomatis",category:"QA & Otomasi",description:"Jalankan pemeriksaan berkala untuk tautan rusak, tombol yang tidak merespons, tampilan ponsel, dan error JavaScript.",votes:2,status:"Usulan"},
-    {id:"seed-2",title:"Laboratorium prototipe fitur",category:"Pemrograman",description:"Ubah ide terpilih menjadi prototipe kecil, jalankan pengujian, lalu tampilkan demo sebelum diterapkan.",votes:1,status:"Usulan"},
-    {id:"seed-3",title:"Pusat ide kreatif karyawan",category:"Inovasi",description:"Kumpulkan ide lintas divisi, beri kritik yang membangun, skor dampak dan usaha, lalu pilih prioritas.",votes:3,status:"Usulan"}
-  ];
-  saveInnovationIdeas(defaults);return defaults;
-}
+let innovationIdeasCache=[];
+let innovationVotesCache=[];
+let innovationCommentsCache=[];
+let innovationUser=null;
+const innovationSeeds=[
+  {title:"Pemeriksa website otomatis",category:"QA & Otomasi",description:"Jalankan pemeriksaan berkala untuk tautan rusak, tombol yang tidak merespons, tampilan ponsel, dan error JavaScript."},
+  {title:"Laboratorium prototipe fitur",category:"Pemrograman",description:"Ubah ide terpilih menjadi prototipe kecil, jalankan pengujian, lalu tampilkan demo sebelum diterapkan."},
+  {title:"Pusat ide kreatif karyawan",category:"Inovasi",description:"Kumpulkan ide lintas divisi, beri kritik yang membangun, skor dampak dan usaha, lalu pilih prioritas."}
+];
 function renderInnovationLab(){
-  const ideas=seedInnovationIdeas().sort((a,b)=>b.votes-a.votes);
-  return `<section class="innovation-lab" id="innovation-lab">
-    <div class="section-heading"><div><span>ZORE AI · INNOVATION LAB</span><h2>Pusat ide dan inovasi</h2></div><span class="innovation-live">RUANG KOLABORASI</span></div>
-    <p class="innovation-intro">Kumpulkan gagasan, nilai manfaatnya, lalu ubah ide terpilih menjadi tugas nyata. Ide tersimpan pada perangkat/browser ini.</p>
+  return \`<section class="innovation-lab" id="innovation-lab">
+    <div class="section-heading"><div><span>ZORE AI · INNOVATION LAB</span><h2>Pusat ide dan inovasi</h2></div><span class="innovation-live">TERSINKRON SUPABASE</span></div>
+    <p class="innovation-intro">Ajukan gagasan, beri dukungan, diskusikan, dan tentukan prioritas bersama. Data tersimpan di Supabase untuk akun ZORE AI ini.</p>
     <form id="innovation-form" class="innovation-form">
       <label>Judul ide<input id="innovation-title" maxlength="100" required placeholder="Contoh: AI memeriksa website setiap hari"></label>
       <label>Divisi<select id="innovation-category"><option>Inovasi</option><option>Pemrograman</option><option>QA & Otomasi</option><option>UI/UX & Desain</option><option>Riset</option><option>Produksi Konten</option></select></label>
-      <label>Penjelasan singkat<textarea id="innovation-description" maxlength="700" rows="3" required placeholder="Masalah apa yang diselesaikan dan bagaimana cara kerjanya?"></textarea></label>
+      <label>Penjelasan singkat<textarea id="innovation-description" maxlength="1000" rows="3" required placeholder="Masalah apa yang diselesaikan dan bagaimana cara kerjanya?"></textarea></label>
       <button class="primary" type="submit">＋ Kirim ide</button>
     </form>
-    <div class="innovation-ideas" id="innovation-ideas">${ideas.map(idea=>`<article class="innovation-idea"><div class="innovation-idea-top"><span>${esc(idea.category)}</span><span class="innovation-state">${esc(idea.status||"Usulan")}</span></div><h3>${esc(idea.title)}</h3><p>${esc(idea.description)}</p><div class="innovation-idea-actions"><button type="button" data-idea-vote="${esc(idea.id)}">▲ Dukung (${Number(idea.votes)||0})</button><button type="button" data-idea-task="${esc(idea.id)}">Jadikan tugas</button></div></article>`).join("")||'<p class="empty-state">Belum ada ide. Jadilah yang pertama mengusulkan.</p>'}</div>
-    <p class="innovation-footnote">Catatan: ini adalah papan ide lokal, bukan diskusi AI otomatis. Karyawan AI belum menjalankan rapat atau mengirim usulan secara mandiri.</p>
-  </section>`;
+    <div class="innovation-ideas" id="innovation-ideas"><p class="empty-state">Memuat ide dari Supabase…</p></div>
+    <p class="innovation-footnote">Setiap akun dapat memberi satu dukungan per ide. Komentar dan status ide tersimpan bersama di database.</p>
+  </section>\`;
 }
-function refreshInnovationIdeas(){
+function renderInnovationIdeaCards(){
   const host=document.querySelector("#innovation-ideas");if(!host)return;
-  const ideas=loadInnovationIdeas().sort((a,b)=>b.votes-a.votes);
-  host.innerHTML=ideas.map(idea=>`<article class="innovation-idea"><div class="innovation-idea-top"><span>${esc(idea.category)}</span><span class="innovation-state">${esc(idea.status||"Usulan")}</span></div><h3>${esc(idea.title)}</h3><p>${esc(idea.description)}</p><div class="innovation-idea-actions"><button type="button" data-idea-vote="${esc(idea.id)}">▲ Dukung (${Number(idea.votes)||0})</button><button type="button" data-idea-task="${esc(idea.id)}">Jadikan tugas</button></div></article>`).join("")||'<p class="empty-state">Belum ada ide. Jadilah yang pertama mengusulkan.</p>';
+  const ideas=[...innovationIdeasCache].sort((a,b)=>(b.vote_count||0)-(a.vote_count||0));
+  host.innerHTML=ideas.map(idea=>{
+    const comments=innovationCommentsCache.filter(c=>c.idea_id===idea.id);
+    const voted=innovationVotesCache.some(v=>v.idea_id===idea.id&&v.voter_id===innovationUser?.id);
+    return \`<article class="innovation-idea">
+      <div class="innovation-idea-top"><span>\${esc(idea.category)}</span><span class="innovation-state">\${esc(idea.status||"Usulan")}</span></div>
+      <h3>\${esc(idea.title)}</h3><p>\${esc(idea.description)}</p>
+      <div class="innovation-idea-actions"><button type="button" data-idea-vote="\${idea.id}" \${voted?"disabled":""}>\${voted?"✓ Didukung":"▲ Dukung"} (\${idea.vote_count||0})</button>
+      <select aria-label="Status ide" data-idea-status="\${idea.id}"><option \${idea.status==="Usulan"?"selected":""}>Usulan</option><option \${idea.status==="Diprioritaskan"?"selected":""}>Diprioritaskan</option><option \${idea.status==="Dalam pengerjaan"?"selected":""}>Dalam pengerjaan</option><option \${idea.status==="Selesai"?"selected":""}>Selesai</option><option \${idea.status==="Ditolak"?"selected":""}>Ditolak</option></select>
+      <button type="button" data-idea-task="\${idea.id}">Jadikan tugas</button></div>
+      <div class="innovation-comments"><strong>Diskusi (\${comments.length})</strong>
+      \${comments.slice(-3).map(c=>\`<p><b>\${esc(c.author_label||"Anggota")}:</b> \${esc(c.body)}</p>\`).join("")}
+      <div class="innovation-comment-form"><input maxlength="700" data-idea-comment-input="\${idea.id}" placeholder="Tulis masukan…"><button type="button" data-idea-comment="\${idea.id}">Kirim</button></div></div>
+    </article>\`;
+  }).join("")||'<p class="empty-state">Belum ada ide. Kirim ide pertama tim.</p>';
+}
+async function refreshInnovationIdeas(){
+  const host=document.querySelector("#innovation-ideas");if(!host)return;
+  const {data:{user},error:userError}=await supabase.auth.getUser();
+  if(userError||!user){host.innerHTML='<p class="empty-state">Silakan masuk untuk melihat papan inovasi bersama.</p>';return;}
+  innovationUser=user;
+  const {data:ideas,error}=await supabase.from("office_innovation_ideas").select("id,owner_id,author_id,author_label,title,category,description,status,created_at").order("created_at",{ascending:false}).limit(80);
+  if(error){host.innerHTML='<p class="empty-state">Gagal memuat ide: '+esc(error.message)+'</p>';return;}
+  innovationIdeasCache=ideas||[];
+  if(!innovationIdeasCache.length){
+    const seeds=innovationSeeds.map(x=>({...x,owner_id:user.id,author_id:user.id,author_label:"ZORE AI"}));
+    const seeded=await supabase.from("office_innovation_ideas").insert(seeds).select("id,owner_id,author_id,author_label,title,category,description,status,created_at");
+    if(!seeded.error)innovationIdeasCache=seeded.data||[];
+  }
+  const ids=innovationIdeasCache.map(x=>x.id);
+  if(ids.length){
+    const [votes,comments]=await Promise.all([
+      supabase.from("office_innovation_votes").select("idea_id,voter_id").in("idea_id",ids),
+      supabase.from("office_innovation_comments").select("id,idea_id,author_label,body,created_at").in("idea_id",ids).order("created_at",{ascending:true})
+    ]);
+    innovationVotesCache=votes.data||[];
+    innovationCommentsCache=comments.data||[];
+    if(votes.error||comments.error)showNotice("Sebagian data diskusi belum dapat dimuat.","error");
+  }else{innovationVotesCache=[];innovationCommentsCache=[];}
+  innovationIdeasCache=innovationIdeasCache.map(idea=>({...idea,vote_count:innovationVotesCache.filter(v=>v.idea_id===idea.id).length}));
+  renderInnovationIdeaCards();
 }
 function bindInnovationLab(){
   const form=document.querySelector("#innovation-form");if(!form)return;
-  form.addEventListener("submit",event=>{
+  refreshInnovationIdeas();
+  form.addEventListener("submit",async event=>{
     event.preventDefault();
     const title=document.querySelector("#innovation-title").value.trim();
     const description=document.querySelector("#innovation-description").value.trim();
     if(!title||!description)return;
-    const ideas=loadInnovationIdeas();
-    ideas.unshift({id:"idea-"+Date.now(),title,description,category:document.querySelector("#innovation-category").value,votes:0,status:"Usulan"});
-    saveInnovationIdeas(ideas);form.reset();refreshInnovationIdeas();showNotice("Ide tersimpan di papan inovasi perangkat ini.","success");
+    const {data:{user}}=await supabase.auth.getUser();
+    if(!user){showNotice("Silakan masuk kembali untuk mengirim ide.","error");return;}
+    const {data,error}=await supabase.from("office_innovation_ideas").insert({owner_id:user.id,author_id:user.id,author_label:user.email||"Anggota ZORE AI",title,category:document.querySelector("#innovation-category").value,description}).select().single();
+    if(error){showNotice("Gagal menyimpan ide: "+error.message,"error");return;}
+    form.reset();await refreshInnovationIdeas();showNotice("Ide berhasil dibagikan ke papan inovasi.","success");
   });
-  document.querySelector("#innovation-ideas")?.addEventListener("click",event=>{
+  document.querySelector("#innovation-ideas")?.addEventListener("click",async event=>{
     const vote=event.target.closest("[data-idea-vote]");
-    if(vote){const ideas=loadInnovationIdeas();const item=ideas.find(x=>x.id===vote.dataset.ideaVote);if(item){item.votes=(Number(item.votes)||0)+1;saveInnovationIdeas(ideas);refreshInnovationIdeas();}return;}
-    const task=event.target.closest("[data-idea-task]");
-    if(task){const idea=loadInnovationIdeas().find(x=>x.id===task.dataset.ideaTask);if(!idea)return;
-      const title=document.querySelector("#task-title"),instructions=document.querySelector("#task-instructions");
-      if(title&&instructions){title.value=idea.title;instructions.value="IDE INOVASI: "+idea.title+"\\nDIVISI: "+idea.category+"\\nTUJUAN DAN DESKRIPSI: "+idea.description+"\\n\\nBuat rencana implementasi bertahap, prototipe yang aman, kriteria pengujian, risiko, dan rekomendasi. Jangan mengubah produksi sebelum mendapat persetujuan pemilik.";document.querySelector("#task-panel")?.scrollIntoView({behavior:"smooth",block:"start"});title.focus({preventScroll:true});}
+    if(vote){
+      const {data:{user}}=await supabase.auth.getUser();if(!user)return;
+      const idea=vote.dataset.ideaVote;
+      const {error}=await supabase.from("office_innovation_votes").insert({idea_id:idea,owner_id:user.id,voter_id:user.id});
+      if(error&&error.code!=="23505")showNotice("Gagal memberi dukungan: "+error.message,"error");
+      await refreshInnovationIdeas();return;
     }
+    const comment=event.target.closest("[data-idea-comment]");
+    if(comment){
+      const {data:{user}}=await supabase.auth.getUser();if(!user)return;
+      const idea=comment.dataset.ideaComment;
+      const field=document.querySelector('[data-idea-comment-input="'+idea+'"]');
+      const body=field?.value.trim();if(!body)return;
+      const {error}=await supabase.from("office_innovation_comments").insert({idea_id:idea,owner_id:user.id,author_id:user.id,author_label:user.email||"Anggota ZORE AI",body});
+      if(error){showNotice("Gagal mengirim komentar: "+error.message,"error");return;}
+      await refreshInnovationIdeas();return;
+    }
+    const task=event.target.closest("[data-idea-task]");
+    if(task){const idea=innovationIdeasCache.find(x=>x.id===task.dataset.ideaTask);if(!idea)return;
+      const title=document.querySelector("#task-title"),instructions=document.querySelector("#task-instructions");
+      if(title&&instructions){title.value=idea.title;instructions.value="IDE INOVASI: "+idea.title+"\nDIVISI: "+idea.category+"\nTUJUAN DAN DESKRIPSI: "+idea.description+"\n\nBuat rencana implementasi bertahap, prototipe yang aman, kriteria pengujian, risiko, dan rekomendasi. Jangan mengubah produksi sebelum mendapat persetujuan pemilik.";document.querySelector("#task-panel")?.scrollIntoView({behavior:"smooth",block:"start"});title.focus({preventScroll:true});}
+    }
+  });
+  document.querySelector("#innovation-ideas")?.addEventListener("change",async event=>{
+    const select=event.target.closest("[data-idea-status]");if(!select)return;
+    const {error}=await supabase.from("office_innovation_ideas").update({status:select.value,updated_at:new Date().toISOString()}).eq("id",select.dataset.ideaStatus);
+    if(error)showNotice("Gagal memperbarui status: "+error.message,"error");else await refreshInnovationIdeas();
   });
 }
 function renderWorkspace(){
