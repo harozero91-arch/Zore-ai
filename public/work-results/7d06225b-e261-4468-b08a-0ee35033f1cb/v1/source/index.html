@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZORE AI - Animasi Bola Memantul 4 Detik</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background: linear-gradient(135deg, #0b0f19, #1a233a);
+            color: #ffffff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+        .container {
+            text-align: center;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+            backdrop-filter: blur(4px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+        canvas {
+            background: #050811;
+            border-radius: 8px;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.8);
+            display: block;
+            margin: 0 auto 15px auto;
+        }
+        .info {
+            font-size: 14px;
+            color: #94a3b8;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>ZORE AI - Simulasi Animasi 2D (4 Detik)</h2>
+        <canvas id="animCanvas" width="1280" height="720" style="width: 640px; height: 360px;"></canvas>
+        <div class="info">Resolusi Asli: 1280x720 | 24 FPS | Spesialis: Fajar Nugroho & Nadia Pratama</div>
+    </div>
+    <script>
+        const canvas = document.getElementById('animCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let startTime = null;
+        const duration = 4000; // 4 detik
+
+        function drawScene(progress) {
+            // Latar belakang gradasi biru tua
+            let grad = ctx.createLinearGradient(0, 0, 0, 720);
+            grad.addColorStop(0, '#0a0f1d');
+            grad.addColorStop(1, '#1b2a4a');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, 1280, 720);
+
+            // Lantai studio
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 620, 1280, 100);
+
+            // Fisika bola memantul (3 kali dalam 4 detik)
+            let t = (progress % 1) * 3; // 3 pantulan
+            let bouncePhase = t % 1;
+            let yPos = 620 - Math.abs(Math.sin(bouncePhase * Math.PI)) * 350 - 40;
+            let xPos = 200 + (progress * 880);
+
+            // Bayangan bola
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+            ctx.beginPath();
+            let shadowScale = 1 - ((620 - yPos) / 400);
+            ctx.ellipse(xPos, 625, 40 * shadowScale, 10 * shadowScale, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Bola biru glossy
+            let ballGrad = ctx.createRadialGradient(xPos - 10, yPos - 10, 5, xPos, yPos, 40);
+            ballGrad.addColorStop(0, '#60a5fa');
+            ballGrad.addColorStop(1, '#1d4ed8');
+            ctx.fillStyle = ballGrad;
+            ctx.beginPath();
+            ctx.arc(xPos, yPos, 40, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Kemunculan Teks ZORE AI di akhir
+            if (progress > 0.7) {
+                let alpha = (progress - 0.7) / 0.3;
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                ctx.font = 'bold 72px sans-serif';
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'center';
+                ctx.shadowColor = '#3b82f6';
+                ctx.shadowBlur = 20;
+                ctx.fillText('ZORE AI', 640, 200);
+                ctx.restore();
+            }
+        }
+
+        function animate(timestamp) {
+            if (!startTime) startTime = timestamp;
+            let elapsed = timestamp - startTime;
+            let progress = (elapsed % duration) / duration;
+            
+            drawScene(progress);
+            requestAnimationFrame(animate);
+        }
+
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>
