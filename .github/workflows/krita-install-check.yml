@@ -20,7 +20,33 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y krita
-      - name: Verify Krita installation
+      - name: Verify Krita installation and headless SVG export
+        env:
+          QT_QPA_PLATFORM: offscreen
         run: |
+          set -euo pipefail
           command -v krita
-          QT_QPA_PLATFORM=offscreen krita --version
+          krita --version
+          mkdir -p /tmp/krita-check
+          cat > /tmp/krita-check/test.svg <<'SVG'
+          <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+            <defs><linearGradient id="g"><stop offset="0" stop-color="#102040"/><stop offset="1" stop-color="#1688ff"/></linearGradient></defs>
+            <rect width="1280" height="720" fill="url(#g)"/>
+            <circle cx="640" cy="360" r="140" fill="#ffffff"/>
+            <text x="640" y="560" text-anchor="middle" font-size="64" fill="#ffffff">ZORE AI KRITA TEST</text>
+          </svg>
+          SVG
+          krita --nosplash --export --export-filename /tmp/krita-check/test.png /tmp/krita-check/test.svg
+          test -s /tmp/krita-check/test.png
+          python3 - <<'PY'
+          import struct
+          from pathlib import Path
+          p = Path("/tmp/krita-check/test.png")
+          data = p.read_bytes()
+          if data[:8] != b"\\x89PNG\\r\\n\\x1a\\n":
+              raise SystemExit("Krita output is not a valid PNG")
+          width, height = struct.unpack(">II", data[16:24])
+          if (width, height) != (1280, 720):
+              raise SystemExit(f"Unexpected dimensions: {width}x{height}")
+          print(f"KRITA_HEADLESS_EXPORT_PASS {width}x{height} {p.stat().st_size} bytes")
+          PY
