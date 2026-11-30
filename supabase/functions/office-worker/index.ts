@@ -248,6 +248,21 @@ async function startPipeline(t: Task, manager: Employee, staff: Employee[], work
     if (!assigned) return stage;
     return { ...stage, employee_idx: assigned.idx };
   });
+  // Pusat Ide & Inovasi terintegrasi: tugas kreatif otomatis dimulai dengan Fajar (idx 8).
+  // Hasil riset/ide menjadi konteks tahap spesialis berikutnya, bukan formulir/manual entry.
+  const autoIdeationTask = /storyboard|animasi|animation|video|film|konten|content|iklan|campaign|branding|desain|design|ilustrasi|illustration|karakter|character|visual|konsep kreatif|creative|reels|tiktok|youtube|produk kreatif/i.test(t.title + ' ' + t.instructions);
+  if (autoIdeationTask) {
+    const managerStage = plan.stages[plan.stages.length - 1];
+    const existingFajar = plan.stages.find((stage: any) => Number(stage.employee_idx) === 8);
+    const fajarStage = {
+      employee_idx: 8,
+      title: 'Riset, pusat ide & inovasi — Fajar Nugroho',
+      instructions: 'Jalankan tahap ideasi secara langsung berdasarkan tugas pemilik. Cari referensi/tren dengan pencarian internet gratis bila tersedia; cantumkan URL yang benar-benar berhasil dibuka dan pisahkan fakta dari inspirasi. Buat minimal 5 ide yang berbeda, masing-masing berisi premis/solusi, keunikan, manfaat, risiko, tingkat usaha, dan relevansi dengan brief. Beri skor dampak, kreativitas, dan kelayakan; pilih satu rekomendasi utama serta dua alternatif. Ubah rekomendasi utama menjadi creative brief/arah kerja konkret yang dapat langsung dipakai spesialis berikutnya. Jangan meminta pemilik mengisi ide secara manual, jangan mengarang sumber, dan jangan mengklaim pencarian web berhasil bila diblokir. Serahkan semua ide dan rekomendasi terpilih sebagai hasil tahap ini.'
+    };
+    const specialists = plan.stages.slice(0, -1).filter((stage: any) => Number(stage.employee_idx) !== 8);
+    if (existingFajar) fajarStage.instructions += '\\n\\nCatatan peran: gabungkan riset dan ideasi yang sudah direncanakan; jangan menghilangkan kebutuhan teknis spesialis lain.';
+    plan.stages = [fajarStage, ...specialists].slice(0, 5).concat(managerStage);
+  }
   // Rebuild the handoff chain with an explicit deliverable contract at every stage.
   plan.stages = plan.stages.map((stage: any, index: number) => index === plan.stages.length - 1 ? stage : ({
     ...stage,
@@ -921,7 +936,30 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
         if (out.inisiatif) mindUpdate.initiative = out.inisiatif.slice(0, 1000);
         if (out.refleksi_diri) mindUpdate.last_reflection = out.refleksi_diri.slice(0, 1000);
         if (out.target_berikutnya) mindUpdate.current_goal = out.target_berikutnya.slice(0, 500);
-        if (Object.keys(mindUpdate).length > 1) {
+        // Simpan hasil pusat ide secara otomatis untuk tugas kreatif tahap pertama.
+      // Tabel ini menjadi arsip ide yang terhubung langsung ke tugas Fajar.
+      const autoIdeaTask = emp.idx === 8 && t.stage_order === 0 &&
+        /storyboard|animasi|animation|video|film|konten|content|iklan|campaign|branding|desain|design|ilustrasi|illustration|karakter|character|visual|konsep kreatif|creative|reels|tiktok|youtube|produk kreatif/i.test(t.title + ' ' + t.instructions);
+      if (autoIdeaTask && String(out.hasil || '').trim().length >= 3) {
+        const { data: existingIdea, error: ideaLookupError } = await db.from('office_innovation_ideas')
+          .select('id').eq('owner_id', t.owner_id).eq('linked_task_id', t.id).maybeSingle();
+        if (ideaLookupError) throw new Error('Pusat ide gagal memeriksa arsip ide: ' + ideaLookupError.message);
+        const ideaRecord = {
+          owner_id: t.owner_id, author_id: t.owner_id, author_label: emp.name,
+          title: ('Ide & inovasi: ' + t.title).slice(0, 100),
+          category: 'Ide & Inovasi', description: String(out.hasil).trim().slice(0, 1000),
+          status: 'Diprioritaskan', linked_task_id: t.id, updated_at: new Date().toISOString()
+        };
+        const ideaWrite = existingIdea
+          ? await db.from('office_innovation_ideas').update(ideaRecord).eq('id', existingIdea.id).eq('owner_id', t.owner_id)
+          : await db.from('office_innovation_ideas').insert(ideaRecord);
+        if (ideaWrite.error) throw new Error('Pusat ide gagal menyimpan hasil Fajar: ' + ideaWrite.error.message);
+        await db.from('office_activity').insert({
+          owner_id: t.owner_id, employee_idx: 8, task_id: t.id, kind: 'innovation_idea_saved',
+          message: 'Fajar menyimpan hasil riset dan ide otomatis ke Pusat Ide & Inovasi untuk tugas: ' + t.title
+        });
+      }
+      if (Object.keys(mindUpdate).length > 1) {
           const { error: mindError } = await db.from('office_employee_minds').update(mindUpdate).eq('owner_id', t.owner_id).eq('employee_idx', t.employee_idx);
           if (mindError) throw mindError;
         }
