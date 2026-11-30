@@ -2,6 +2,8 @@
 
 ## Decision
 
+> **Detailed inventory and migration gate:** See [OPENBOT_INTEGRATION_INVENTORY_AND_MIGRATION_PLAN.md](./OPENBOT_INTEGRATION_INVENTORY_AND_MIGRATION_PLAN.md) for the live 28-table inventory, repository components, security findings, adapter boundaries, and staged migration/rollback plan. This plan authorizes documentation only; it does not authorize production schema or data changes.
+
 Use CopilotKit OpenBot as an architectural reference, not as a drop-in replacement for ZORE AI.
 
 - Keep the existing ZORE AI application, virtual office, employee-character system, Supabase integration, and Vercel deployment.
