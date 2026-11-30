@@ -15,9 +15,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: zore-output-contract-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   output-contract:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v4

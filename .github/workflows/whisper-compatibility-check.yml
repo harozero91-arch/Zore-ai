@@ -5,9 +5,17 @@ on:
     paths:
       - ".github/workflows/whisper-compatibility-check.yml"
       - ".github/workflows/employee-video-production-worker.yml"
+  pull_request:
+    paths:
+      - ".github/workflows/whisper-compatibility-check.yml"
+      - ".github/workflows/employee-video-production-worker.yml"
   workflow_dispatch:
 permissions:
   contents: read
+
+concurrency:
+  group: zore-whisper-check-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
 jobs:
   whisper-smoke-test:
     runs-on: ubuntu-24.04

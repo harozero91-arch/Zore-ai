@@ -6,10 +6,18 @@ on:
     paths:
       - ".github/workflows/employee-video-production-worker.yml"
       - ".github/workflows/zore-media-toolchain-check.yml"
+  pull_request:
+    paths:
+      - ".github/workflows/employee-video-production-worker.yml"
+      - ".github/workflows/zore-media-toolchain-check.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: zore-media-tools-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   verify-media-tools:

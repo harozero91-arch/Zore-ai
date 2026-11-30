@@ -7,9 +7,16 @@ on:
       - main
     paths:
       - ".github/workflows/krita-install-check.yml"
+  pull_request:
+    paths:
+      - ".github/workflows/krita-install-check.yml"
 
 permissions:
   contents: read
+
+concurrency:
+  group: zore-krita-check-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   verify-krita:
