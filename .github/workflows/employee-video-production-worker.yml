@@ -80,6 +80,11 @@ jobs:
           command -v ffprobe >/dev/null
           command -v HandBrakeCLI >/dev/null
 
+      - name: TEST EKSTRAKSI BUNDLE CODE-TO-MP4
+        run: |
+          set -euo pipefail
+          python3 -m unittest scripts/test_video_bundle.py
+
       - name: Prepare task metadata and production script
         env:
           TASK_NAME: ${{ inputs.task_name }}
@@ -476,10 +481,11 @@ jobs:
               for name in ["voice-script.json", "dubbing-report.json"]:
                   p = out / name
                   if p.is_file(): z.write(p, arcname=name)
-              assets = out / "assets"
-              if assets.exists():
-                  for p in assets.rglob("*"):
-                      if p.is_file(): z.write(p, arcname=str(p.relative_to(out)))
+              for folder in ("assets", "video-source"):
+                  assets = out / folder
+                  if assets.exists():
+                      for p in assets.rglob("*"):
+                          if p.is_file(): z.write(p, arcname=str(p.relative_to(out)))
           print(f"Encoded {expected} frames to {mp4} and project package {project}")
           PY
 
