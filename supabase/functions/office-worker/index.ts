@@ -829,14 +829,6 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
       ? JSON.stringify({ hasil:'Uji teknis produksi MP4 2D. Brief visual dan target durasi diteruskan ke worker render otomatis.', laporan:'Menjalankan smoke test pipeline Pillow + FFmpeg + FFprobe; belum selesai sampai file MP4 lolos validasi.', kendala:[], files:[] })
       : await askGemini(system, enrichedPrompt, emp, useGoogleResearch);
     const out = parseOutput(rawOutput);
-    if (freeResearch) {
-      const citations = freeResearch.results.map((item, index) => (index + 1) + '. [' + item.title + '](' + item.url + ')').join('\\n');
-      out.hasil += '\\n\\n## SUMBER RISET INTERNET GRATIS\\nKueri: ' + freeResearch.query + '\\n' + citations + '\\nSumber dikumpulkan melalui pencarian web gratis; klaim faktual tetap perlu diverifikasi sebelum dipakai.';
-      out.laporan = [out.laporan, 'Fajar menggunakan pencarian internet gratis dan mencantumkan ' + freeResearch.results.length + ' sumber.'].filter(Boolean).join(' ');
-    } else if (freeResearchError) {
-      out.kendala.push('Riset internet tidak berhasil: ' + freeResearchError);
-      out.laporan = [out.laporan, 'Riset internet tidak dapat diverifikasi; hasil tidak boleh mengklaim pencarian web berhasil.'].filter(Boolean).join(' ');
-    }
     if (scriptCreative && out.hasil.trim().length < 1000) {
       const expansionRaw = await askGemini(system, prompt + "\n\nPERBAIKAN WAJIB: Jawaban sebelumnya terlalu pendek dan hanya berupa ringkasan. Tulis ulang FIELD hasil sebagai deliverable lengkap sesuai peran tahap ini. Jangan menyatakan pekerjaan telah dibuat tanpa menampilkan isinya. Pertahankan catatan sumber Google Search yang sudah diterima dan jangan mengarang sumber baru. Ide: tampilkan 5 konsep penuh. Naskah: tampilkan seluruh adegan, timecode, aksi, dialog, audio, transisi, dan penutup. Kritik: tampilkan catatan konkret per adegan. Revisi: tampilkan naskah revisi lengkap. Hasil minimal 1000 karakter. Field laporan tetap ringkas. Balas JSON valid sesuai skema.", emp, useGoogleResearch);
       const expanded = parseOutput(expansionRaw);
@@ -900,6 +892,14 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
         out.hasil += '\n\n# LAMPIRAN LENGKAP HASIL KERJA SELURUH KARYAWAN\n\n' + previous;
       }
       out.laporan = [out.laporan, 'Lampiran lengkap seluruh hasil tahap sebelumnya disertakan tanpa menghilangkan naskah dan kontribusi tiap karyawan.'].filter(Boolean).join(' ');
+    }
+    if (freeResearch) {
+      const citations = freeResearch.results.map((item, index) => (index + 1) + '. [' + item.title + '](' + item.url + ')').join('\\n');
+      out.hasil += '\\n\\n## SUMBER RISET INTERNET GRATIS\\nKueri: ' + freeResearch.query + '\\n' + citations + '\\nSumber dikumpulkan melalui pencarian web gratis; klaim faktual tetap perlu diverifikasi sebelum dipakai.';
+      out.laporan = [out.laporan, 'Fajar menggunakan pencarian internet gratis dan mencantumkan ' + freeResearch.results.length + ' sumber.'].filter(Boolean).join(' ');
+    } else if (freeResearchError) {
+      out.kendala.push('Riset internet tidak berhasil: ' + freeResearchError);
+      out.laporan = [out.laporan, 'Riset internet tidak dapat diverifikasi; hasil tidak boleh mengklaim pencarian web berhasil.'].filter(Boolean).join(' ');
     }
     const qaOnlyTask = /chrome devtools|browser qa|qa browser|uji browser|tes browser|uji website|tes website|audit website|cek website|debug website/i.test(t.title + ' ' + t.instructions);
     const codeTask = !qaOnlyTask && /\bwebsite\b|\bweb app\b|\bhtml\b|\bcss\b|\bjavascript\b|\bcoding\b|\bsource code\b|\bprogram\b|\bdashboard\b|\baplikasi\b|\bsoftware\b|\bbuild\b/i.test(t.title + ' ' + t.instructions);
