@@ -1,31 +1,37 @@
 import { assertEquals } from "jsr:@std/assert@1";
 import { buildRequestSpec, requestSpecFor } from "./output-contract.ts";
 
-Deno.test("explicit MP4 request becomes a source-code ZIP package", () => {
+Deno.test("MP4 request produces source-code output, not an automatic ZIP", () => {
   const spec = buildRequestSpec({ title: "Video profil perusahaan", instructions: "Ekspor hasil akhir sebagai MP4." });
-  assertEquals(spec.requested_format, "zip");
-  assertEquals(spec.product_type, "paket source code");
-  assertEquals(spec.primary_extension, "zip");
-  assertEquals(spec.primary_content_type, "application/zip");
-  assertEquals(spec.final_filename.endsWith(".zip"), true);
+  assertEquals(spec.requested_format, "auto");
+  assertEquals(spec.product_type, "kode sumber");
+  assertEquals(spec.primary_extension, "md");
+  assertEquals(spec.primary_content_type, "text/markdown");
 });
 
-Deno.test("explicit GIF animation request becomes a source-code ZIP package", () => {
+Deno.test("GIF animation request produces source-code output, not an automatic ZIP", () => {
   const spec = buildRequestSpec({ title: "Animasi logo", instructions: "Simpan hasil sebagai animasi.gif." });
-  assertEquals(spec.requested_format, "zip");
-  assertEquals(spec.primary_extension, "zip");
-  assertEquals(spec.primary_content_type, "application/zip");
+  assertEquals(spec.requested_format, "auto");
+  assertEquals(spec.primary_extension, "md");
+  assertEquals(spec.primary_content_type, "text/markdown");
 });
 
-Deno.test("video and animation requests without extension select source ZIP", () => {
+Deno.test("video and animation requests without extension use source files", () => {
   for (const title of ["Pembuatan video animasi", "Buat film pendek", "Buat animasi 2D", "Buat model 3D bergerak"]) {
     const spec = buildRequestSpec({ title, instructions: "Serahkan kode sumber lengkap." });
-    assertEquals(spec.requested_format, "zip");
-    assertEquals(spec.primary_content_type, "application/zip");
+    assertEquals(spec.requested_format, "auto");
+    assertEquals(spec.product_type, "kode sumber");
+    assertEquals(spec.primary_content_type, "text/markdown");
   }
 });
 
-Deno.test("application request selects ZIP archive", () => {
+Deno.test("application request does not require ZIP unless explicitly requested", () => {
+  const spec = buildRequestSpec({ title: "Buat aplikasi inventaris", instructions: "Serahkan source code." });
+  assertEquals(spec.requested_format, "auto");
+  assertEquals(spec.primary_content_type, "text/markdown");
+});
+
+Deno.test("explicit ZIP request remains ZIP", () => {
   const spec = buildRequestSpec({ title: "Buat aplikasi inventaris", instructions: "Serahkan source code dalam ZIP." });
   assertEquals(spec.requested_format, "zip");
   assertEquals(spec.primary_content_type, "application/zip");
@@ -49,7 +55,7 @@ Deno.test("audio request selects WAV when specified", () => {
   assertEquals(spec.primary_content_type, "audio/wav");
 });
 
-Deno.test("legacy stored MP4 handoff is normalized to source ZIP", () => {
+Deno.test("legacy stored MP4 handoff is migrated to source files", () => {
   const spec = requestSpecFor({
     title: "Video iklan lama",
     instructions: "Hasilkan MP4",
@@ -62,29 +68,46 @@ Deno.test("legacy stored MP4 handoff is normalized to source ZIP", () => {
       final_filename: "iklan-lama.mp4"
     })
   });
-  assertEquals(spec.requested_format, "zip");
-  assertEquals(spec.product_type, "paket source code");
-  assertEquals(spec.primary_extension, "zip");
-  assertEquals(spec.primary_content_type, "application/zip");
-  assertEquals(spec.final_filename, "iklan-lama.zip");
+  assertEquals(spec.requested_format, "auto");
+  assertEquals(spec.product_type, "kode sumber");
+  assertEquals(spec.primary_extension, "md");
+  assertEquals(spec.primary_content_type, "text/markdown");
+  assertEquals(spec.final_filename, "video-iklan-lama.md");
 });
 
-Deno.test("legacy stored GIF handoff is normalized to source ZIP", () => {
+Deno.test("legacy inferred ZIP handoff for video is migrated, but explicit ZIP stays", () => {
   const spec = requestSpecFor({
-    title: "Animasi logo lama",
-    instructions: "Hasilkan GIF",
+    title: "Video iklan lama",
+    instructions: "Hasilkan video",
     handoff_context: JSON.stringify({
       schema_version: 1,
-      requested_format: "gif",
-      product_type: "animation",
-      primary_extension: "gif",
-      primary_content_type: "image/gif",
-      final_filename: "logo.gif"
+      original_title: "Video iklan lama",
+      original_instructions: "Hasilkan video",
+      requested_format: "zip",
+      product_type: "paket source code",
+      primary_extension: "zip",
+      primary_content_type: "application/zip",
+      final_filename: "video-iklan-lama.zip"
+    })
+  });
+  assertEquals(spec.requested_format, "auto");
+  assertEquals(spec.primary_extension, "md");
+});
+
+Deno.test("explicit ZIP is preserved in a stored handoff", () => {
+  const spec = requestSpecFor({
+    title: "Aplikasi inventaris",
+    instructions: "Buat ZIP",
+    handoff_context: JSON.stringify({
+      schema_version: 1,
+      original_title: "Aplikasi inventaris",
+      original_instructions: "Buat ZIP",
+      requested_format: "zip",
+      primary_extension: "zip",
+      primary_content_type: "application/zip",
+      final_filename: "aplikasi.zip"
     })
   });
   assertEquals(spec.requested_format, "zip");
-  assertEquals(spec.product_type, "paket source code");
   assertEquals(spec.primary_extension, "zip");
-  assertEquals(spec.primary_content_type, "application/zip");
-  assertEquals(spec.final_filename, "logo.zip");
 });
