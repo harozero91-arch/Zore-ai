@@ -44,6 +44,8 @@ Two projects are connected to the account; they must not be confused:
 
 The ZORE AI office project already has the main records needed for an initial governed workflow:
 
+A code audit also identified and patched one worker-profile mismatch on this branch: the office worker loaded each employee's enabled flag and configured model but previously used a hard-coded Gemini model list for every request, and the manager/orchestrator path could run before the specialist-only disabled-profile check. The worker now stops when the assigned employee's AI profile is disabled, refuses non-Gemini providers until a real adapter exists, and uses only the explicitly supported Gemini model allowlist with the profile's selected model first. This avoids silently switching a configured provider/model. Current live profiles for all 12 employees are enabled and configured as provider `gemini`, model `gemini-3.8-flash`.
+
 - `office_tasks`: employee assignment, task instructions, status, progress, attempt count, dependency, chain, and handoff context.
 - `office_task_chains`: groups sequential work into a chain.
 - `office_activity`: employee/task activity timeline.
@@ -56,6 +58,15 @@ The ZORE AI office project already has the main records needed for an initial go
 Important observation: `office_tasks.progress_kind` allows both `simulated` and `ai_generated`. The UI must label these honestly. Simulated progress is not proof that an AI agent executed a real task. The workflow should use persisted AI-generated activity and actual artifact/build records before reporting work as completed.
 
 All 28 tables in the ZORE AI project reported RLS enabled, but this inventory did not inspect every policy definition or prove that the policies are correct. Policy-level security review remains required before granting agents additional write access.
+
+Security review of the live policy/function definitions found:
+- Owner-facing SELECT policies on office tasks, employees, activity, reports, results, artifacts, minds, and AI profiles are scoped by `owner_id = auth.uid()`.
+- Direct owner mutations are deliberately narrow in the inspected tables: tasks have owner-scoped insert/update/delete; AI profiles and employee minds have owner-scoped insert/update. Reports, activity, results, artifacts, and employee roster are read-only to authenticated users in the inspected policy set; service-role workers write these records.
+- `office_review_task` is authenticated and checks `auth.uid()` against the task owner. `office_complete_task`, `office_claim_tasks`, `office_fail_task`, `office_start_task_chain`, and `office_worker_authorized` were granted only to service_role/postgres in the inspected function privileges.
+- `office_claim_tasks` marks claimed work as `progress_kind='simulated'` while it is being processed; successful completion changes it to `ai_generated`. The dashboard should not interpret the initial 5% claim progress as completed AI work.
+- Approval checks verify the current version's real Storage object and associated artifact metadata for production stages; stage 0 is treated as plan approval.
+
+This was a read-only inspection of current policies and function definitions, not a full penetration test. Storage policies, all other RPCs, triggers, and application-level authorization still need review.
 
 ## OpenBot patterns to adopt
 
