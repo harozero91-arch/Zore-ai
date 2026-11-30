@@ -536,9 +536,9 @@ async function dispatchVideoProductionTask(t: Task, emp: Employee, designBrief: 
   // menyebut jabatan "2D Animator"; teks konteks itu tidak boleh mengubah permintaan 3D.
   const ownerTaskText = (t.title + ' ' + t.instructions).toLowerCase();
   const taskText = (ownerTaskText + ' ' + designBrief).toLowerCase();
-  const requests3D = /\\b3d\\b|\\bblender\\b|tiga dimensi|animasi tiga dimensi|model(?:ing)? 3d/.test(ownerTaskText);
-  const requests2D = /\\b2d\\b|dua dimensi|2 dimensi/.test(ownerTaskText);
-  const requestsKrita = /\\bkrita\\b|ilustrasi digital|digital painting|lukisan digital|gambar vektor berurutan/.test(ownerTaskText);
+  const requests3D = /\b3d\b|\bblender\b|tiga dimensi|animasi tiga dimensi|model(?:ing)? 3d/.test(ownerTaskText);
+  const requests2D = /\b2d\b|dua dimensi|2 dimensi/.test(ownerTaskText);
+  const requestsKrita = /\bkrita\b|ilustrasi digital|digital painting|lukisan digital|gambar vektor berurutan/.test(ownerTaskText);
   // Permintaan 3D eksplisit menang atas penyebutan 2D yang hanya ada di designBrief.
   const engine = requests3D ? 'blender' : requests2D ? (requestsKrita ? 'krita' : 'pillow') : (requestsKrita ? 'krita' : 'pillow');
   const durationMatch = taskText.match(/(\d{1,3})\s*(?:detik|seconds?|secs?)/);
