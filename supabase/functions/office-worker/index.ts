@@ -679,7 +679,7 @@ Kembalikan field technical_report sebagai objek JSON valid, bukan string. Field 
 Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalankan, tulis not_run. Jika file kode dibuat, cantumkan path dan bahasa. Laporan ini akan dibaca otomatis oleh karyawan berikutnya; gunakan nama file dan langkah serah-terima yang jelas. Field files tetap berisi file nyata seperti biasa. `;
     const qaOnlyTask = /chrome devtools|browser qa|qa browser|uji browser|tes browser|uji website|tes website|audit website|cek website|debug website/i.test(t.title + ' ' + t.instructions);
     const storyboardSourceTask = emp.idx === 3 && /storyboard|shot.?list|papan cerita|panel adegan/i.test(t.title + ' ' + t.instructions);
-    const expectsSourceFiles = !qaOnlyTask && /\bwebsite\b|\bweb app\b|\bhtml\b|\bcss\b|\bjavascript\b|\bcoding\b|\bsource code\b|\bprogram\b|\bdashboard\b|\baplikasi\b|\bsoftware\b|\bbuild\b/i.test(t.title + ' ' + t.instructions);
+    const expectsSourceFiles = !qaOnlyTask && /\bwebsite\b|\bweb app\b|\bhtml\b|\bcss\b|\bjavascript\b|\bcoding\b|\bsource code\b|\bprogram\b|\bdashboard\b|\baplikasi\b|\bsoftware\b|\bbuild\b|\bblender\b|\bpython\b|\bsvg\b|\bcharacter sheet\b|\bcharacter design\b|\benvironment\b|\bblueprint\b|\b3d asset\b|\basset source\b/i.test(t.title + ' ' + t.instructions);
     const sourceFileContract = storyboardSourceTask
       ? `\n\nKONTRAK FILE STORYBOARD WAJIB: Field files TIDAK BOLEH kosong. Serahkan minimal satu file nyata storyboard.svg dengan content_type image/svg+xml dan content berisi SVG mandiri lengkap (viewBox, panel storyboard tersusun, label scene/panel, framing kamera, komposisi, karakter/objek, arah gerak, serta catatan visual). Jangan hanya menulis spesifikasi dalam field hasil. Field hasil tetap memuat rincian lengkap setiap scene: durasi, shot size, angle, blocking, pose/ekspresi, aksi, gerak kamera, dialog/SFX, transisi, continuity, dan prompt visual. Balas JSON valid dengan files:[{path,content,content_type}]. SVG adalah source editable, bukan gambar hasil render.`
       : expectsSourceFiles
@@ -786,7 +786,39 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
       out.kendala.push('Riset internet tidak berhasil: ' + freeResearchError);
       out.laporan = [out.laporan, 'Riset internet tidak dapat diverifikasi; hasil tidak boleh mengklaim pencarian web berhasil.'].filter(Boolean).join(' ');
     }
-    const codeTask = expectsSourceFiles;
+    // Validate source assets and honesty of stage status before any task can be marked complete.
+    const isSourceTask = expectsSourceFiles || storyboardSourceTask;
+    out.files = (out.files || []).map((file:any) => {
+      if (typeof file?.content !== 'string' || !/\.svg$/i.test(String(file.path || ''))) return file;
+      return { ...file, content: file.content.replace(/#(?:22c55e|00ff66|00ffff|00ffcc)/gi, '#00FFCC') };
+    });
+    const sourceValidationErrors: string[] = [];
+    if (isSourceTask && !out.files.length) sourceValidationErrors.push('Tidak ada source file nyata.');
+    for (const file of out.files) {
+      const path = String(file?.path || '');
+      const content = typeof file?.content === 'string' ? file.content : '';
+      if (!path || !content.trim()) { sourceValidationErrors.push('Path atau isi file kosong: ' + (path || '(tanpa path)')); continue; }
+      if (/\.svg$/i.test(path)) {
+        if (content.length < 1200 || !/<svg\b/i.test(content) || !/<\/svg>\s*$/i.test(content)) sourceValidationErrors.push('SVG tidak lengkap/terpotong: ' + path);
+        const styleBlocks = [...content.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)];
+        if (styleBlocks.some((m:any) => ((m[1].match(/\{/g)||[]).length !== (m[1].match(/\}/g)||[]).length))) sourceValidationErrors.push('Blok CSS SVG tidak seimbang: ' + path);
+      }
+      if (/\.py$/i.test(path)) {
+        if (content.length < 1200 || /(?:\b(?:mat|bpy|scene|object|runner)\s*\.\s*(?:us|new|ops|data)?)$/i.test(content.trim())) sourceValidationErrors.push('Skrip Python terlalu pendek atau tampak terpotong: ' + path);
+      }
+    }
+    if (sourceValidationErrors.length) throw new Error('Validasi source gagal: ' + sourceValidationErrors.join(' '));
+    const suppliedStageReport = out.technical_report && typeof out.technical_report === 'object' ? out.technical_report : {};
+    const reportStatus = String(suppliedStageReport.status || 'partial').toLowerCase();
+    const reportConfidence = String(suppliedStageReport.confidence || 'low').toLowerCase();
+    const unresolvedReportIssues = Array.isArray(suppliedStageReport.issues)
+      ? suppliedStageReport.issues.filter((issue:any) => issue && !/resolved|fixed|selesai|teratasi/i.test(String(issue.resolution || ''))).length : 0;
+    if (reportStatus !== 'completed' || reportConfidence === 'low' || unresolvedReportIssues > 0 || hermesDispatchError) {
+      throw new Error('Tahap belum memenuhi syarat selesai: status laporan=' + reportStatus + ', confidence=' + reportConfidence +
+        ', isu belum terselesaikan=' + unresolvedReportIssues + (hermesDispatchError ? ', Hermes gagal: ' + hermesDispatchError : '') +
+        '. Hasil ditahan untuk revisi dan tidak ditandai selesai.');
+    }
+    const codeTask = isSourceTask;
     const requiresBuild = codeTask && !storyboardSourceTask;
     if (codeTask && (!Array.isArray(out.files) || out.files.length === 0)) {
       throw new Error('Karyawan tidak menyerahkan file source code. Tugas coding tidak boleh diselesaikan hanya dengan laporan teks.');
