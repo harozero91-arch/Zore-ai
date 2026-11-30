@@ -677,7 +677,15 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
 Kembalikan field technical_report sebagai objek JSON valid, bukan string. Field wajib:
 {"schema_version":"zore.employee-work-report.v1","status":"completed|partial|blocked","objective":"tujuan tahap","inputs_read":[{"source":"nama hasil/berkas sebelumnya","used_for":"bagian yang dipakai"}],"steps":[{"step":"aksi yang dilakukan","result":"hasil nyata","evidence":"bukti atau lokasi file/log"}],"source_files":[{"path":"path relatif","language":"python/javascript/typescript/html/css/blender-python/json/other","purpose":"fungsi file","verification":"belum diuji|lulus|gagal"}],"commands":[{"command":"perintah yang benar-benar dijalankan","result":"hasil; jika tidak dijalankan tulis NOT_RUN"}],"tests":[{"name":"nama tes","status":"passed|failed|not_run","evidence":"hasil/log atau alasan tidak dijalankan"}],"decisions":[{"decision":"keputusan teknis/kreatif","reason":"alasan"}],"issues":[{"issue":"masalah","severity":"low|medium|high","resolution":"solusi atau belum selesai"}],"handoff":{"next_employee":"nama/peran penerima atau belum ditentukan","next_action":"langkah konkret","warnings":["risiko/asumsi"]},"confidence":"high|medium|low"}.
 Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalankan, tulis not_run. Jika file kode dibuat, cantumkan path dan bahasa. Laporan ini akan dibaca otomatis oleh karyawan berikutnya; gunakan nama file dan langkah serah-terima yang jelas. Field files tetap berisi file nyata seperti biasa. `;
-    const enrichedPrompt = prompt + freeResearchContext + technicalReportInstructions;
+    const qaOnlyTask = /chrome devtools|browser qa|qa browser|uji browser|tes browser|uji website|tes website|audit website|cek website|debug website/i.test(t.title + ' ' + t.instructions);
+    const storyboardSourceTask = emp.idx === 3 && /storyboard|shot.?list|papan cerita|panel adegan/i.test(t.title + ' ' + t.instructions);
+    const expectsSourceFiles = !qaOnlyTask && /\bwebsite\b|\bweb app\b|\bhtml\b|\bcss\b|\bjavascript\b|\bcoding\b|\bsource code\b|\bprogram\b|\bdashboard\b|\baplikasi\b|\bsoftware\b|\bbuild\b/i.test(t.title + ' ' + t.instructions);
+    const sourceFileContract = storyboardSourceTask
+      ? `\n\nKONTRAK FILE STORYBOARD WAJIB: Field files TIDAK BOLEH kosong. Serahkan minimal satu file nyata storyboard.svg dengan content_type image/svg+xml dan content berisi SVG mandiri lengkap (viewBox, panel storyboard tersusun, label scene/panel, framing kamera, komposisi, karakter/objek, arah gerak, serta catatan visual). Jangan hanya menulis spesifikasi dalam field hasil. Field hasil tetap memuat rincian lengkap setiap scene: durasi, shot size, angle, blocking, pose/ekspresi, aksi, gerak kamera, dialog/SFX, transisi, continuity, dan prompt visual. Balas JSON valid dengan files:[{path,content,content_type}]. SVG adalah source editable, bukan gambar hasil render.`
+      : expectsSourceFiles
+        ? `\n\nKONTRAK SOURCE CODE WAJIB: Field files harus berisi file source nyata dan lengkap, bukan hanya nama/path. Untuk setiap file sertakan path relatif, content penuh, dan content_type yang benar. Jangan menaruh seluruh kode hanya di hasil atau laporan. Balas JSON valid dengan files:[{path,content,content_type}].`
+        : "";
+    const enrichedPrompt = prompt + freeResearchContext + technicalReportInstructions + sourceFileContract;
     const rawOutput = await askGemini(system, enrichedPrompt, emp, useGoogleResearch, t);
     const out = parseOutput(rawOutput);
     if (scriptCreative && out.hasil.trim().length < 1000) {
@@ -746,14 +754,14 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
       out.kendala.push('Riset internet tidak berhasil: ' + freeResearchError);
       out.laporan = [out.laporan, 'Riset internet tidak dapat diverifikasi; hasil tidak boleh mengklaim pencarian web berhasil.'].filter(Boolean).join(' ');
     }
-    const qaOnlyTask = /chrome devtools|browser qa|qa browser|uji browser|tes browser|uji website|tes website|audit website|cek website|debug website/i.test(t.title + ' ' + t.instructions);
-    const codeTask = !qaOnlyTask && /\bwebsite\b|\bweb app\b|\bhtml\b|\bcss\b|\bjavascript\b|\bcoding\b|\bsource code\b|\bprogram\b|\bdashboard\b|\baplikasi\b|\bsoftware\b|\bbuild\b/i.test(t.title + ' ' + t.instructions);
+    const codeTask = expectsSourceFiles;
+    const requiresBuild = codeTask && !storyboardSourceTask;
     if (codeTask && (!Array.isArray(out.files) || out.files.length === 0)) {
       throw new Error('Karyawan tidak menyerahkan file source code. Tugas coding tidak boleh diselesaikan hanya dengan laporan teks.');
     }
     const { data: ok, error } = await db.rpc('office_complete_task', {
       p_task: t.id, p_worker: workerId, p_content: out.hasil, p_model: emp.ai_model || MODEL,
-      p_report: out.laporan, p_issues: out.kendala, p_requires_build: (codeTask && Array.isArray(out.files) && out.files.length > 0),
+      p_report: out.laporan, p_issues: out.kendala, p_requires_build: (requiresBuild && Array.isArray(out.files) && out.files.length > 0),
     });
     if (error) throw new Error(error.message);
     // Persist each completed deliverable as a real downloadable Markdown artifact.
