@@ -40,7 +40,7 @@ Dokumen ini adalah acuan organisasi, pembagian keahlian, dan alur kerja karyawan
 ### Zona 3 — Animasi, Aset 3D & Visual QA
 - **Dimas Kurniawan (idx 6) — AI 2D Animator & Creative Coding Specialist.**
   - Prinsip animasi, keyframe, in-between, timing, spacing, easing, motion graphics, SVG/Canvas/Web Animations, JavaScript/TypeScript, Python, dan Blender Python.
-  - Menulis kode gerak, generator animasi, kamera, transisi, dan spesifikasi timeline.
+  - Menulis kode gerak, generator animasi, kamera, transisi, spesifikasi timeline, cue sheet dubbing, dan pemetaan viseme/lip-sync.
   - Tidak menjalankan Blender/FFmpeg untuk merender atau menghasilkan MP4.
 - **Maya Kusuma (idx 9) — AI 3D Modeler & Technical Artist.**
   - Modeling hard-surface/organic, sculpting, topology, retopology, UV, PBR, material, optimasi mesh, skala/origin, hierarchy, GLB/GLTF, dan kesiapan aset untuk Three.js/Babylon.js.
