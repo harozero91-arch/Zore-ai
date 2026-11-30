@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { fetchUpstream } from "./provider-fetch.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -99,7 +100,7 @@ Deno.serve(async (req) => {
       .filter((m: any) => ["system", "developer", "user", "assistant"].includes(m.role))
       .map((m: any) => ({ role: m.role === "developer" ? "system" : m.role, content: toText(m.content).slice(0, 24000) }))
       .filter((m: any) => m.content.trim());
-    const groqResponse = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+    const groqResponse = await fetchUpstream("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer " + groqKey },
       body: JSON.stringify({
@@ -108,8 +109,10 @@ Deno.serve(async (req) => {
         temperature: Math.max(0, Math.min(2, Number(payload.temperature ?? 0.35))),
         max_tokens: Math.max(256, Math.min(8000, Number(payload.max_tokens ?? 4000)))
       }),
-      signal: AbortSignal.timeout(55000)
+    }, 25000, (error) => {
+      console.error("[hermes] groq_fetch_failed", { name: error?.name ?? "Error", message: String(error?.message ?? error).slice(0, 300) });
     });
+    if (!groqResponse) return json({ error: { message: "Groq provider request failed or timed out", type: "upstream_unreachable" }, provider: "groq" }, 502);
     if (!groqResponse.ok) {
       const detail = (await groqResponse.text()).slice(0, 500);
       return json({ error: { message: "Groq HTTP " + groqResponse.status + ": " + detail, type: "upstream_error" }, provider: "groq" }, groqResponse.status === 429 ? 429 : 502, groqResponse.status === 429 ? { "retry-after": groqResponse.headers.get("retry-after") || "30" } : {});
@@ -149,12 +152,15 @@ Deno.serve(async (req) => {
   let lastUpstreamError = "";
   const models = [...new Set([model, "gemini-3.8-flash", "gemini-3.5-flash-lite"])];
   for (const candidate of models) {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`, {
+    const response = await fetchUpstream(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`, {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": geminiKey },
       body: JSON.stringify({ systemInstruction: system ? { parts: [{ text: system }] } : undefined, contents, generationConfig }),
-      signal: AbortSignal.timeout(55000)
+    }, 20000, (error) => {
+      console.error("[hermes] gemini_fetch_failed", { model: candidate, name: error?.name ?? "Error", message: String(error?.message ?? error).slice(0, 300) });
+      lastUpstreamError = `Gemini ${candidate} network/timeout error: ${String(error?.message ?? error).slice(0, 300)}`;
     });
+    if (!response) continue;
     if (response.ok) {
       data = await response.json();
       modelUsed = candidate;
