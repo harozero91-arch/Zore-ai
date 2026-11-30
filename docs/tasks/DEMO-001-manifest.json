@@ -1,0 +1,57 @@
+{
+  "task_id": "DEMO-001",
+  "title": "Produksi paket source iklan sepatu olahraga 3D 30 detik",
+  "status": "ready_for_assignment",
+  "priority": "high",
+  "deliverable_mode": "source_code_package_only",
+  "render_video_required": false,
+  "target": {
+    "duration_seconds": 30,
+    "aspect_ratio": "16:9",
+    "resolution": [1920, 1080],
+    "fps": 24,
+    "application": "Blender 5.x"
+  },
+  "brand_safety": "Gunakan produk sepatu orisinal; jangan menyalin merek/logo/desain spesifik tanpa izin.",
+  "employees": [
+    {"id": "arka", "role": "director", "outputs": ["acceptance_decision"]},
+    {"id": "nadia", "role": "creative_manager", "outputs": ["task_plan", "handoff_audit"]},
+    {"id": "fajar", "role": "research", "outputs": ["creative_research", "source_references"]},
+    {"id": "raka", "role": "scriptwriter", "outputs": ["30_second_script", "scene_breakdown"]},
+    {"id": "sinta", "role": "storyboard_artist", "outputs": ["storyboard_images"]},
+    {"id": "bima", "role": "product_designer", "outputs": ["original_product_design"]},
+    {"id": "laras", "role": "environment_designer", "outputs": ["environment_design"]},
+    {"id": "dimas", "role": "creative_coding", "outputs": ["procedural_effects_code", "audio_sync_code_if_needed"]},
+    {"id": "putri", "role": "visual_qa", "outputs": ["qa_report", "findings"]},
+    {"id": "maya", "role": "3d_modeler_technical_artist", "outputs": ["blender_model_and_scene_code"]},
+    {"id": "rizky", "role": "3d_animator_rigger", "outputs": ["animation_and_camera_code"]},
+    {"id": "naufal", "role": "senior_software_engineer", "outputs": ["integrated_source_package", "automated_validation"]}
+  ],
+  "required_handoff_fields": [
+    "task_id",
+    "employee_id",
+    "status",
+    "summary",
+    "read_before_work",
+    "deliverables",
+    "dependencies",
+    "tests",
+    "evidence",
+    "blockers",
+    "next_employee",
+    "next_action"
+  ],
+  "acceptance_checks": [
+    "storyboard_images_exist",
+    "original_3d_product_assets_exist",
+    "blender_python_source_exists",
+    "camera_lighting_materials_and_keyframes_are_defined",
+    "entry_point_and_readme_exist",
+    "dependency_versions_are_documented",
+    "source_package_extracts_and_files_are_readable",
+    "qa_report_exists",
+    "test_results_are_truthful"
+  ],
+  "final_package": "ZORE_AD_3D_SOURCE.zip",
+  "completion_rule": "accepted only after source package, handoffs, and QA meet the task specification; do not claim render success unless render was actually run."
+}
