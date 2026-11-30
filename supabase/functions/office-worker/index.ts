@@ -788,10 +788,7 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
     }
     // Validate source assets and honesty of stage status before any task can be marked complete.
     const isSourceTask = expectsSourceFiles || storyboardSourceTask;
-    out.files = (out.files || []).map((file:any) => {
-      if (typeof file?.content !== 'string' || !/\.svg$/i.test(String(file.path || ''))) return file;
-      return { ...file, content: file.content.replace(/#(?:22c55e|00ff66|00ffff|00ffcc)/gi, '#00FFCC') };
-    });
+    // Preserve each designer's chosen palette; never force a project-wide accent color.
     const sourceValidationErrors: string[] = [];
     if (isSourceTask && !out.files.length) sourceValidationErrors.push('Tidak ada source file nyata.');
     for (const file of out.files) {
