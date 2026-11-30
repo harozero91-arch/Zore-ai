@@ -3,8 +3,22 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildRequestSpec, requestSpecFor, classifyRequestedOutput } from './output-contract.ts';
 import { buildPrimaryProduct } from './final-product.ts';
 import { requireAiProfile } from './employee-profile.ts';
-const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
+const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim() ?? '';
+const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim() ?? '';
+if (!supabaseUrl || !serviceRoleKey) {
+  throw new Error('Konfigurasi worker tidak lengkap: SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY wajib tersedia.');
+}
+let parsedSupabaseUrl: URL;
+try {
+  parsedSupabaseUrl = new URL(supabaseUrl);
+} catch {
+  throw new Error('SUPABASE_URL harus berupa URL yang valid.');
+}
+if (!['https:', 'http:'].includes(parsedSupabaseUrl.protocol) || !parsedSupabaseUrl.hostname) {
+  throw new Error('SUPABASE_URL harus menggunakan HTTP(S) dan host yang valid.');
+}
+const db = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
+const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY')?.trim() ?? '';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 type Employee = { idx: number; name: string; role: string; persona: string; core_identity?: string; ambition?: string; long_term_goal?: string; current_goal?: string; motivation_state?: string; initiative?: string; last_reflection?: string; ai_provider?: string; ai_model?: string; ai_system_instructions?: string; ai_temperature?: number; ai_max_output_tokens?: number; ai_enabled?: boolean };
 type Task = {
@@ -13,6 +27,7 @@ type Task = {
   depends_on_task_id: string | null; stage_order: number; handoff_context?: string | null;
 };
 async function askGemini(system: string, prompt: string, employee: Employee, useGoogleSearch = false) {
+  if (!GEMINI_KEY) throw new Error('GEMINI_API_KEY belum dikonfigurasi pada worker.');
   // The employee profile selects the primary model. Only explicitly supported Gemini models are accepted;
   // never silently switch a profile configured for another provider/model to Gemini.
   const configuredModel = requireAiProfile({ enabled: employee.ai_enabled, provider: employee.ai_provider, model: employee.ai_model }, employee.name);
@@ -20,12 +35,21 @@ async function askGemini(system: string, prompt: string, employee: Employee, use
   let lastError = '';
   for (const model of models) {
     try {
+      const rawTemperature = Number(employee.ai_temperature ?? 0.35);
+      const fallbackTemperature = system.includes('ZORE_SCRIPT_CREATIVE_MODE') ? 0.85 : 0.35;
+      const temperature = Number.isFinite(rawTemperature)
+        ? Math.max(system.includes('ZORE_SCRIPT_CREATIVE_MODE') ? 0.85 : 0, Math.min(2, rawTemperature))
+        : fallbackTemperature;
+      const rawMaxOutputTokens = Number(employee.ai_max_output_tokens ?? 6000);
+      const maxOutputTokens = Number.isFinite(rawMaxOutputTokens)
+        ? Math.max(256, Math.min(8000, Math.floor(rawMaxOutputTokens)))
+        : 6000;
       const requestBody: Record<string, unknown> = {
         systemInstruction: { parts: [{ text: system }] },
         contents: [{ role: 'user', parts: [{ text: prompt }] }],
         generationConfig: {
-          temperature: Math.max(0, Math.min(2, system.includes('ZORE_SCRIPT_CREATIVE_MODE') ? Math.max(0.85, Number(employee?.ai_temperature ?? 0.85)) : Number(employee?.ai_temperature ?? 0.35))),
-          maxOutputTokens: Math.max(256, Math.min(8000, Number(employee?.ai_max_output_tokens ?? 6000))),
+          temperature,
+          maxOutputTokens,
           responseMimeType: 'application/json'
         }
       };
@@ -326,10 +350,10 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
       throw new Error('MIME file tidak cocok dengan ekstensi .' + extension + ': ' + suppliedType + '. Gunakan ' + canonicalType + '.');
     }
     const path = t.owner_id + '/' + t.id + '/v' + version + '/files/' + relative;
-    const blob = new Blob([new Uint8Array(bytes).buffer], { type: contentType });
+    const blob = new Blob([new Uint8Array(bytes).buffer as ArrayBuffer], { type: contentType });
     const { error: uploadError } = await db.storage.from('zore-work-results').upload(path, blob, { contentType, upsert: true });
     if (uploadError) throw uploadError;
-    const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes).buffer);
+    const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes).buffer as ArrayBuffer);
     const sha256 = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2,'0')).join('');
     const record = { owner_id:t.owner_id, task_id:t.id, result_id:resultId, version, relative_path:relative,
       file_name:parts[parts.length-1], content_type:contentType, storage_path:path, size_bytes:bytes.length, sha256 };
@@ -1109,9 +1133,9 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
           const relativePath = 'hasil/' + fileName;
           const path = `${t.owner_id}/${t.id}/v${version}/${relativePath}`;
           const blob = primary
-            ? new Blob([new Uint8Array(primary.data).buffer], { type: primary.content_type })
+            ? new Blob([new Uint8Array(primary.data).buffer as ArrayBuffer], { type: primary.content_type })
             : videoProduct
-              ? new Blob([new Uint8Array(videoProduct.bytes).buffer], { type: 'video/mp4' })
+              ? new Blob([new Uint8Array(videoProduct.bytes).buffer as ArrayBuffer], { type: 'video/mp4' })
               : new Blob([detected.content], { type: detected.contentType });
           const { error: uploadError } = await db.storage.from('zore-work-results').upload(path, blob, { contentType: detected.contentType, upsert: true });
           if (uploadError) throw new Error('Gagal menyimpan file utama: ' + uploadError.message);
