@@ -122,7 +122,7 @@ jobs:
           if engine not in ("blender", "pillow", "krita"):
               raise SystemExit("Mesin produksi harus blender, pillow, atau krita.")
           clean = re.sub(r"\s*\[ZORE_(?:TASK_ID|VERSION):[^]]+\]", "", raw).strip()
-          requires_blender = re.search(r"\bBlender\s*3D\b", clean, re.I)
+          requires_blender = re.search(r"\b3d\b|\bblender\b|tiga dimensi|animasi tiga dimensi|model(?:ing)? 3d", clean, re.I)
           if requires_blender and engine != "blender":
               raise SystemExit(
                   f"Tugas '{clean}' meminta Blender 3D, tetapi engine yang dipilih '{engine}'. "
