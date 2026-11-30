@@ -179,7 +179,7 @@ jobs:
           path = Path("output/production.py")
           source = path.read_text(encoding="utf-8")
           source, renamed = re.subn(r"(\.cycles)\.adaptive_sampling\b", r"\1.use_adaptive_sampling", source)
-          source, cpu = re.subn(r"((?:scene|bpy\.context\.scene)\.cycles\.device\s*=\s*)['"]GPU['"]", r"\1'CPU'", source, flags=re.I)
+          source, cpu = re.subn(r"""((?:scene|bpy\.context\.scene)\.cycles\.device\s*=\s*)['"]GPU['"]""", r"\1'CPU'", source, flags=re.I)
           compile(source, str(path), "exec")
           path.write_text(source, encoding="utf-8")
           print(f"Blender compatibility: adaptive_sampling renamed={renamed}; GPU-to-CPU overrides={cpu}")
