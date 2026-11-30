@@ -795,7 +795,7 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
   try {
     const emp = staff.find(e => e.idx === t.employee_idx);
     if (!emp) throw new Error('Data karyawan tidak ditemukan');
-    if (emp.ai_enabled === false) throw new Error(`Profil AI untuk ${emp.name} sedang dinonaktifkan; tugas tidak dijalankan.`);
+    if (emp.ai_enabled !== true) throw new Error(`Profil AI untuk ${emp.name} tidak aktif atau belum dikonfigurasi; tugas dihentikan tanpa menjalankan model default.`);
     if (emp.ai_provider && emp.ai_provider !== 'gemini') throw new Error(`Provider '${emp.ai_provider}' untuk ${emp.name} belum memiliki adapter worker yang aktif. Tugas dihentikan tanpa berpindah provider.`);
     if (!t.chain_id) {
       const manager = staff.find(e => e.idx === 1) ?? emp;
