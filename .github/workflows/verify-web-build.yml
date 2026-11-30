@@ -58,7 +58,7 @@ jobs:
         with:
           deno-version: v2.x
       - name: Type-check Supabase office worker
-        run: deno check supabase/functions/office-worker/index.ts
+        run: deno check --node-modules-dir=auto supabase/functions/office-worker/index.ts
       - name: Test employee AI profile validation
         run: deno test --allow-read supabase/functions/office-worker/employee-profile.test.ts
       - name: Build website
