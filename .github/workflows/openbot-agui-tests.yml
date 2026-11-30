@@ -1,0 +1,36 @@
+name: OpenBot AG-UI bridge tests
+
+on:
+  pull_request:
+    paths:
+      - "supabase/functions/openbot-agui/**"
+      - ".github/workflows/openbot-agui-tests.yml"
+  push:
+    branches: [main]
+    paths:
+      - "supabase/functions/openbot-agui/**"
+      - ".github/workflows/openbot-agui-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: openbot-agui-\${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Test AG-UI protocol helpers
+        run: deno test supabase/functions/openbot-agui/protocol.test.ts
+      - name: Type-check AG-UI Edge Function
+        run: deno check --node-modules-dir=auto supabase/functions/openbot-agui/index.ts
