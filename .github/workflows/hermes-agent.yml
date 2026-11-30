@@ -50,6 +50,17 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Validate task-scoped gateway credential
+        if: ${{ inputs.task_prompt != '' && inputs.task_token != '' }}
+        env:
+          TASK_TOKEN: ${{ inputs.task_token }}
+          GATEWAY_URL: ${{ inputs.gateway_url }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$TASK_TOKEN"
+          case "$GATEWAY_URL" in https://qbeeohgmqoublysswagq.supabase.co/functions/v1/hermes-gateway) ;; *) echo "Gateway URL is not allowlisted"; exit 1 ;; esac
+          test "${#TASK_TOKEN}" -ge 32
+
       - name: Install system prerequisites
         run: |
           sudo apt-get update
@@ -78,17 +89,6 @@ jobs:
           "$HERMES" --version
           "$HERMES" chat --help
           echo "HERMES_INSTALL_STATUS=PASS"
-
-      - name: Validate task-scoped gateway credential
-        if: ${{ inputs.task_prompt != '' && inputs.task_token != '' }}
-        env:
-          TASK_TOKEN: ${{ inputs.task_token }}
-          GATEWAY_URL: ${{ inputs.gateway_url }}
-        run: |
-          set -euo pipefail
-          echo "::add-mask::$TASK_TOKEN"
-          case "$GATEWAY_URL" in https://qbeeohgmqoublysswagq.supabase.co/functions/v1/hermes-gateway) ;; *) echo "Gateway URL is not allowlisted"; exit 1 ;; esac
-          test "${#TASK_TOKEN}" -ge 32
 
       - name: Run Hermes task
         id: run_hermes

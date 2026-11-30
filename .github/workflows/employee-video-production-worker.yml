@@ -50,7 +50,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: zore-video-${{ github.run_id }}
+  group: zore-video-${{ inputs.task_name || github.run_id }}
   cancel-in-progress: false
 
 jobs:
