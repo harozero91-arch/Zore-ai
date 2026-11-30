@@ -25,6 +25,8 @@ export function buildRequestSpec(t: RequestTask): RequestSpec {
     zip:['zip','application/zip'],pdf:['pdf','application/pdf'],docx:['docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
     mp3:['mp3','audio/mpeg'],wav:['wav','audio/wav'],website:['zip','application/zip'],auto:['md','text/markdown']
   };
+  // Permintaan video MP4 menjadi paket source ZIP; ZORE AI tidak lagi merender atau mengekspor video.
+  if (format === 'mp4') format = 'zip';
   const [extension,mime] = types[format] || types.auto;
   const safe = (t.title || 'hasil-akhir').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60) || 'hasil-akhir';
   return {

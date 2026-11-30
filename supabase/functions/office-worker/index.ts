@@ -618,152 +618,46 @@ async function dispatchBlenderTask(t: Task, emp: Employee, designBrief: string) 
 }
 function isVideoRenderStage(t: Task, emp: Employee, context = ''): boolean {
   const text = (t.title + ' ' + t.instructions).toLowerCase();
-  const inherited = classifyRequestedOutput(t, context) === 'mp4';
-  const executionStage = /render|eksekusi.{0,40}skrip|produksi.{0,30}gerak|produksi video|encoding|encode mp4|kompilasi video/i.test(text);
-  return inherited && executionStage && [6,8].includes(emp.idx);
+  const executionStage = /render|eksekusi.{0,40}skrip|produksi.{0,30}gerak|produksi video|encoding|encode mp4|kompilasi video|kode produksi|skrip produksi/i.test(text);
+  // Nama lama dipertahankan untuk kompatibilitas, tetapi tahap ini hanya membuat source code.
+  return isVideoSourceTask(t) && executionStage && [6,8].includes(emp.idx);
+}
+function isVideoSourceTask(t: Task): boolean {
+  return /\bmp4\b|video|film|movie|animasi/i.test(t.title + ' ' + t.instructions);
 }
 async function dispatchVideoProductionTask(t: Task, emp: Employee, designBrief: string) {
-  const token = Deno.env.get('GITHUB_ACTIONS_TOKEN') ?? '';
-  if (!token) throw new Error('Produksi MP4 belum dapat dijalankan: secret GITHUB_ACTIONS_TOKEN tidak tersedia di Supabase.');
-  // Tentukan dimensi dari permintaan asli pemilik saja. Brief tahap sebelumnya dapat
-  // menyebut jabatan "2D Animator"; teks konteks itu tidak boleh mengubah permintaan 3D.
-  const ownerTaskText = (t.title + ' ' + t.instructions).toLowerCase();
-  const taskText = (ownerTaskText + ' ' + designBrief).toLowerCase();
-  const requests3D = /\b3d\b|\bblender\b|tiga dimensi|animasi tiga dimensi|model(?:ing)? 3d/.test(ownerTaskText);
-  const requests2D = /\b2d\b|dua dimensi|2 dimensi/.test(ownerTaskText);
-  const requestsKrita = /\bkrita\b|ilustrasi digital|digital painting|lukisan digital|gambar vektor berurutan/.test(ownerTaskText);
-  // Permintaan 3D eksplisit menang atas penyebutan 2D yang hanya ada di designBrief.
-  const engine = requests3D ? 'blender' : requests2D ? (requestsKrita ? 'krita' : 'pillow') : (requestsKrita ? 'krita' : 'pillow');
-  const durationMatch = taskText.match(/(\d{1,3})\s*(?:detik|seconds?|secs?)/);
+  const ownerText = (t.title + ' ' + t.instructions).toLowerCase();
+  const contextText = (ownerText + ' ' + designBrief).toLowerCase();
+  const is2D = /\b2d\b|dua dimensi|2 dimensi|krita|digital painting/.test(ownerText);
+  const engine = is2D ? 'krita-svg' : 'blender';
+  const durationMatch = contextText.match(/(\d{1,3})\s*(?:detik|seconds?|secs?)/);
   const duration = Math.max(1, Math.min(120, Number(durationMatch?.[1] || 8)));
   const fps = 24;
-  const workflow = 'employee-video-production-worker.yml';
-  const workflowUrl = 'https://github.com/harozero91-arch/Zore-ai/actions/workflows/' + workflow;
-  const metadataTitle = (t.title.slice(0, 105) + ' [ZORE_TASK_ID:' + t.id + '] [ZORE_VERSION:' + String(t.version || 1) + ']').slice(0, 200);
-  const brief = 'TUGAS: ' + t.title + '\nINSTRUKSI PEMILIK: ' + t.instructions + '\nBRIEF DAN HASIL SEBELUMNYA: ' + designBrief.slice(0, 9000) +
-    '\nTARGET: video MP4 1280x720, 24 fps, durasi ' + duration + ' detik. Storyboard berurutan, subjek dan latar sesuai tugas, gerakan nyata, transisi dan komposisi sinematik. Jangan mengganti subjek dengan template generik.';
-  const scriptPrompt = engine === 'blender'
-    ? 'Buat HANYA skrip Python Blender bpy. ' + brief +
-      '\\nWAJIB: adegan 3D asli dengan kamera aktif, pencahayaan 3D, material, objek/karakter, dan animasi keyframe yang benar-benar dirender. Runner memakai Blender 5.0.1 pada CPU gratis tanpa GPU: dilarang mengatur device ke GPU; jika memakai Cycles, wajib set scene.cycles.device = \'CPU\' dan gunakan scene.cycles.use_adaptive_sampling (bukan adaptive_sampling). Buat model sepatu yang benar-benar terbaca sebagai sneaker menggunakan geometri upper melengkung/bervolume (bukan balok), midsole tebal yang terpisah, outsole dengan pola grip/tapak, lidah, kerah/lining, tali sepatu melintang melalui lubang tali, dan tiga garis dekoratif orisinal pada sisi upper. Setiap bagian sepatu harus berupa geometri yang dapat dibedakan dan memiliki material berbeda; tambahkan detail tekstur prosedural yang relevan. Tambahkan beberapa objek latar 3D yang mendukung komposisi. Jangan mengganti sneaker dengan kubus, balok, silinder sederhana, atau bentuk primitif yang tidak membentuk sepatu. Wajib ada kamera aktif, minimal tiga sumber/area pencahayaan atau setup lighting setara, beberapa mesh terpisah untuk komponen sepatu, material pada komponen, serta keyframe pada objek utama atau kamera sehingga gerakan terlihat pada hasil render. Atur scene.render.resolution_x = 1280, scene.render.resolution_y = 720, scene.render.resolution_percentage = 100, scene.render.fps = 24, scene.frame_start = 1, scene.frame_end = ' + (duration * fps) +
-      ', dan scene.render.image_settings.file_format = \'PNG\'. Buat output/frames, set scene.render.filepath ke folder frames ditambah frame_, simpan file .blend di ZORE_OUTPUT_DIR, lalu jalankan bpy.ops.render.render(animation=True). Wajib render PNG berurutan, bukan hanya menyimpan .blend. Dilarang jaringan, subprocess, shell, os.system, eval, exec, requests, urllib, socket.'
-    : engine === 'krita'
-      ? 'Buat HANYA skrip Python standar untuk membuat frame SVG yang akan dirender dengan Krita. ' + brief +
-        '\\nWAJIB: buat folder ZORE_OUTPUT_DIR/frames-src dan tepat ' + (duration * fps) +
-        ' file SVG berurutan bernama frame_0000.svg sampai frame_' + String(duration * fps - 1).padStart(4, '0') +
-        '.svg. Setiap SVG berukuran 1280x720, adegan berubah antar-frame dengan gerakan nyata, subjek dan latar konsisten. Gunakan SVG murni tanpa aset eksternal. Jangan gunakan jaringan, subprocess, shell, eval, exec, requests, urllib, socket. Runner akan mengekspor setiap SVG dengan Krita headless menjadi PNG lalu FFmpeg membuat MP4.'
-      : 'Buat HANYA skrip Python Pillow. ' + brief +
-        '\\nWAJIB: buat film pendek dengan minimal 4 adegan berbeda sesuai brief, bukan objek oval/geometris generik. Karakter utama harus ilustratif dan mudah dikenali, memiliki anatomi serta detail permukaan yang relevan, konsisten bentuk dan proporsinya di semua frame. Buat latar berlapis foreground/midground/background, pencahayaan sinematik, tekstur, partikel, bayangan, pantulan, dan palet warna terarah. Animasi wajib memiliki pose berbeda dan gerakan berkelanjutan (anticipation, action, follow-through, easing), gerak bagian tubuh, kamera/panning/parallax, serta transisi antarscene. Simpan scene plan di output/animation.json dengan scenes array (start/end, action, subject, background, camera, transition) dan metadata character/background/motion/sound_effects. Baca os.environ["VOICE_SCRIPT"] bila tersedia dan tampilkan subtitle per segmen pada rentang waktunya di bagian bawah dengan panel kontras, teks persis dari cue sheet. Simpan tepat ' + (duration * fps) +
-        ' PNG 1280x720 di os.path.join(os.environ["ZORE_OUTPUT_DIR"],"frames") bernama frame_0000.png dst. Buat sound.wav ambience dan efek suara procedural yang sinkron bila belum ada audio narasi. Jangan membuat MP4 sendiri; runner meng-encode dengan FFmpeg.';
-  const voicePrompt = `Bertindak sebagai sutradara dubbing Bahasa Indonesia. Buat naskah audio untuk video berikut. Pisahkan dialog per karakter dan narasi. Gunakan paling sedikit 2 karakter suara berbeda bila cerita memiliki 2 tokoh; pilih voice_gender male atau female untuk tiap speaker. Buat narator bila dibutuhkan. Jangan mengubah isi cerita. Pecah menjadi segmen singkat yang nyaman diucapkan, dengan start_time_seconds yang berurutan dan sesuai durasi video ${duration} detik. Setiap segmen berisi speaker, voice_gender (male/female), text, start_time_seconds (angka), emotion, rate (misalnya +0%, +8%, -5%), pitch (misalnya +0Hz, +10Hz, -8Hz). Keluaran JSON valid saja dengan bentuk {"segments":[...]}. Maksimal 60 segmen, jangan ada segmen di luar durasi. Jika tugas tidak menyediakan dialog, buat narasi Bahasa Indonesia yang relevan. Hindari meniru suara orang nyata atau meniru tokoh/aktor tertentu.\n\n${brief}`;
-  const voiceRaw = await askGemini('Kamu adalah dialog director dan dubbing scriptwriter ZORE AI. Buat cue sheet TTS terstruktur, akurat, dan siap diproduksi.', voicePrompt, emp);
-  const voiceParsed = parseJson(voiceRaw);
-  const voiceSegments = Array.isArray(voiceParsed.segments) ? voiceParsed.segments.slice(0,60).map((seg:any) => ({
-    speaker: String(seg.speaker || 'Narator').slice(0,60),
-    voice_gender: String(seg.voice_gender || 'male').toLowerCase() === 'female' ? 'female' : 'male',
-    text: String(seg.text || '').trim().slice(0,700),
-    start_time_seconds: Math.max(0, Math.min(duration - 0.1, Number(seg.start_time_seconds || 0))),
-    emotion: String(seg.emotion || 'natural').slice(0,40),
-    rate: /^[-+]?\\d{1,2}%$/.test(String(seg.rate || '+0%')) ? String(seg.rate || '+0%') : '+0%',
-    pitch: /^[-+]?\\d{1,2}Hz$/.test(String(seg.pitch || '+0Hz')) ? String(seg.pitch || '+0Hz') : '+0Hz'
-  })).filter((seg:any) => seg.text) : [];
-  if (!voiceSegments.length) throw new Error('Naskah dubbing AI kosong; produksi MP4 dihentikan agar video tidak dinyatakan selesai tanpa audio.');
-  const voiceScript = JSON.stringify({ language:'id-ID', segments:voiceSegments });
-  if (voiceScript.length > 18000) throw new Error('Cue sheet dubbing melebihi batas 18.000 karakter.');
-  // Audio narasi dibuat di runner dengan espeak-ng gratis dari cue sheet.
-  // Kuota Gemini TTS (HTTP 429) tidak boleh menggagalkan keseluruhan render.
-  const voiceAudioUrl = '';
-  const smokeTest = /^uji render mp4 2d/i.test(t.title);
-  const smokeScript = `import os, math
-from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
-
-out = Path(os.environ["ZORE_OUTPUT_DIR"]) / "frames"
-out.mkdir(parents=True, exist_ok=True)
-W, H, FPS, DURATION = 1280, 720, 24, 4
-RADIUS, FLOOR = 62, 570
-background = Image.new("RGB", (W, H))
-pixels = background.load()
-for y in range(H):
-    shade = int(14 + 30 * (y / H))
-    for x in range(W):
-        glow = max(0, 1 - math.sqrt(((x-640)/900)**2 + ((y-280)/650)**2))
-        pixels[x,y] = (int(5+9*glow), int(17+30*glow), min(90, shade+int(55*glow)))
-font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-font = ImageFont.truetype(font_path, 64)
-small_font = ImageFont.truetype(font_path, 24)
-ball = Image.new("RGBA", (RADIUS*2+8, RADIUS*2+8), (0,0,0,0))
-bd = ImageDraw.Draw(ball)
-bd.ellipse((4,4,RADIUS*2+4,RADIUS*2+4), fill=(20,125,255,255), outline=(160,220,255,255), width=4)
-bd.ellipse((18,13,75,55), fill=(255,255,255,170))
-bd.ellipse((26,22,57,42), fill=(255,255,255,90))
-for frame in range(FPS*DURATION):
-    t = frame / FPS
-    phase = (frame % (FPS*DURATION//3)) / (FPS*DURATION//3)
-    bounce = max(0, math.sin(math.pi*phase)) ** 0.85
-    x = int(640 + math.sin(t*1.1)*110)
-    y = int(FLOOR - RADIUS - 260*bounce)
-    image = background.copy().convert("RGBA")
-    draw = ImageDraw.Draw(image)
-    shadow_w = int(125 - 55*bounce)
-    shadow = Image.new("RGBA", (W,H), (0,0,0,0))
-    sd = ImageDraw.Draw(shadow)
-    sd.ellipse((x-shadow_w, FLOOR-12, x+shadow_w, FLOOR+12), fill=(0,0,0,int(110-55*bounce)))
-    image.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(12)))
-    draw = ImageDraw.Draw(image)
-    draw.rectangle((0,FLOOR+12,W,H), fill=(9,20,42,255))
-    draw.line((0,FLOOR+10,W,FLOOR+10), fill=(100,165,225,255), width=3)
-    image.alpha_composite(ball, (x-RADIUS-4, y-RADIUS-4))
-    if frame >= FPS*3:
-        alpha = min(255, int((frame-FPS*3)/(FPS-1)*255))
-        label = Image.new("RGBA", (W,H), (0,0,0,0))
-        ld = ImageDraw.Draw(label)
-        ld.text((640, 150), "ZORE AI", font=font, anchor="mm", fill=(255,255,255,alpha), stroke_width=2, stroke_fill=(50,140,255,alpha))
-        image.alpha_composite(label)
-    draw = ImageDraw.Draw(image)
-    draw.text((38,34), "ZORE AI  |  2D MOTION TEST", font=small_font, fill=(185,215,255,235))
-    image.convert("RGB").save(out / f"frame_{frame:04d}.png", optimize=True)
-print("Rendered", FPS*DURATION, "frames")
-`;
-  let script = smokeTest && engine === 'pillow'
-    ? smokeScript
-    : extractGeneratedCode(await askGemini('Kamu sutradara produksi video ZORE AI. Keluarkan kode Python di field JSON script. Hasil harus benar-benar menghasilkan frame video, bukan laporan.', scriptPrompt, emp));
-  script = script.replace(/^\x60\x60\x60(?:python)?\s*/i, '').replace(/\s*\x60\x60\x60$/, '');
-  if (!script || script.length > 30000) throw new Error('Skrip video kosong atau melebihi 30.000 karakter.');
+  const brief = 'TUGAS PEMILIK: ' + t.title + '\nINSTRUKSI: ' + t.instructions + '\nHASIL KONSEP/STORYBOARD TIM: ' + designBrief.slice(0, 9000) + '\nTARGET: 1280x720, 24 FPS, durasi ' + duration + ' detik. ZORE AI HANYA MEMBUAT SOURCE CODE; DILARANG RENDER, ENCODE, ATAU MEMBUAT MP4.';
+  const system = 'Kamu adalah senior technical director. Kembalikan JSON valid dengan field script berisi kode Python lengkap. Jangan gunakan Markdown fence.';
+  const prompt = engine === 'blender'
+    ? 'Buat source Python Blender bpy yang menyiapkan proyek 3D orisinal sesuai brief berikut:\n' + brief +
+      '\nPersyaratan: import bpy; buat geometri mesh sesuai subjek dan brief (bukan placeholder generik); buat beberapa bagian objek dengan material berbeda; buat kamera aktif; buat lighting 3D key/fill/rim; atur world dan komposisi; buat keyframe animasi nyata pada objek utama dan/atau kamera; atur scene.render.resolution_x=1280, resolution_y=720, resolution_percentage=100, scene.render.fps=24, frame_start=1, frame_end=' + (duration * fps) + '; simpan project.blend di folder skrip dengan bpy.ops.wm.save_as_mainfile. Gunakan API Blender 5, scene.render.fps (bukan scene.fps). Skrip HANYA menyiapkan scene dan menyimpan .blend; JANGAN memanggil render, bpy.ops.render.render, FFmpeg, atau membuat MP4. Dilarang jaringan, subprocess, shell, os.system, eval, exec, requests, urllib, socket, unduh aset. Sertakan komentar Indonesia. Kembalikan JSON: {"script":"..."}'
+    : 'Buat source Python yang menghasilkan storyboard animasi SVG berurutan 1280x720 berdasarkan brief berikut: ' + brief + ' Buat folder project_frames dan file SVG per adegan/frame serta scene-plan.json. Jangan render atau encode video. Tanpa jaringan, subprocess, shell, eval, exec. Kembalikan JSON: {"script":"..."}';
+  const raw = await askGemini(system, prompt, emp);
+  let script = extractGeneratedCode(raw).replace(/^```(?:python|py)?\s*/i, '').replace(/\s*```$/, '').trim();
+  if (!script || script.length > 30000) throw new Error('Kode proyek video kosong atau melebihi 30.000 karakter.');
   const lower = script.toLowerCase();
-  if (['os.system(', 'subprocess', 'eval(', 'exec(', 'requests', 'urllib', 'socket', 'httpx'].some(x => lower.includes(x))) throw new Error('Skrip video ditolak oleh pemeriksaan keamanan.');
-  const api = 'https://api.github.com/repos/harozero91-arch/Zore-ai/actions/workflows/' + workflow;
-  const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' };
-  const check = await fetch(api, { headers, signal: AbortSignal.timeout(12000) });
-  if (!check.ok) throw new Error('Workflow produksi MP4 tidak dapat diperiksa (' + check.status + '): ' + (await check.text()).slice(0, 300));
-  const info = await check.json();
-  if (info.state !== 'active') throw new Error('Workflow produksi MP4 tidak aktif.');
-  // Karyawan menyerahkan sumber produksi, bukan MP4 palsu atau file render sementara.
-  // Worker hanya mengemas kode; eksekusi tetap berlangsung di runner GitHub Actions terisolasi.
-  const videoBundle = new JSZip();
-  videoBundle.file('zore-video-bundle.json', JSON.stringify({
-    schema_version: 1, entrypoint: 'src/production.py'
-  }));
-  videoBundle.file('src/production.py', script);
-  const productionBundleBase64 = await videoBundle.generateAsync({
-    type: 'base64', compression: 'DEFLATE', compressionOptions: { level: 6 }
-  });
-  if (productionBundleBase64.length > 60000) {
-    throw new Error('Bundle kode produksi video melebihi batas input 60.000 karakter.');
+  if (['os.system(', 'subprocess', 'eval(', 'exec(', 'requests', 'urllib', 'socket', 'httpx', 'bpy.ops.render.render'].some(x => lower.includes(x))) throw new Error('Kode ditolak: ditemukan perintah eksternal/jaringan atau render otomatis.');
+  if (engine === 'blender') {
+    const required = [['Blender API', /\bimport\s+bpy\b/], ['kamera', /camera/i], ['lighting', /light/i], ['keyframe', /keyframe_insert\s*\(/], ['save .blend', /bpy\.ops\.wm\.save_as_mainfile\s*\(/], ['FPS', /scene\.render\.fps\s*=/]];
+    const missing = required.filter(item => !item[1].test(script)).map(item => item[0]);
+    if (missing.length) throw new Error('QA source Blender gagal; komponen wajib tidak ditemukan: ' + missing.join(', '));
   }
-  const response = await fetch(api + '/dispatches', {
-    method: 'POST', headers,
-    body: JSON.stringify({ ref: 'main', inputs: {
-      task_name: metadataTitle, employee: emp.name + ' — ' + emp.role,
-      production_engine: engine, production_bundle_base64: productionBundleBase64,
-      voice_script: voiceScript, voice_audio_url: voiceAudioUrl,
-      duration_seconds: String(duration), fps: String(fps)
-    }}), signal: AbortSignal.timeout(15000)
-  });
-  if (response.status !== 204) throw new Error('GitHub menolak dispatch MP4 (' + response.status + '): ' + (await response.text()).slice(0, 350));
-  return { workflow_url: workflowUrl, workflow_name: workflow, script_length: script.length,
-    production_type: engine === 'blender' ? 'Blender 3D + FFmpeg' : engine === 'krita' ? 'Krita SVG frame rendering + FFmpeg' : 'Pillow 2D + FFmpeg',
-    production_engine: engine, duration_seconds: duration, fps,
-    branch: 'zore-video-' + t.id + '-v' + String(t.version || 1) };
+  const manifest = {schema_version:1, project_type:'zore-video-source-project', production_mode:'source-code-only', engine, entrypoint:engine === 'blender' ? 'src/production.py' : 'src/create_storyboard.py', duration_seconds:duration, fps, resolution:{width:1280,height:720}, output_project:engine === 'blender' ? 'project.blend' : 'project_frames/', render_performed:false, mp4_created:false, source_qa:'Static checks only; source has not been executed or visually verified.'};
+  const readme = ['# Proyek Video ZORE AI — Kode Saja','','ZORE AI hanya membuat source code. ZIP ini belum berisi render final atau MP4.','','## Cara membuka proyek 3D Blender','1. Ekstrak ZIP.','2. Buka Blender 5.0.1 atau lebih baru (gratis).','3. Masuk ke tab Scripting, pilih Open, lalu buka src/production.py.','4. Klik Run Script untuk membangun scene dan menyimpan project.blend.','5. Buka project.blend untuk memeriksa/mengedit mesh, material, kamera, lighting, dan keyframe.','6. Jika ingin video, lakukan render sendiri dari Blender. ZORE AI tidak menjalankan render.','','## Pemeriksaan','Worker hanya melakukan QA statis. Kode belum dijalankan; file .blend, frame, dan MP4 belum dibuat atau diverifikasi. Tinjau source sebelum menjalankannya.'].join('\n');
+  const files = [
+    {path:'project-manifest.json',content:JSON.stringify(manifest,null,2),content_type:'application/json',purpose:'Manifest proyek video source-only'},
+    {path:engine === 'blender' ? 'src/production.py' : 'src/create_storyboard.py',content:script,content_type:'text/x-python',purpose:'Kode sumber; belum dieksekusi'},
+    {path:'README.md',content:readme,content_type:'text/markdown',purpose:'Petunjuk penggunaan'},
+    {path:'storyboard.md',content:'# Storyboard dan Brief Produksi\n\n'+designBrief.slice(0,9000),content_type:'text/markdown',purpose:'Serah-terima kreatif tim'}
+  ];
+  return {production_mode:'source-code-only',production_engine:engine,duration_seconds:duration,fps,script_length:script.length,files,workflow_url:null};
 }
 async function dispatchChromeDevToolsTask(t: Task) {
   const token = Deno.env.get('GITHUB_ACTIONS_TOKEN') ?? '';
@@ -940,15 +834,17 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
         typeof file.content_base64 === 'string' && file.content_base64.length > 100);
       if (!imageFiles.length) throw new Error('Tugas meminta PNG/JPG, tetapi karyawan belum menyerahkan file gambar biner yang dapat diverifikasi. Laporan Markdown tidak boleh menggantikan gambar.');
     }
-    if (requestedOutput === 'zip' && (!Array.isArray(out.files) || out.files.length === 0)) {
+    if (requestedOutput === 'zip' && !isVideoSourceTask(t) && (!Array.isArray(out.files) || out.files.length === 0)) {
       throw new Error('Tugas meminta ZIP, tetapi belum ada file proyek nyata untuk dikemas. Laporan Markdown tidak boleh dianggap sebagai arsip proyek.');
     }
     if (isVideoRenderStage(t, emp, previous)) {
-      animationDispatch = await dispatchVideoProductionTask(t, emp, previous + '\n\nHASIL TAHAP PRODUKSI SAAT INI:\n' + out.hasil);
-      out.hasil += '\n\nSTATUS PRODUKSI MP4: Permintaan video dikenali sebagai MP4. Workflow ' + animationDispatch.production_type +
-        ' telah dipicu. Status belum BERHASIL sampai FFmpeg/ffprobe memvalidasi file MP4, durasi, codec, resolusi, dan full decode lalu file tersimpan di Supabase Storage. Pantau: ' +
-        animationDispatch.workflow_url + '\nSkrip produksi: ' + animationDispatch.script_length + ' karakter.';
-      out.laporan = [out.laporan, 'Pipeline produksi MP4 ' + animationDispatch.production_type + ' dikirim; menunggu render, encoding, validasi, dan penyimpanan.'].filter(Boolean).join(' ');
+      animationDispatch = await dispatchVideoProductionTask(t, emp, previous + '\n\nHASIL TAHAP PRODUKSI SUMBER:\n' + out.hasil);
+      out.files = [...(out.files || []), ...animationDispatch.files];
+      out.hasil += '\n\nSTATUS PROYEK VIDEO: Source code ' + animationDispatch.production_engine + ' telah dibuat. Mode ZORE AI adalah KODE SAJA: tidak ada render, encoding, atau MP4. Paket ZIP berisi kode, manifest, README, dan storyboard. Kode belum dijalankan di aplikasi eksternal.';
+      out.laporan = [out.laporan, 'Paket source proyek video dibuat; belum dirender dan belum menghasilkan MP4.'].filter(Boolean).join(' ');
+    }
+    if (requestedOutput === 'zip' && (!Array.isArray(out.files) || out.files.length === 0)) {
+      throw new Error('Belum ada file sumber nyata untuk membentuk ZIP proyek.');
     }
     // Preserve every upstream employee deliverable verbatim in the manager's final artifact.
     if (emp.idx === 1 && t.stage_order > 0 && previous.trim()) {
@@ -1133,8 +1029,7 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
             .normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70) || 'hasil-pekerjaan';
           const requestSpec = requestSpecFor(t);
           const binaryFormats = ['gif','png','jpg','pdf','docx','mp3','wav','zip'];
-          const videoProduct = requestSpec.requested_format==='mp4' && emp.idx===1 && t.stage_order>0
-            ? await collectVerifiedTeamVideo(t) : null;
+          const videoProduct: any = null; // Source-only: alur tugas tidak mengambil atau mengemas MP4 hasil render.
           const primary = binaryFormats.includes(requestSpec.requested_format)
             ? await buildPrimaryProduct(requestSpec, out.files || [], out.hasil || '')
             : null;
