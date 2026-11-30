@@ -112,6 +112,8 @@ jobs:
                   pass
           script = re.sub(r"^\x60\x60\x60(?:python|py)?\s*", "", script, flags=re.I)
           script = re.sub(r"\s*\x60\x60\x60$", "", script).strip()
+          # Repair isolated one-space indentation accidentally emitted before top-level Python statements.
+          script = re.sub(r"(?m)^ (?=\S)", "", script)
           if not script or len(script) > 30000:
               raise SystemExit("Skrip produksi kosong atau melebihi 30.000 karakter.")
           try:
@@ -279,6 +281,7 @@ jobs:
             echo "Audio utama tersedia; dubbing cadangan tidak diperlukan."
             exit 0
           fi
+          mkdir -p output
           if [ -z "${VOICE_SCRIPT}" ]; then
             echo "Tidak ada cue sheet dialog; audio narasi tidak dapat dibuat." | tee output/voice-fallback.log
             exit 0
@@ -688,6 +691,7 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
+          mkdir -p output
           if [ -s output/tigris-upload-manifest.json ]; then
             printf '%s\n' '{"primary":"Tigris","fallback":"GitHub Actions Artifact","status":"uploaded_to_tigris","retention_days":14}' > output/storage-routing-status.json
           else
