@@ -20,7 +20,7 @@ Deno.test("fetchUpstream converts network errors to null and reports them", asyn
 
 Deno.test("fetchUpstream aborts a stalled provider request at its timeout", async () => {
   let reported: unknown;
-  const response = await fetchUpstream("https://provider.test", {}, 5, (error) => {
+  const response = await fetchUpstream("https://provider.test", {}, 10, (error) => {
     reported = error;
   }, async (_input, init) => await new Promise<Response>((_resolve, reject) => {
     init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
