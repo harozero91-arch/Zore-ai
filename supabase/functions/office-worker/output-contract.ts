@@ -30,7 +30,7 @@ export function buildRequestSpec(t: RequestTask): RequestSpec {
   };
   const [extension,mime]=types[format]||types.auto;
   const safe=(t.title||'hasil-akhir').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'hasil-akhir';
-  const codeLike=/\b(source code|coding|program|aplikasi|software|website|web app|dashboard|html|css|javascript|video|animasi|animation|3d|2d|blender|motion)\b/i.test(raw);
+  const codeLike=/\b(source code|coding|program|aplikasi|software|website|web app|dashboard|html|css|javascript|video|film|movie|animasi|animation|3d|2d|blender|motion)\b/i.test(raw);
   return {
     schema_version:1,original_title:t.title,original_instructions:t.instructions||'',archive_separate:true,
     goal:raw.slice(0,1200),product_type:format==='zip'?'paket source code':format==='png'||format==='jpg'?'gambar':format==='mp3'||format==='wav'?'audio':codeLike?'kode sumber':'dokumen',
@@ -45,11 +45,13 @@ export function requestSpecFor(t:RequestTask):RequestSpec{
     const value=JSON.parse(String(t.handoff_context||''));
     if(value?.schema_version===1&&value?.requested_format){
       const spec=value as RequestSpec;
-      const original=String(spec.original_title||'')+'\n'+String(spec.original_instructions||'');
+      const originalTitle=String(spec.original_title||t.title||'hasil-akhir');
+      const originalInstructions=String(spec.original_instructions||t.instructions||'');
+      const original=originalTitle+'\n'+originalInstructions;
       // Migrate old inferred ZIP requirements: legacy video/code tasks were incorrectly forced into ZIP.
       if((['mp4','gif'].includes(spec.requested_format)||spec.requested_format==='zip'&&!explicitlyRequestsZip(original))){
-        const safe=(spec.original_title||'hasil-akhir').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'hasil-akhir';
-        return {...spec,requested_format:'auto',product_type:'kode sumber',format_explicit:false,primary_extension:'md',primary_content_type:'text/markdown',final_filename:safe+'.md'};
+        const safe=originalTitle.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60)||'hasil-akhir';
+        return {...spec,original_title:originalTitle,original_instructions:originalInstructions,requested_format:'auto',product_type:'kode sumber',format_explicit:false,primary_extension:'md',primary_content_type:'text/markdown',final_filename:safe+'.md'};
       }
       return spec;
     }
