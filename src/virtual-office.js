@@ -340,6 +340,35 @@ function addEmployeeVisualAccent(actor,index,meshes,modelRoot){
   actor.visualAccent=accent.kind;
 }
 
+
+function addGlbFacialFeatures(actor,index,min,max,modelRoot){
+  const width=max.x-min.x,height=max.y-min.y,depth=max.z-min.z;
+  const centerX=(min.x+max.x)/2;
+  if(width<=0||height<=0||depth<=0)return;
+  const frontZ=min.z-depth*0.035;
+  const skinDark=lifeMat("glb-face-dark-"+index,"#30232b");
+  const eyeWhite=lifeMat("glb-eye-white-"+index,"#fff4e9");
+  const iris=lifeMat("glb-iris-"+index,["#493d38","#304f68","#4b6542","#65415d"][index%4]);
+  const make=(mesh,mat)=>{mesh.parent=modelRoot;mesh.material=mat;mesh.isPickable=false;return mesh;};
+  const eyeY=min.y+height*0.825;
+  const eyeOffset=width*0.105;
+  const eyeScale=Math.max(0.018,width*0.035);
+  actor.glbEyes=[];actor.glbBrows=[];
+  for(const side of [-1,1]){
+    const eye=make(MeshBuilder.CreateSphere("glb-eye-"+index+"-"+side,{diameter:eyeScale*2,segments:12},scene),eyeWhite);
+    eye.position.set(centerX+side*eyeOffset,eyeY,frontZ);
+    eye.scaling.set(1,1.18,0.48);actor.glbEyes.push(eye);
+    const pupil=make(MeshBuilder.CreateSphere("glb-pupil-"+index+"-"+side,{diameter:eyeScale,segments:10},scene),iris);
+    pupil.position.set(centerX+side*eyeOffset,eyeY,frontZ-depth*0.018);
+    const brow=make(MeshBuilder.CreateCapsule("glb-brow-"+index+"-"+side,{height:Math.max(0.055,width*0.09),radius:Math.max(0.008,width*0.012)},scene),skinDark);
+    brow.position.set(centerX+side*eyeOffset,eyeY+height*0.045,frontZ);
+    brow.rotation.z=side*0.08;actor.glbBrows.push(brow);
+  }
+  actor.glbMouth=make(MeshBuilder.CreateSphere("glb-mouth-"+index,{diameter:Math.max(0.045,width*0.075),segments:12},scene),skinDark);
+  actor.glbMouth.position.set(centerX,min.y+height*0.755,frontZ);
+  actor.glbMouth.scaling.set(1.35,0.22,0.35);
+}
+
 async function loadBlenderEmployeeModels(){
   const results=await Promise.allSettled(avatarActors.map(async(actor,index)=>{
     const file="employee-"+String(index+1).padStart(2,"0")+".glb";
@@ -357,6 +386,8 @@ async function loadBlenderEmployeeModels(){
     }
     actor.modelRoot=modelRoot;
     addEmployeeVisualAccent(actor,index,renderableMeshes,modelRoot);
+    const bounds=modelRoot.getHierarchyBoundingVectors(true);
+    addGlbFacialFeatures(actor,index,bounds.min,bounds.max,modelRoot);
     actor.glbAnimations=imported.animationGroups||[];
     actor.glbSkeletons=imported.skeletons||[];
     actor.glbAsset=file;
@@ -581,10 +612,11 @@ function updateLivingEmployees(dt,now){
     actor.head.rotation.y=Math.sin(now*0.0015+actor.phase)*0.055;
     const mood=MOOD_PRESENTATION[actor.emotion]||MOOD_PRESENTATION.senang;
     const moodPulse=actor.emotion==="antusias"||actor.emotion==="bangga" ? Math.sin(now*0.006+actor.phase) : 0;
-    actor.brows.forEach((brow,i)=>{brow.rotation.z=(i===0?1:-1)*(mood.brow+moodPulse*0.035);});
+    [...actor.brows,...(actor.glbBrows||[])].forEach((brow,i)=>{brow.rotation.z=(i===0?1:-1)*(mood.brow+moodPulse*0.035);});
     actor.mouth.scaling.y=actor.conversation ? 0.22+Math.abs(Math.sin(now*0.012+actor.phase))*0.55 : mood.mouth;
+    if(actor.glbMouth)actor.glbMouth.scaling.y=actor.conversation?0.22+Math.abs(Math.sin(now*0.012+actor.phase))*0.55:Math.max(0.12,mood.mouth*0.7);
     actor.head.rotation.x=mood.head+Math.sin(now*0.0018+actor.phase)*0.018;
-    actor.eyes.forEach((eye,i)=>{const blink=Math.sin(now*0.003+actor.phase+i*2.7)>0.985?0.12:1;eye.scaling.y=blink;});
+    [...actor.eyes,...(actor.glbEyes||[])].forEach((eye,i)=>{const blink=Math.sin(now*0.003+actor.phase+i*2.7)>0.985?0.12:1;eye.scaling.y=blink;});
     if(!actor.target&&!actor.conversation){
       const idleGesture=Math.sin(now*0.0025+actor.phase)*mood.gesture;
       actor.arms[0].rotation.z=-0.24+idleGesture;
