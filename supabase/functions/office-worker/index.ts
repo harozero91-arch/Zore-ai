@@ -138,7 +138,7 @@ const UNIVERSAL_PROGRAMMING_LITERACY = [
   "Semua karyawan harus mampu menulis, membaca, dan mengedit kode sesuai kebutuhan spesialisasinya. Gunakan bahasa/format yang sesuai (mis. JSON, Markdown, HTML, CSS, JavaScript/TypeScript, Python, SVG, atau Blender Python); jangan memaksakan kode pada pekerjaan yang memang non-koding.",
   "Jangan merusak source tahap sebelumnya. Pertahankan kontrak, API, nama file, format data, dan kompatibilitas kecuali perubahan diminta atau dibuktikan perlu. Jelaskan perubahan dan dampaknya.",
   "Sebelum handoff, lakukan self-review: kelengkapan file, sintaks yang dapat diperiksa, dependensi, konsistensi input-output, kesesuaian acceptance criteria, dan keterbacaan bagi karyawan berikutnya.",
-  "Handoff wajib menyebut file/path dan bahasa, fungsi tiap file, bagian sebelumnya yang digunakan, perubahan yang dibuat, dependensi, status tes (PASSED/FAILED/NOT_RUN), bukti, kendala, serta tindakan konkret untuk tahap berikutnya. Jangan pernah mengarang hasil tes atau eksekusi."
+  "ATURAN PENYERAHAN FILE SUMBER WAJIB UNTUK SEMUA KARYAWAN: bila brief meminta satu atau lebih file, setiap file harus benar-benar diserahkan pada field files dengan path relatif dan content/content_base64 berisi seluruh isi file dari awal sampai akhir. Dilarang menyerahkan excerpt, potongan, placeholder, pseudocode, ringkasan, nama file tanpa isi, atau tautan sebagai pengganti isi. Cocokkan semua nama file yang diminta; jangan menghilangkan file pendukung yang diwajibkan. Jika tidak mampu menyerahkan isi lengkap, tandai PARTIAL/BLOCKED/FAILED dan jelaskan file mana yang belum ada; jangan pernah COMPLETED. Jangan mengaku membuat file yang tidak ada. Untuk file yang tidak diminta, jangan mengada-ada. Laporan teknis hanya metadata; ia tidak menggantikan isi file sumber. Handoff wajib menyebut file/path dan bahasa, fungsi tiap file, bagian sebelumnya yang digunakan, perubahan yang dibuat, dependensi, status tes (PASSED/FAILED/NOT_RUN), bukti, kendala, serta tindakan konkret untuk tahap berikutnya. Jangan pernah mengarang hasil tes atau eksekusi."
 ].join("\\n");
 function employeeSkillContract(employee: Employee) {
   return UNIVERSAL_PROGRAMMING_LITERACY + "\\n\\nKOMPETENSI KHUSUS JABATAN: " + (EMPLOYEE_SKILL_CONTRACTS[employee.idx] || "Kerjakan hanya tugas yang sesuai jabatan dan kompetensi; minta klarifikasi bila tidak sesuai.");
@@ -146,7 +146,7 @@ function employeeSkillContract(employee: Employee) {
 // Tool Assistant gratis: memilih bantuan berdasarkan pekerjaan tanpa memanggil API eksternal berbayar.
 function toolAssistFor(employee: Employee, taskTitle: string, taskInstructions: string) {
   const text = (taskTitle + " " + taskInstructions).toLowerCase();
-  const common = "Gemini bawaan ZORE AI mengerjakan inti tugas. Hermes Agent menjalankan tinjauan independen melalui workflow backend melalui Hermes Gateway dengan Gemini; jangan mengaku berhasil sebelum hasil callback tersimpan. ATURAN KERAS SEMUA KARYAWAN: hasilkan KODE/SOURCE saja untuk kebutuhan yang dapat diprogram. Untuk permintaan video/film/animasi/MP4, jangan membuat, merender, meng-encode, menggabungkan, mengunggah, atau mengklaim menghasilkan MP4. Serahkan kode lengkap yang dapat disalin dan dijalankan pemilik di aplikasi eksternal (misalnya skrip Blender Python, SVG frame generator, HTML/CSS/JavaScript, atau Python), beserta struktur file, dependensi, parameter, dan instruksi menjalankan. Jangan memanggil workflow render/video atau meminta runner ZORE membuat MP4. Output ZORE untuk tugas video adalah file-file kode/source dan laporan teknis, bukan video; ZIP hanya bila diminta eksplisit. Untuk pekerjaan visual, Blender/Krita hanya boleh menjadi target format skrip atau file sumber yang diminta; jangan menjalankan aplikasi produksi. Gemini Notebook dan Stitch hanya alat bantu opsional manual oleh pemilik; jangan mengaku menggunakannya tanpa hasil impor. Jangan meminta atau mengaktifkan API berbayar.";
+  const common = "ATURAN PENYERAHAN SUMBER GLOBAL: setiap file yang diminta wajib diserahkan utuh melalui files[].content atau files[].content_base64; tidak boleh excerpt, potongan, placeholder, pseudocode, ringkasan, atau klaim tanpa isi. Jika ada satu file wajib yang hilang/tidak lengkap, status tahap harus PARTIAL/BLOCKED/FAILED dan tidak boleh COMPLETED. Karyawan berikutnya dan Nadia wajib memeriksa isi file nyata, bukan hanya laporan. Laporan teknis tidak menggantikan file. Gemini bawaan ZORE AI mengerjakan inti tugas. Hermes Agent menjalankan tinjauan independen melalui workflow backend melalui Hermes Gateway dengan Gemini; jangan mengaku berhasil sebelum hasil callback tersimpan. ATURAN KERAS SEMUA KARYAWAN: hasilkan KODE/SOURCE saja untuk kebutuhan yang dapat diprogram. Untuk permintaan video/film/animasi/MP4, jangan membuat, merender, meng-encode, menggabungkan, mengunggah, atau mengklaim menghasilkan MP4. Serahkan kode lengkap yang dapat disalin dan dijalankan pemilik di aplikasi eksternal (misalnya skrip Blender Python, SVG frame generator, HTML/CSS/JavaScript, atau Python), beserta struktur file, dependensi, parameter, dan instruksi menjalankan. Jangan memanggil workflow render/video atau meminta runner ZORE membuat MP4. Output ZORE untuk tugas video adalah file-file kode/source dan laporan teknis, bukan video; ZIP hanya bila diminta eksplisit. Untuk pekerjaan visual, Blender/Krita hanya boleh menjadi target format skrip atau file sumber yang diminta; jangan menjalankan aplikasi produksi. Gemini Notebook dan Stitch hanya alat bantu opsional manual oleh pemilik; jangan mengaku menggunakannya tanpa hasil impor. Jangan meminta atau mengaktifkan API berbayar.";
   const selected: string[] = [];
   if (/dokumen|pdf|riset|sumber|referensi|naskah|brief|analisis/.test(text)) selected.push("Gemini Notebook: opsional untuk menelaah dokumen dan sumber yang diberikan; jalankan manual dan impor hasilnya bila diperlukan. Tanpa hasil impor, jangan mengaku telah membaca Notebook.");
   if (/website|web|aplikasi|dashboard|ui|ux|desain|antarmuka|layout|prototipe/.test(text)) selected.push("Stitch: opsional sebagai referensi UI/prototipe; jalankan manual dan impor hasilnya bila diperlukan. Jangan mengaku telah membuka Stitch bila belum.");
@@ -683,7 +683,7 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
     const sourceFileContract = storyboardSourceTask
       ? `\n\nKONTRAK FILE STORYBOARD WAJIB: Field files TIDAK BOLEH kosong. Serahkan minimal satu file nyata storyboard.svg dengan content_type image/svg+xml dan content berisi SVG mandiri lengkap (viewBox, panel storyboard tersusun, label scene/panel, framing kamera, komposisi, karakter/objek, arah gerak, serta catatan visual). Jangan hanya menulis spesifikasi dalam field hasil. Field hasil tetap memuat rincian lengkap setiap scene: durasi, shot size, angle, blocking, pose/ekspresi, aksi, gerak kamera, dialog/SFX, transisi, continuity, dan prompt visual. Balas JSON valid dengan files:[{path,content,content_type}]. SVG adalah source editable, bukan gambar hasil render.`
       : expectsSourceFiles
-        ? `\n\nKONTRAK SOURCE CODE WAJIB: Field files harus berisi file source nyata dan lengkap, bukan hanya nama/path. Untuk setiap file sertakan path relatif, content penuh, dan content_type yang benar. Jangan menaruh seluruh kode hanya di hasil atau laporan. Balas JSON valid dengan files:[{path,content,content_type}].`
+        ? `\n\nKONTRAK SOURCE CODE WAJIB: Field files harus berisi SEMUA file source yang diminta, masing-masing dengan path relatif, content penuh dari baris pertama sampai terakhir, dan content_type yang benar. DILARANG excerpt, potongan, placeholder, TODO pengganti implementasi, pseudocode, ringkasan, atau tautan. Cocokkan seluruh nama file yang diminta di brief. Isi files adalah file nyata yang akan disimpan/diunduh; field hasil dan laporan tidak menggantikan files. Jika tidak mampu menyelesaikan semua file, status technical_report wajib partial/blocked dan sebutkan kekurangan. Jangan mengaku file lengkap bila isi tidak lengkap. Balas JSON valid dengan files:[{path,content,content_type}].`
         : "";
     const enrichedPrompt = prompt + freeResearchContext + technicalReportInstructions + sourceFileContract;
     const rawOutput = await askGemini(system, enrichedPrompt, emp, useGoogleResearch, t);
@@ -703,11 +703,18 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
     // One bounded Gemini/Hermes correction when a coding/storyboard deliverable omitted real files.
     const requiresSourceDeliverable = expectsSourceFiles || storyboardSourceTask;
     const hasUsableSourceFiles = (value: typeof out) =>
-      Array.isArray(value.files) && value.files.some((file: any) =>
-        typeof file?.path === 'string' && file.path.trim().length > 0 &&
-        ((typeof file.content === 'string' && file.content.trim().length >= 30) ||
-         (typeof file.content_base64 === 'string' && file.content_base64.trim().length >= 40))
-      );
+      Array.isArray(value.files) && value.files.length > 0 && value.files.every((file: any) => {
+        const path = typeof file?.path === 'string' ? file.path.trim() : '';
+        const content = typeof file?.content === 'string' ? file.content : '';
+        const binary = typeof file?.content_base64 === 'string' ? file.content_base64.trim() : '';
+        if (!path || (!content.trim() && binary.length < 40)) return false;
+        if (content.trim()) {
+          if (content.length < 100) return false;
+          if (/\b(?:insert full|paste full|rest of code|code omitted|content omitted|excerpt only|truncated here|placeholder|TODO: add|TODO: implement|lorem ipsum|[.]{3,})\b/i.test(content)) return false;
+          if (/^\s*(?:\[.*(?:omitted|excerpt|truncated|placeholder).{0,80}\]|<\s*!--\s*(?:omitted|placeholder|excerpt))/im.test(content)) return false;
+        }
+        return true;
+      });
     if (requiresSourceDeliverable && !hasUsableSourceFiles(out)) {
       const correctionPrompt = [
         'PERBAIKAN OTOMATIS SATU KALI — FILE SOURCE WAJIB.',
