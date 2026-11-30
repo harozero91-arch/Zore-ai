@@ -7,8 +7,17 @@ on:
       - "scripts/render-employee-avatar-sheet.py"
       - ".github/workflows/employee-avatar-visual-audit.yml"
   workflow_dispatch:
+  pull_request:
+    paths:
+      - "public/models/employees/**"
+      - "scripts/render-employee-avatar-sheet.py"
+      - ".github/workflows/employee-avatar-visual-audit.yml"
 permissions:
   contents: read
+
+concurrency:
+  group: zore-avatar-audit-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
 jobs:
   render:
     runs-on: ubuntu-latest
