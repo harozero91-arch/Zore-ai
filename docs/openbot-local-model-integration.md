@@ -26,10 +26,12 @@ Owner's Android phone / browser
           |
           +---- Gemini provider (existing primary)
           |
-          +---- Local model gateway (optional, no paid model API key)
-          |          |
-          |          v
-          |       Ollama / llama.cpp on a cloud VM
+          +---- Optional local inference (not enabled)
+          |          +-- Android on-device app for private/manual pilot
+          |          +-- Later: secured local API bridge, only if supported
+          |
+          +---- Optional private VM model gateway (no paid model API key)
+          |          +-- Ollama / llama.cpp (not provisioned)
           |
           +---- Hermes review workflow (optional, existing)
           |
@@ -41,7 +43,9 @@ Owner's Android phone / browser
 
 ## Local inference mode
 
-- Preferred first experiment: Ollama with a small quantized instruction model, initially in the 1B–3B parameter range, subject to actual RAM/CPU availability.
+- No Oracle Cloud account or VM is required for the first experiment. Start with a small quantized model in a trusted Android on-device app (about 1B–3B parameters, subject to free RAM and chipset). See `docs/local-ai-android-no-cloud.md`.
+- An Android model is initially a manual/private pilot only. Supabase Edge Functions cannot automatically reach a phone behind mobile/Wi-Fi NAT, and Android may stop background apps. Do not claim ZORE workers can use it until a documented, secured API bridge is implemented and tested.
+- A private Ollama VM remains an optional later route, not a prerequisite.
 - Run Ollama on a private VM network interface. Do not expose port 11434 directly to the public internet.
 - Put a narrow authenticated gateway in front of the model endpoint. Require TLS, per-service credentials, request size limits, timeouts, rate limits, and logging without storing secrets or unnecessary prompt content.
 - Store gateway credentials only as server-side secrets. Never put them in browser code, OpenBot client configuration, or Vite `VITE_*` variables.
@@ -73,10 +77,10 @@ Owner's Android phone / browser
 - No production function, database schema, employee roster, or secret is changed.
 
 ### Phase 1 — isolated local model proof
-- Provision a VM only after the owner chooses a provider/account and confirms availability.
-- Install Ollama and one small quantized model.
-- Verify memory use, cold-start time, tokens/second, restart behavior, and secure gateway access.
-- Do not connect it to production tasks yet.
+- First try a small model in a trusted Android on-device app; no cloud account is needed.
+- Verify RAM use, heat, battery drain, response speed, and app restart behavior.
+- Treat it as manual/private use only unless the app documents a secure local API.
+- An optional private VM with Ollama can be evaluated later if the owner chooses; do not connect either route to production tasks yet.
 
 ### Phase 2 — ZORE provider adapter
 - Implement the local provider behind a server-side feature flag.
@@ -109,5 +113,5 @@ Owner's Android phone / browser
 
 - No OpenBot application has been installed, deployed, or enabled.
 - No cloud VM has been provisioned.
-- No local model has been downloaded or started.
+- No local model has been downloaded or started on Android or a VM.
 - No API keys, Supabase secrets, database rows, employee records, Edge Functions, or production deployments have been changed.
