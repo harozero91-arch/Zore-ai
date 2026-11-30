@@ -1,5 +1,5 @@
 import {
-  Engine, Scene, ArcRotateCamera, Vector3, Color4, Color3,
+  Engine, Scene, Mesh, ArcRotateCamera, Vector3, Color4, Color3,
   HemisphericLight, DirectionalLight, MeshBuilder, StandardMaterial,
   DynamicTexture, GlowLayer, ActionManager, ExecuteCodeAction, TransformNode
 } from "@babylonjs/core";
