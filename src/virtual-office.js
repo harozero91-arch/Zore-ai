@@ -250,7 +250,9 @@ function makeEmployeeCharacter(idx, name) {
   }
   const spawn=departments[idx % departments.length];
   root.position.set(spawn[1],0.12,spawn[2]-2.65);
-  // Capture all procedural avatar meshes before creating the independent speech bubble.\n  const proceduralParts=root.getChildMeshes(false);\n  const bubbleTexture=new DynamicTexture("employee-bubble-texture-"+idx,{width:640,height:180},scene,false);
+  // Capture all procedural avatar meshes before creating the independent speech bubble.
+  const proceduralParts=root.getChildMeshes(false);
+  const bubbleTexture=new DynamicTexture("employee-bubble-texture-"+idx,{width:640,height:180},scene,false);
   bubbleTexture.hasAlpha=true;
   const bubbleMat=new StandardMaterial("employee-bubble-material-"+idx,scene);
   bubbleMat.diffuseTexture=bubbleTexture;bubbleMat.opacityTexture=bubbleTexture;
@@ -349,12 +351,17 @@ async function loadBlenderEmployeeModels(){
     const importRoot=imported.meshes.find(mesh=>mesh.name==="__root__")||imported.meshes[0];
     if(importRoot)importRoot.parent=modelRoot;
     modelRoot.parent=actor.root;
-    modelRoot.position.set(0,0,0);\n    // Align GLB local +Z forward with the office movement solver local -Z convention.\n    modelRoot.rotation.y=Math.PI;\n    actor.glbForwardCorrection="180deg";
+    modelRoot.position.set(0,0,0);
+    // Align GLB local +Z forward with the office movement solver local -Z convention.
+    modelRoot.rotation.y=Math.PI;
+    actor.glbForwardCorrection="180deg";
     const renderableMeshes=importedMeshes.filter(mesh=>mesh.getTotalVertices?.()>0);
     if(!renderableMeshes.length) throw new Error(file+" berhasil dibaca tetapi tidak memiliki mesh render.");
     // GLB is the single source of truth for the complete head/face. Disable every
      // procedural fallback face layer so eyes, pupils, hair and neck cannot overlap it.
-     for(const part of actor.proceduralParts||[]) {\n      if(part)part.setEnabled(false);\n    }
+     for(const part of actor.proceduralParts||[]) {
+      if(part)part.setEnabled(false);
+    }
     actor.modelRoot=modelRoot;
     addEmployeeVisualAccent(actor,index,renderableMeshes,modelRoot);
     actor.glbAnimations=imported.animationGroups||[];
