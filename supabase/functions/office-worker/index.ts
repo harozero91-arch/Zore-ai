@@ -764,7 +764,7 @@ async function dispatchHermesReview(t: Task, emp: Employee, priorWork: string) {
   const tokenHash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
   const { error: grantError } = await db.from('hermes_task_tokens').insert({
     token_hash: tokenHash, owner_id: t.owner_id, task_id: t.id,
-    expires_at: new Date(Date.now() + 45 * 60 * 1000).toISOString(), max_requests: 120
+    expires_at: new Date(Date.now() + 45 * 60 * 1000).toISOString(), max_requests: 100
   });
   if (grantError) throw new Error('Tidak dapat membuat token Hermes sekali pakai: ' + grantError.message);
   const prompt = [
