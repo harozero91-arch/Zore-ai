@@ -171,15 +171,61 @@ function stripSearchMarkup(value: string): string {
     .replace(/&#(\d+);/g, (_m, n) => String.fromCharCode(Number(n)))
     .replace(/\s+/g, ' ').trim();
 }
+function isPublicResearchUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return false;
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return false;
+    if (/^(127\.|10\.|192\.168\.|169\.254\.)/.test(host)) return false;
+    const octets = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (octets) {
+      const [a,b] = octets.slice(1).map(Number);
+      if ([0,10,127].includes(a) || (a===172 && b>=16 && b<=31) || (a===192 && b===168) || (a===169 && b===254) || a>=224) return false;
+    }
+    if (host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80:')) return false;
+    return true;
+  } catch { return false; }
+}
+async function verifyResearchUrl(url: string): Promise<{verified:boolean; finalUrl?:string; status?:number; error?:string}> {
+  if (!isPublicResearchUrl(url)) return { verified:false, error:'URL bukan HTTP(S) publik yang diizinkan.' };
+  try {
+    const response = await fetch(url, {
+      method: 'GET', redirect: 'follow',
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ZORE-AI-ResearchVerifier/1.0)', 'Range':'bytes=0-4095' },
+      signal: AbortSignal.timeout(7000)
+    });
+    const finalUrl = response.url || url;
+    const safeFinal = isPublicResearchUrl(finalUrl);
+    try { await response.body?.cancel(); } catch {}
+    if (!safeFinal) return { verified:false, status:response.status, error:'Redirect menuju URL nonpublik/tidak diizinkan.' };
+    return response.ok ? { verified:true, finalUrl, status:response.status }
+      : { verified:false, finalUrl, status:response.status, error:'HTTP '+response.status };
+  } catch (error) {
+    return { verified:false, error:error instanceof Error ? error.message : String(error) };
+  }
+}
 async function freeWebResearch(query: string) {
   const endpoint = 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query.slice(0, 350));
-  const response = await fetch(endpoint, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ZORE-AI-FreeResearch/1.0)' },
-    signal: AbortSignal.timeout(12000)
-  });
-  if (!response.ok) throw new Error('Pencarian internet gratis gagal: HTTP ' + response.status);
-  const html = await response.text();
-  const results: Array<{title:string;url:string;snippet:string}> = [];
+  let html = '';
+  let lastError = '';
+  for (let attempt=0; attempt<3; attempt++) {
+    try {
+      const response = await fetch(endpoint, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ZORE-AI-FreeResearch/1.0)' },
+        signal: AbortSignal.timeout(7000)
+      });
+      if (!response.ok) throw new Error('HTTP '+response.status);
+      html = await response.text();
+      if (!html.trim()) throw new Error('Respons pencarian kosong');
+      break;
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+      if (attempt < 2) await new Promise(resolve => setTimeout(resolve, attempt===0 ? 300 : 800));
+    }
+  }
+  if (!html) throw new Error('Pencarian internet gratis gagal setelah 3 percobaan: '+lastError);
+  const results: Array<{title:string;url:string;snippet:string;verified?:boolean;verified_url?:string;verification_error?:string}> = [];
   const pattern = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
   for (const match of html.matchAll(pattern)) {
     try {
@@ -187,7 +233,7 @@ async function freeWebResearch(query: string) {
       const parsedHref = new URL(rawHref, 'https://html.duckduckgo.com');
       const target = parsedHref.searchParams.get('uddg') || parsedHref.href;
       const targetUrl = new URL(target);
-      if (targetUrl.protocol !== 'https:' && targetUrl.protocol !== 'http:') continue;
+      if (!isPublicResearchUrl(targetUrl.href)) continue;
       const title = stripSearchMarkup(match[2]);
       if (!title || results.some(item => item.url === targetUrl.href)) continue;
       const start = Math.max(0, (match.index ?? 0) - 100);
@@ -197,7 +243,13 @@ async function freeWebResearch(query: string) {
       if (results.length >= 5) break;
     } catch {}
   }
-  if (!results.length) throw new Error('Pencarian internet gratis tidak mengembalikan sumber yang dapat diverifikasi.');
+  if (!results.length) throw new Error('Pencarian internet gratis tidak mengembalikan URL publik yang valid.');
+  const checks = await Promise.all(results.slice(0,3).map(item => verifyResearchUrl(item.url)));
+  checks.forEach((check,index) => {
+    results[index].verified = check.verified;
+    if (check.finalUrl) results[index].verified_url = check.finalUrl;
+    if (check.error) results[index].verification_error = check.error;
+  });
   return { query, results };
 }
 
@@ -214,6 +266,17 @@ function extractGeneratedCode(raw: string): string {
   } catch {}
   value = value.replace(/^\x60\x60\x60(?:python|py)?\s*/i, '').replace(/\s*\x60\x60\x60$/, '').trim();
   return value;
+}
+async function saveProgressCheckpoint(t: Task, employeeIdx: number, label: string, content: string) {
+  try {
+    const body = 'ZORE CHECKPOINT — '+label+'\nDisimpan: '+new Date().toISOString()+'\n\n'+content.slice(0,50000);
+    const { error } = await db.from('office_reports').insert({ owner_id:t.owner_id, task_id:t.id, employee_idx:employeeIdx, kind:'progress', body });
+    if (error) throw error;
+    return true;
+  } catch (error) {
+    console.error('ZORE checkpoint could not be persisted:', error);
+    return false;
+  }
 }
 function parseOutput(raw: string) {
   try {
@@ -589,7 +652,7 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
     if (emp.ai_enabled === false) throw new Error(`Profil Gemini untuk ${emp.name} sedang dinonaktifkan`);
     const toolAssist = toolAssistFor(emp, t.title, t.instructions);
     const freeResearchRequested = /riset|peneliti|ide kreatif|tren|referensi|kompetitor|inspirasi|research|internet|pasar|audiens/i.test(t.title + ' ' + t.instructions);
-    let freeResearch: { query:string; results:Array<{title:string;url:string;snippet:string}> } | null = null;
+    let freeResearch: { query:string; results:Array<{title:string;url:string;snippet:string;verified?:boolean;verified_url?:string;verification_error?:string}> } | null = null;
     let freeResearchError = '';
     if (emp.idx === 8 && t.stage_order === 0 && freeResearchRequested) {
       try {
