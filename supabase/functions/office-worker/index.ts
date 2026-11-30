@@ -2,9 +2,9 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildRequestSpec, requestSpecFor, classifyRequestedOutput } from './output-contract.ts';
 import { buildPrimaryProduct } from './final-product.ts';
+import { requireAiProfile } from './employee-profile.ts';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
-const MODEL = 'gemini-3.8-flash';
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 type Employee = { idx: number; name: string; role: string; persona: string; core_identity?: string; ambition?: string; long_term_goal?: string; current_goal?: string; motivation_state?: string; initiative?: string; last_reflection?: string; ai_provider?: string; ai_model?: string; ai_system_instructions?: string; ai_temperature?: number; ai_max_output_tokens?: number; ai_enabled?: boolean };
 type Task = {
@@ -12,15 +12,11 @@ type Task = {
   version: number; attempts?: number; revision_note: string | null; chain_id: string | null;
   depends_on_task_id: string | null; stage_order: number; handoff_context?: string | null;
 };
-async function askGemini(system: string, prompt: string, employee?: Employee, useGoogleSearch = false) {
+async function askGemini(system: string, prompt: string, employee: Employee, useGoogleSearch = false) {
   // The employee profile selects the primary model. Only explicitly supported Gemini models are accepted;
   // never silently switch a profile configured for another provider/model to Gemini.
-  const allowedModels = new Set(['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
-  const configuredModel = String(employee?.ai_model || MODEL).trim();
-  if (!allowedModels.has(configuredModel)) {
-    throw new Error(`Model AI '${configuredModel}' belum diizinkan oleh adapter Gemini ZORE AI. Tidak ada fallback provider otomatis.`);
-  }
-  const models = [...new Set([configuredModel, MODEL, 'gemini-3.5-flash-lite'])];
+  const configuredModel = requireAiProfile({ enabled: employee.ai_enabled, provider: employee.ai_provider, model: employee.ai_model }, employee.name);
+  const models = [configuredModel];
   let lastError = '';
   for (const model of models) {
     try {
@@ -795,16 +791,10 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
   try {
     const emp = staff.find(e => e.idx === t.employee_idx);
     if (!emp) throw new Error('Data karyawan tidak ditemukan');
-    if (emp.ai_enabled !== true) throw new Error(`Profil AI untuk ${emp.name} tidak aktif atau belum dikonfigurasi; tugas dihentikan tanpa menjalankan model default.`);
-    if (emp.ai_provider && emp.ai_provider !== 'gemini') throw new Error(`Provider '${emp.ai_provider}' untuk ${emp.name} belum memiliki adapter worker yang aktif. Tugas dihentikan tanpa berpindah provider.`);
+    requireAiProfile({ enabled: emp.ai_enabled, provider: emp.ai_provider, model: emp.ai_model }, emp.name);
     if (!t.chain_id) {
       const manager = staff.find(e => e.idx === 1) ?? emp;
-      if (manager.ai_enabled !== true) {
-        throw new Error(`Profil AI manajer ${manager.name} tidak aktif atau belum dikonfigurasi; pipeline dihentikan sebelum pemanggilan model.`);
-      }
-      if (manager.ai_provider && manager.ai_provider !== 'gemini') {
-        throw new Error(`Provider '${manager.ai_provider}' untuk manajer ${manager.name} belum memiliki adapter worker aktif. Pipeline dihentikan tanpa berpindah provider.`);
-      }
+      requireAiProfile({ enabled: manager.ai_enabled, provider: manager.ai_provider, model: manager.ai_model }, manager.name);
       return await startPipeline(t, manager, staff, workerId);
     }
     let previous = '';
@@ -1217,7 +1207,7 @@ Deno.serve(async (req) => {
     const profileByIdx = new Map((profiles ?? []).map((p: any) => [p.employee_idx, p]));
     staffByOwner.set(owner, ((data ?? []) as Employee[]).map(e => {
       const profile: any = profileByIdx.get(e.idx) ?? {};
-      return { ...e, ...(mindByIdx.get(e.idx) ?? {}), ai_provider: profile.provider || 'gemini', ai_model: profile.model || MODEL, ai_system_instructions: profile.system_instructions, ai_temperature: profile.temperature, ai_max_output_tokens: profile.max_output_tokens, ai_enabled: profile.enabled };
+      return { ...e, ...(mindByIdx.get(e.idx) ?? {}), ai_provider: profile.provider, ai_model: profile.model, ai_system_instructions: profile.system_instructions, ai_temperature: profile.temperature, ai_max_output_tokens: profile.max_output_tokens, ai_enabled: profile.enabled === true };
     }));
   }
   const results = await Promise.all(((tasks ?? []) as Task[]).map(t => processTask(t, workerId, staffByOwner.get(t.owner_id) ?? [])));
