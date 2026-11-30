@@ -199,7 +199,7 @@ Deno.serve(async (req: Request) => {
       .select('*').in('status', ['queued','in_progress','passed']).order('created_at', { ascending: true }).limit(50);
     if (error) throw error;
     const results = [];
-    for (const build of (builds || []).filter((item:any) => item.status !== 'passed' || (!item.preview_url && !item.details?.preview_lookup_complete)).slice(0,20)) {
+    for (const build of (builds || []).filter((item:any) => item.details?.workflow_type !== 'video-production' && (item.status !== 'passed' || (!item.preview_url && !item.details?.preview_lookup_complete))).slice(0,20)) {
       try { results.push(await monitorOne(build)); }
       catch (err) { results.push({ id: build.id, status: build.status, error: err instanceof Error ? err.message : String(err) }); }
     }
