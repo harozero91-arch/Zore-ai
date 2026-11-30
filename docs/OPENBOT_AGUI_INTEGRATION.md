@@ -21,10 +21,9 @@ Set these secrets in the **ZORE AI** Supabase project (qbeeohgmqoublysswagq), ne
 | --- | --- |
 | OPENBOT_AGENT_TOKEN | Random secret of at least 32 characters. Use the same value as OpenBot's MANAGED_AGENT_TOKEN. |
 | ZORE_OPENBOT_OWNER_ID | UUID of the ZORE owner whose employee roster should receive OpenBot tasks. This is server-side only. |
-| SUPABASE_URL | Existing ZORE project URL. |
-| SUPABASE_SERVICE_ROLE_KEY | Existing service-role key. Keep it only in Supabase Edge Function secrets. |
 
-GEMINI_API_KEY is already used by office-worker; the bridge does not call Gemini itself.
+
+SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are provided to Edge Functions by the Supabase project runtime. GEMINI_API_KEY is already used by office-worker; the bridge does not call Gemini itself.
 
 Do not put any of these secrets in GitHub files, OpenBot's browser, or frontend JavaScript. Never use a service-role key as MANAGED_AGENT_TOKEN.
 
