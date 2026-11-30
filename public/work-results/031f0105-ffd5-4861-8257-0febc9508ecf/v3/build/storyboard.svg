@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1600" width="1200" height="1600">
+  <!-- Definisi Gaya dan Warna -->
+  <defs>
+    <style>
+      .bg { fill: #1a1a24; }
+      .panel-bg { fill: #222230; stroke: #4a4a6a; stroke-width: 3; }
+      .grid-line { stroke: #2d2d42; stroke-width: 1; stroke-dasharray: 4 4; }
+      .text-title { font-family: 'Courier New', monospace; font-size: 24px; font-weight: bold; fill: #00ffff; }
+      .text-label { font-family: 'Courier New', monospace; font-size: 14px; fill: #a0a0c0; }
+      .text-meta { font-family: 'Courier New', monospace; font-size: 12px; fill: #ffaa00; }
+      .sketch-line { stroke: #ffffff; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .accent-line { stroke: #00ffff; stroke-width: 1.5; fill: none; }
+    </style>
+  </defs>
+
+  <!-- Background Utama -->
+  <rect width="1200" height="1600" class="bg" />
+
+  <!-- Header Dokumen -->
+  <text x="60" y="50" class="text-title">ZORE AI — MASTER STORYBOARD: THE BUREAUCRATIC PROTOCOL</text>
+  <text x="60" y="75" class="text-meta">ARTIST: SINTA MAHARANI | FORMAT: SVG VECTOR PANEL GRID | PALETTE: DARK SCI-FI / CYAN ACCENT</text>
+  <line x1="60" y1="90" x2="1140" y2="90" stroke="#4a4a6a" stroke-width="2" />
+
+  <!-- ==================== PANEL 1 ==================== -->
+  <g transform="translate(60, 120)">
+    <rect width="520" height="420" rx="8" class="panel-bg" />
+    <!-- Panduan Komposisi Rule of Thirds -->
+    <line x1="173" y1="0" x2="173" y2="420" class="grid-line" />
+    <line x1="346" y1="0" x2="346" y2="420" class="grid-line" />
+    <line x1="0" y1="140" x2="520" y2="140" class="grid-line" />
+    <line x1="0" y1="280" x2="520" y2="280" class="grid-line" />
+    
+    <!-- Ilustrasi / Sketsa Visual Panel 1 (Wide Shot - Ruang Arsip Megah) -->
+    <path d="M 60 360 L 460 360 L 420 120 L 100 120 Z" class="sketch-line" />
+    <path d="M 100 120 L 100 360 M 420 120 L 420 360" class="accent-line" />
+    <circle cx="260" cy="200" r="15" class="sketch-line" />
+    <path d="M 240 250 L 280 250" class="sketch-line" />
+
+    <!-- Label & Metadata -->
+    <text x="20" y="30" class="text-label">SCENE 1 | SHOT 01</text>
+    <text x="20" y="50" class="text-meta">WS | CAMERA: STATIC | LENS: 24MM</text>
+    <text x="20" y="395" class="text-label">Keterangan: Ruang arsip tak berujung. Protokol utama dimulai.</text>
+  </g>
+
+  <!-- ==================== PANEL 2 ==================== -->
+  <g transform="translate(620, 120)">
+    <rect width="520" height="420" rx="8" class="panel-bg" />
+    <line x1="173" y1="0" x2="173" y2="420" class="grid-line" />
+    <line x1="346" y1="0" x2="346" y2="420" class="grid-line" />
+    <line x1="0" y1="140" x2="520" y2="140" class="grid-line" />
+    <line x1="0" y1="280" x2="520" y2="280" class="grid-line" />
+
+    <!-- Ilustrasi Panel 2 (Medium Shot - Agen Memeriksa Layar Hologram) -->
+    <rect x="160" y="100" width="200" height="140" rx="4" class="accent-line" />
+    <path d="M 260 240 L 260 360" class="sketch-line" />
+    <path d="M 200 320 L 320 320" class="sketch-line" />
+    <circle cx="260" cy="150" r="20" class="sketch-line" />
+
+    <text x="20" y="30" class="text-label">SCENE 1 | SHOT 02</text>
+    <text x="20" y="50" class="text-meta">MS | CAMERA: PAN RIGHT | LENS: 50MM</text>
+    <text x="20" y="395" class="text-label">Keterangan: Close up pada terminal data, kilatan cahaya biru.</text>
+  </g>
+
+  <!-- ==================== PANEL 3 ==================== -->
+  <g transform="translate(60, 570)">
+    <rect width="520" height="420" rx="8" class="panel-bg" />
+    <line x1="173" y1="0" x2="173" y2="420" class="grid-line" />
+    <line x1="346" y1="0" x2="346" y2="420" class="grid-line" />
+    <line x1="0" y1="140" x2="520" y2="140" class="grid-line" />
+    <line x1="0" y1="280" x2="520" y2="280" class="grid-line" />
+
+    <!-- Ilustrasi Panel 3 (Close Up - Dokumen Rahasia) -->
+    <rect x="180" y="110" width="160" height="200" class="sketch-line" />
+    <line x1="200" y1="150" x2="320" y2="150" class="accent-line" />
+    <line x1="200" y1="180" x2="280" y2="180" class="accent-line" />
+    <line x1="200" y1="210" x2="300" y2="210" class="accent-line" />
+
+    <text x="20" y="30" class="text-label">SCENE 2 | SHOT 03</text>
+    <text x="20" y="50" class="text-meta">CU | CAMERA: ZOOM IN | LENS: 85MM</text>
+    <text x="20" y="395" class="text-label">Keterangan: Peringatan merah menyala di sudut dokumen.</text>
+  </g>
+
+  <!-- ==================== PANEL 4 ==================== -->
+  <g transform="translate(620, 570)">
+    <rect width="520" height="420" rx="8" class="panel-bg" />
+    <line x1="173" y1="0" x2="173" y2="420" class="grid-line" />
+    <line x1="346" y1="0" x2="346" y2="420" class="grid-line" />
+    <line x1="0" y1="140" x2="520" y2="140" class="grid-line" />
+    <line x1="0" y1="280" x2="520" y2="280" class="grid-line" />
+
+    <!-- Ilustrasi Panel 4 (Over The Shoulder - Reaksi Karakter) -->
+    <path d="M 60 360 C 120 280, 200 280, 260 360" class="sketch-line" />
+    <circle cx="160" cy="200" r="35" class="sketch-line" />
+    <rect x="300" y="120" width="140" height="180" rx="4" class="accent-line" />
+
+    <text x="20" y="30" class="text-label">SCENE 2 | SHOT 04</text>
+    <text x="20" y="50" class="text-meta">OTS | CAMERA: TILT UP | LENS: 35MM</text>
+    <text x="20" y="395" class="text-label">Keterangan: Agen menatap layar dengan ekspresi ragu.</text>
+  </g>
+
+  <!-- ==================== PANEL 5 ==================== -->
+  <g transform="translate(60, 1020)">
+    <rect width="520" height="420" rx="8" class="panel-bg" />
+    <line x1="173" y1="0" x2="173" y2="420" class="grid-line" />
+    <line x1="346" y1="0" x2="346" y2="420" class="grid-line" />
+    <line x1="0" y1="140" x2="520" y2="140" class="grid-line" />
+    <line x1="0" y1="280" x2="520" y2="280" class="grid-line" />
+
+    <!-- Ilustrasi Panel 5 (Extreme Wide - Keputusan Akhir) -->
+    <rect x="100" y="150" width="320" height="160" class="sketch-line" />
+    <line x1="100" y1="310" x2="420" y2="310" class="accent-line" />
+    <circle cx="260" cy="200" r="10" class="accent-line" />
+
+    <text x="20" y="30" class="text-label">SCENE 3 | SHOT 05</text>
+    <text x="20" y="50" class="text-meta">EWS | CAMERA: PULL BACK | LENS: 18MM</text>
+    <text x="20" y="395" class="text-label">Keterangan: Pintu besar terbuka, cahaya putih menyelimuti ruangan.</text>
+  </g>
+
+  <!-- Footer Informasi -->
+  <g transform="translate(620, 1020)">
+    <rect width="520" height="420" rx="8" fill="#161622" stroke="#00ffff" stroke-width="2" />
+    <text x="40" y="60" class="text-title">CATATAN PRODUKSI</text>
+    <text x="40" y="110" class="text-label">1. Kontinuitas Screen Direction: Terjaga ke kanan.</text>
+    <text x="40" y="150" class="text-label">2. Eye-line Match: Konsisten pada sumbu horizontal.</text>
+    <text x="40" y="190" class="text-label">3. Color Grading: Dominan abu-abu dingin & cyan.</text>
+    <text x="40" y="230" class="text-label">4. Timing: Total durasi sequence diperkirakan 12 detik.</text>
+    <text x="40" y="300" class="text-meta">STATUS: SIAP UNTUK REVIEW TIM PRODUKSI</text>
+    <text x="40" y="330" class="text-meta">ZORE AI CREATIVE STUDIO © 2025</text>
+  </g>
+
+</svg>
