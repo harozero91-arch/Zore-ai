@@ -983,3 +983,7 @@ body::before{
 .ai-tool-summary ul{margin:6px 0 0;padding-left:16px}
 .ai-tool-summary li{margin:3px 0;color:#b4c4d8;font-size:10px;line-height:1.5}
 @media(max-width:680px){.ai-tool-summary{grid-template-columns:1fr}.employee-ai-compact{padding:12px}}
+
+
+/* Machine-readable employee handoff reports */
+.employee-technical-report{max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#071522;border:1px solid #28536a;border-radius:10px;padding:12px;color:#cdeeff;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;margin:10px 0}
