@@ -20,4 +20,4 @@ jobs:
         with:
           node-version: 22
       - name: Run employee competency profile tests
-        run: npm test
+        run: npm run test
