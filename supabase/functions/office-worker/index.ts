@@ -616,7 +616,7 @@ async function dispatchVideoProductionTask(t: Task, emp: Employee, designBrief: 
     '\nTARGET: video MP4 1280x720, 24 fps, durasi ' + duration + ' detik. Storyboard berurutan, subjek dan latar sesuai tugas, gerakan nyata, transisi dan komposisi sinematik. Jangan mengganti subjek dengan template generik.';
   const scriptPrompt = engine === 'blender'
     ? 'Buat HANYA skrip Python Blender bpy. ' + brief +
-      '\\nWAJIB: adegan 3D asli, kamera, pencahayaan, material, objek/karakter, animasi keyframe. Atur scene.render.resolution_x=1280, resolution_y=720, resolution_percentage=100, fps=24, frame_start=1, frame_end=' + (duration * fps) +
+      '\\nWAJIB: adegan 3D asli, kamera, pencahayaan, material, objek/karakter, animasi keyframe. Runner memakai Blender 5.0.1 pada CPU gratis tanpa GPU: jangan set cycles.device ke GPU; jika memakai Cycles set scene.cycles.device ke CPU dan gunakan properti scene.cycles.use_adaptive_sampling (bukan adaptive_sampling). Buat model sepatu yang benar-benar terbaca sebagai sneaker dengan geometri upper melengkung, midsole tebal terpisah, outsole berpola grip, lidah, kerah, tali, dan tiga garis dekoratif orisinal; jangan memakai kubus sebagai pengganti model sepatu. Beri material berbeda pada setiap bagian, detail tekstur prosedural, serta objek latar 3D. Atur scene.render.resolution_x=1280, resolution_y=720, resolution_percentage=100, fps=24, frame_start=1, frame_end=' + (duration * fps) +
       ', file_format PNG. Buat output/frames, set scene.render.filepath ke folder frames ditambah frame_, simpan file .blend di ZORE_OUTPUT_DIR, lalu jalankan bpy.ops.render.render(animation=True). Wajib render PNG berurutan, bukan hanya menyimpan .blend. Dilarang jaringan, subprocess, shell, os.system, eval, exec, requests, urllib, socket.'
     : engine === 'krita'
       ? 'Buat HANYA skrip Python standar untuk membuat frame SVG yang akan dirender dengan Krita. ' + brief +
@@ -844,7 +844,7 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
       ? JSON.stringify({ hasil:'Uji teknis produksi MP4 2D. Brief visual dan target durasi diteruskan ke worker render otomatis.', laporan:'Menjalankan smoke test pipeline Pillow + FFmpeg + FFprobe; belum selesai sampai file MP4 lolos validasi.', kendala:[], files:[] })
       : await askGemini(system, enrichedPrompt, emp, useGoogleResearch);
     const out = parseOutput(rawOutput);
-    if (scriptCreative && out.hasil.trim().length < 1000) {
+    if (scriptCreative && !isVideoRenderStage(t, emp, previous) && out.hasil.trim().length < 1000) {
       const expansionRaw = await askGemini(system, prompt + "\n\nPERBAIKAN WAJIB: Jawaban sebelumnya terlalu pendek dan hanya berupa ringkasan. Tulis ulang FIELD hasil sebagai deliverable lengkap sesuai peran tahap ini. Jangan menyatakan pekerjaan telah dibuat tanpa menampilkan isinya. Pertahankan catatan sumber Google Search yang sudah diterima dan jangan mengarang sumber baru. Ide: tampilkan 5 konsep penuh. Naskah: tampilkan seluruh adegan, timecode, aksi, dialog, audio, transisi, dan penutup. Kritik: tampilkan catatan konkret per adegan. Revisi: tampilkan naskah revisi lengkap. Hasil minimal 1000 karakter. Field laporan tetap ringkas. Balas JSON valid sesuai skema.", emp, useGoogleResearch);
       const expanded = parseOutput(expansionRaw);
       if (expanded.hasil.trim().length > out.hasil.trim().length) {
