@@ -1,0 +1,160 @@
+name: ZORE AI Hermes Agent
+
+run-name: Hermes Agent ${{ inputs.task_id || 'bootstrap' }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_id:
+        description: ZORE AI task UUID (for tracking)
+        required: false
+        type: string
+      task_prompt:
+        description: Task instructions for the ephemeral Hermes runner
+        required: false
+        type: string
+      task_token:
+        description: Short-lived task-scoped gateway token (never reuse)
+        required: false
+        type: string
+      model:
+        description: Gemini model exposed by the ZORE gateway
+        required: false
+        default: gemini-3.8-flash
+        type: string
+      gateway_url:
+        description: Supabase Hermes gateway base URL
+        required: false
+        default: https://qbeeohgmqoublysswagq.supabase.co/functions/v1/hermes-gateway
+        type: string
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/hermes-agent.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zore-hermes-${{ inputs.task_id || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  hermes:
+    name: Install and run Hermes Agent
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout ZORE AI
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Install system prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl git
+          python3 --version
+          node --version
+
+      - name: Install Hermes Agent
+        run: |
+          set -euo pipefail
+          curl -fsSL https://hermes-agent.nousresearch.com/install.sh -o /tmp/install-hermes.sh
+          bash /tmp/install-hermes.sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.hermes/bin" >> "$GITHUB_PATH"
+
+      - name: Verify Hermes CLI
+        run: |
+          set -euo pipefail
+          HERMES="$(command -v hermes || true)"
+          if [ -z "$HERMES" ]; then
+            for candidate in "$HOME/.local/bin/hermes" "$HOME/.hermes/bin/hermes"; do
+              if [ -x "$candidate" ]; then HERMES="$candidate"; break; fi
+            done
+          fi
+          test -n "$HERMES"
+          "$HERMES" --version
+          "$HERMES" chat --help
+          echo "HERMES_INSTALL_STATUS=PASS"
+
+      - name: Validate task-scoped gateway credential
+        if: ${{ inputs.task_prompt != '' && inputs.task_token != '' }}
+        env:
+          TASK_TOKEN: ${{ inputs.task_token }}
+          GATEWAY_URL: ${{ inputs.gateway_url }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$TASK_TOKEN"
+          case "$GATEWAY_URL" in https://qbeeohgmqoublysswagq.supabase.co/functions/v1/hermes-gateway) ;; *) echo "Gateway URL is not allowlisted"; exit 1 ;; esac
+          test "${#TASK_TOKEN}" -ge 32
+
+      - name: Run Hermes task
+        id: run_hermes
+        if: ${{ inputs.task_prompt != '' && inputs.task_token != '' }}
+        env:
+          TASK_PROMPT: ${{ inputs.task_prompt }}
+          TASK_TOKEN: ${{ inputs.task_token }}
+          GATEWAY_URL: ${{ inputs.gateway_url }}
+          MODEL: ${{ inputs.model }}
+        run: |
+          set -euo pipefail
+          mkdir -p hermes-result
+          printf '%s' "$TASK_PROMPT" > /tmp/zore-hermes-task.txt
+          chmod 600 /tmp/zore-hermes-task.txt
+          timeout 18m hermes chat --query-file /tmp/zore-hermes-task.txt --oneshot --model "$MODEL" --provider custom --base-url "$GATEWAY_URL" --api-key "$TASK_TOKEN" --safe-mode 2>&1 | tee hermes-result/EXECUTION.txt
+          test -s hermes-result/EXECUTION.txt
+          printf 'Task ID: %s\nModel: %s\n' "${{ inputs.task_id }}" "$MODEL" > hermes-result/METADATA.txt
+
+      - name: Save bootstrap report when no task was supplied
+        if: ${{ inputs.task_prompt == '' || inputs.task_token == '' }}
+        run: |
+          mkdir -p hermes-result
+          {
+            echo "ZORE AI — HERMES AGENT BOOTSTRAP"
+            echo "Commit: $GITHUB_SHA"
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            hermes --version
+            echo "Inference: not run; no task-scoped token was supplied."
+          } > hermes-result/REPORT.txt
+
+
+      - name: Publish Hermes result to ZORE AI
+        if: ${{ always() && inputs.task_prompt != '' && inputs.task_token != '' }}
+        env:
+          TASK_TOKEN: ${{ inputs.task_token }}
+          GATEWAY_URL: ${{ inputs.gateway_url }}
+          RUN_OUTCOME: ${{ steps.run_hermes.outcome }}
+        run: |
+          set -euo pipefail
+          echo "::add-mask::$TASK_TOKEN"
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          output = Path("hermes-result/EXECUTION.txt")
+          text = output.read_text(errors="replace") if output.exists() else "Hermes runner did not produce an execution log."
+          payload = {"status": os.environ.get("RUN_OUTCOME") or "failed", "output": text[:25000]}
+          Path("/tmp/hermes-callback.json").write_text(json.dumps(payload))
+          PY
+          curl --fail-with-body --silent --show-error \
+            -X POST "$GATEWAY_URL/result" \
+            -H "Authorization: Bearer $TASK_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @/tmp/hermes-callback.json
+          rm -f /tmp/hermes-callback.json
+
+      - name: Remove gateway credential
+        if: always()
+        run: |
+          rm -f "$HOME/.hermes/config.yaml" /tmp/zore-hermes-task.txt
+          unset TASK_TOKEN || true
+
+      - name: Upload Hermes result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zore-hermes-result-${{ github.run_id }}
+          path: hermes-result/
+          if-no-files-found: warn
+          retention-days: 7

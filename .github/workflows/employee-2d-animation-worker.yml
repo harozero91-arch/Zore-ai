@@ -1,0 +1,264 @@
+name: ZORE AI 2D Animation
+run-name: ZORE AI 2D ${{ inputs.task_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      task_name:
+        description: "Nama tugas animasi 2D"
+        required: true
+        type: string
+      employee:
+        description: "Nama/jabatan karyawan"
+        required: true
+        default: "Dimas Kurniawan — AI 2D Animator"
+        type: string
+      animation_script:
+        description: "Kode Python Pillow untuk membuat frame animasi"
+        required: true
+        type: string
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+  actions: write
+
+jobs:
+  animate:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Python, dependencies and FFmpeg
+        id: setup
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg python3 python3-pip python3-venv
+          python3 -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install Pillow numpy
+          .venv/bin/python --version
+          .venv/bin/python -c "import PIL, numpy; print('Pillow', PIL.__version__, '| NumPy', numpy.__version__)"
+          ffmpeg -version | head -n 1
+          ffprobe -version | head -n 1
+
+      - name: Prepare task and output folders
+        id: prepare
+        env:
+          ANIMATION_SCRIPT: ${{ inputs.animation_script }}
+          TASK_NAME: ${{ inputs.task_name }}
+          EMPLOYEE: ${{ inputs.employee }}
+        run: |
+          set -euo pipefail
+          mkdir -p output/frames
+          .venv/bin/python - <<'PY'
+          import os, pathlib, re, json
+          script = os.environ.get('ANIMATION_SCRIPT', '')
+          if not script.strip() or len(script) > 20000:
+              raise SystemExit('Skrip kosong atau melebihi 20.000 karakter.')
+          pathlib.Path('/tmp/zore_2d_animation.py').write_text(script, encoding='utf-8')
+          raw_task = os.environ.get('TASK_NAME', '')
+          task_id = re.search(r'ZORE_TASK_ID:([0-9a-fA-F-]{36})', raw_task)
+          version = re.search(r'ZORE_VERSION:(\d+)', raw_task)
+          if not task_id or not version:
+              raise SystemExit('Metadata task_id/version tidak ditemukan pada input task_name.')
+          clean_task = re.sub(r'\s*\[ZORE_(?:TASK_ID|VERSION):[^]]+\]', '', raw_task).strip()
+          pathlib.Path('task-meta.json').write_text(json.dumps({
+              'task_id': task_id.group(1), 'version': int(version.group(1)),
+              'task_name': clean_task, 'employee': os.environ.get('EMPLOYEE', '')
+          }, ensure_ascii=False), encoding='utf-8')
+          pathlib.Path('task-info.txt').write_text(
+              'Tugas: ' + clean_task + '\nKaryawan: ' + os.environ.get('EMPLOYEE', '') +
+              '\nDurasi target: 30 detik\nPipeline: Python + Pillow + NumPy + FFmpeg\n',
+              encoding='utf-8')
+          PY
+
+      - name: Generate 30-second animation frames
+        id: generate
+        env:
+          ZORE_OUTPUT_DIR: ${{ github.workspace }}/output
+        run: |
+          set -euo pipefail
+          .venv/bin/python /tmp/zore_2d_animation.py 2>&1 | tee output/generation.log
+          test -n "$(find output -type f -name '*.png' ! -name 'storyboard.png' -print -quit)" || {
+            echo 'Skrip tidak menghasilkan frame PNG.' | tee -a output/generation.log
+            exit 1
+          }
+
+      - name: Validate frames and render MP4, GIF and storyboard
+        id: render
+        run: |
+          set -euo pipefail
+          .venv/bin/python - <<'PY' 2>&1 | tee -a output/generation.log
+          from pathlib import Path
+          from PIL import Image, ImageOps, ImageDraw
+          import json, subprocess, math
+          out = Path('output')
+          frame_dir = out / 'frames'
+          frames = sorted(frame_dir.glob('*.png')) if frame_dir.exists() else []
+          if not frames:
+              frames = sorted(p for p in out.glob('*.png') if p.name != 'storyboard.png')
+          if len(frames) != 720:
+              raise SystemExit(f'Jumlah frame harus tepat 720 untuk 30 detik pada 24 fps; ditemukan {len(frames)}.')
+          meta_path = out / 'animation.json'
+          if not meta_path.is_file():
+              raise SystemExit('File output/animation.json tidak ditemukan.')
+          meta = json.loads(meta_path.read_text(encoding='utf-8'))
+          required = ['character', 'background', 'motion', 'sound_effects']
+          missing = [k for k in required if not str(meta.get(k, '')).strip()]
+          if missing:
+              raise SystemExit('Metadata animasi belum lengkap: ' + ', '.join(missing))
+          bad = []
+          for p in frames:
+              try:
+                  with Image.open(p) as im:
+                      im.verify()
+              except Exception as e:
+                  bad.append(f'{p}: {e}')
+          if bad:
+              raise SystemExit('Frame rusak: ' + '; '.join(bad[:10]))
+          norm = out / 'normalized'
+          norm.mkdir(exist_ok=True)
+          for i, p in enumerate(frames):
+              with Image.open(p) as source:
+                  im = source.convert('RGB')
+                  if im.size != (1280, 720):
+                      im = ImageOps.fit(im, (1280, 720))
+                  im.save(norm / f'frame_{i:06d}.png')
+          fps = 24
+          meta.update({'fps': fps, 'frame_count': 720, 'duration_seconds': 30})
+          meta_path.write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding='utf-8')
+          silent = out / 'animation-silent.mp4'
+          subprocess.run([
+              'ffmpeg', '-y', '-framerate', str(fps), '-i', str(norm / 'frame_%06d.png'),
+              '-frames:v', '720', '-t', '30', '-c:v', 'libx264', '-pix_fmt', 'yuv420p',
+              '-movflags', '+faststart', str(silent)
+          ], check=True)
+          audio = out / 'sound.wav'
+          if not audio.is_file() or audio.stat().st_size <= 44:
+              raise SystemExit('sound.wav tidak ditemukan atau kosong.')
+          duration = float(subprocess.check_output([
+              'ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+              '-of', 'default=noprint_wrappers=1:nokey=1', str(audio)
+          ], text=True).strip())
+          if duration < 29.5:
+              raise SystemExit(f'Durasi sound.wav hanya {duration:.2f} detik; minimal 29,5 detik.')
+          volume = subprocess.run(['ffmpeg', '-i', str(audio), '-af', 'volumedetect', '-f', 'null', '-'],
+                                  capture_output=True, text=True)
+          if 'mean_volume: -inf' in (volume.stderr or ''):
+              raise SystemExit('sound.wav senyap; buat efek suara yang benar-benar terdengar.')
+          final_mp4 = out / 'animation.mp4'
+          subprocess.run([
+              'ffmpeg', '-y', '-i', str(silent), '-i', str(audio), '-map', '0:v:0', '-map', '1:a:0',
+              '-t', '8', '-c:v', 'copy', '-c:a', 'aac', '-shortest', '-movflags', '+faststart',
+              str(final_mp4)
+          ], check=True)
+          probe = subprocess.run([
+              'ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type',
+              '-of', 'csv=p=0', str(final_mp4)
+          ], capture_output=True, text=True, check=True)
+          if 'video' not in probe.stdout or 'audio' not in probe.stdout:
+              raise SystemExit('MP4 final harus memiliki stream video dan audio.')
+          final_duration = float(subprocess.check_output([
+              'ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+              '-of', 'default=noprint_wrappers=1:nokey=1', str(final_mp4)
+          ], text=True).strip())
+          if not 29.5 <= final_duration <= 30.5:
+              raise SystemExit(f'Durasi MP4 final tidak sesuai 30 detik: {final_duration:.2f}.')
+          silent.unlink(missing_ok=True)
+          step = 2
+          gif_frames = []
+          for i in range(0, 720, step):
+              with Image.open(norm / f'frame_{i:06d}.png') as im:
+                  gif_frames.append(im.convert('RGB').resize((640, 360)))
+          gif_frames[0].save(out / 'animation-preview.gif', save_all=True,
+                             append_images=gif_frames[1:], duration=round(1000*step/fps),
+                             loop=0, optimize=True)
+          thumbs = []
+          for i in range(0, 720, 60):
+              with Image.open(norm / f'frame_{i:06d}.png') as im:
+                  tile_image = im.convert('RGB')
+                  tile_image.thumbnail((320, 180))
+                  tile = Image.new('RGB', (340, 210), 'white')
+                  tile.paste(tile_image, ((340-tile_image.width)//2, 8))
+                  ImageDraw.Draw(tile).text((10, 190), f'Frame {i}', fill='black')
+                  thumbs.append(tile)
+          sheet = Image.new('RGB', (1020, 4*210), (225,225,225))
+          for i, tile in enumerate(thumbs):
+              sheet.paste(tile, ((i%3)*340, (i//3)*210))
+          sheet.save(out / 'storyboard.png')
+          print('Berhasil: 720 frame, 24 fps, 30 detik, MP4 + GIF + storyboard + audio.')
+          PY
+
+      - name: Validate deliverables and write QA report
+        if: always()
+        id: report
+        env:
+          JOB_STATUS: ${{ job.status }}
+        run: |
+          mkdir -p output
+          python3 - <<'PY'
+          import os, json, pathlib, subprocess, datetime
+          out = pathlib.Path('output')
+          checks = {}
+          for name in ['animation.mp4','animation-preview.gif','storyboard.png','sound.wav','animation.json']:
+              p = out / name
+              checks[name] = {'exists': p.is_file(), 'size_bytes': p.stat().st_size if p.is_file() else 0}
+          checks['frames'] = {'count': len(list((out/'frames').glob('*.png'))) if (out/'frames').exists() else 0}
+          try:
+              checks['ffmpeg'] = {'available': subprocess.run(['ffmpeg','-version'],capture_output=True).returncode == 0}
+          except Exception:
+              checks['ffmpeg'] = {'available': False}
+          report = {
+              'task': json.loads(pathlib.Path('task-meta.json').read_text()) if pathlib.Path('task-meta.json').exists() else None,
+              'status': os.environ.get('JOB_STATUS','unknown'),
+              'generated_at': datetime.datetime.now(datetime.timezone.utc).isoformat(),
+              'target_duration_seconds': 30,
+              'target_fps': 24,
+              'checks': checks,
+              'failure_logs': (out/'generation.log').read_text(errors='replace')[-12000:] if (out/'generation.log').exists() else ''
+          }
+          (out/'animation-qa-report.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+          PY
+
+      - name: Upload 2D animation deliverables and diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zore-2d-animation-${{ github.run_number }}
+          path: |
+            output/animation.mp4
+            output/animation-preview.gif
+            output/storyboard.png
+            output/animation.json
+            output/animation-qa-report.json
+            output/sound.wav
+            output/generation.log
+            output/frames/*.png
+            task-info.txt
+          if-no-files-found: warn
+          retention-days: 7
+
+      - name: Publish preview and exports to task branch
+        if: success()
+        run: |
+          set -euo pipefail
+          TASK_ID=$(.venv/bin/python -c "import json;print(json.load(open('task-meta.json'))['task_id'])")
+          VERSION=$(.venv/bin/python -c "import json;print(json.load(open('task-meta.json'))['version'])")
+          BRANCH="zore-animation-$TASK_ID-v$VERSION"
+          TARGET="public/work-results/$TASK_ID/v$VERSION"
+          mkdir -p "$TARGET"
+          cp output/animation.mp4 output/animation-preview.gif output/storyboard.png output/sound.wav output/animation.json output/animation-qa-report.json "$TARGET/"
+          cp task-info.txt "$TARGET/"
+          git config user.name "zore-ai-build[bot]"
+          git config user.email "zore-ai-build[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add "$TARGET"
+          git commit -m "Publish ZORE AI animation $TASK_ID v$VERSION"
+          git push origin "HEAD:refs/heads/$BRANCH"

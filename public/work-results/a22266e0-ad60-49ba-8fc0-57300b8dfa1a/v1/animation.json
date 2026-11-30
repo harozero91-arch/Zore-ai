@@ -1,0 +1,13 @@
+{
+  "task_id": "a22266e0-ad60-49ba-8fc0-57300b8dfa1a",
+  "version": 1,
+  "task_name": "Tahap 3: Produksi Animasi 3D & Spesifikasi Blender",
+  "employee": "Dimas Kurniawan — AI 2D Animator",
+  "engine": "pillow",
+  "duration_seconds": 45,
+  "fps": 24,
+  "frame_count": 1080,
+  "resolution": "1280x720",
+  "video_file": "video.mp4",
+  "preview_file": "preview.gif"
+}

@@ -1,0 +1,31 @@
+name: ZORE Employee GLB Asset Audit
+on:
+  push:
+    branches: [main]
+    paths:
+      - "public/models/employees/**"
+      - "scripts/validate-employee-glb.py"
+      - ".github/workflows/employee-glb-audit.yml"
+  pull_request:
+    paths:
+      - "public/models/employees/**"
+      - "scripts/validate-employee-glb.py"
+      - ".github/workflows/employee-glb-audit.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect all 12 GLB assets
+        run: python3 scripts/validate-employee-glb.py | tee employee-glb-report.md
+      - name: Publish audit report
+        if: always()
+        run: |
+          {
+            echo "## Employee GLB asset audit"
+            echo
+            if [ -f employee-glb-report.md ]; then cat employee-glb-report.md; else echo "Audit did not produce a report."; fi
+          } >> "$GITHUB_STEP_SUMMARY"

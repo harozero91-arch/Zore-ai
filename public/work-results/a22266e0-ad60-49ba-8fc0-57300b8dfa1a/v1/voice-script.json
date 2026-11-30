@@ -1,0 +1,50 @@
+{
+  "language": "id-ID",
+  "segments": [
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "Di bawah langit kota yang dingin dan basah, sebuah metamorfosis urban dimulai.",
+      "start_time_seconds": 0,
+      "emotion": "dramatis",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "Setiap langkah bukan sekadar pijakan, melainkan denyut energi kehidupan baru.",
+      "start_time_seconds": 6,
+      "emotion": "inspiratif",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "Mural-mural mati di dinding beton mendadak menyala, merespons kecepatan sang pelari.",
+      "start_time_seconds": 16,
+      "emotion": "semangat",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "Melompati batas, menembus genangan cahaya, menciptakan mahakarya di tengah malam.",
+      "start_time_seconds": 31,
+      "emotion": "energik",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    },
+    {
+      "speaker": "Narator",
+      "voice_gender": "male",
+      "text": "Adidas. Impossible is nothing. Urban Metamorphosis.",
+      "start_time_seconds": 40,
+      "emotion": "tegas",
+      "rate": "+0%",
+      "pitch": "+0Hz"
+    }
+  ]
+}

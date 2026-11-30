@@ -1,0 +1,18 @@
+{
+  "valid": true,
+  "container": "mov,mp4,m4a,3gp,3g2,mj2",
+  "codec": "h264",
+  "duration_seconds": 45.0,
+  "width": 1280,
+  "height": 720,
+  "size_bytes": 1786886,
+  "fps": "24/1",
+  "audio_present": true,
+  "audio_codec": "aac",
+  "audio_sample_rate": "48000",
+  "decode_check": true,
+  "playable": true,
+  "quality_scope": "technical_integrity_only",
+  "content_review_required": true,
+  "production_engine": "pillow"
+}
