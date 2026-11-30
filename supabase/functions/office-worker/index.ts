@@ -12,7 +12,41 @@ type Task = {
   version: number; attempts?: number; revision_note: string | null; chain_id: string | null;
   depends_on_task_id: string | null; stage_order: number; handoff_context?: string | null;
 };
-async function askGemini(system: string, prompt: string, employee?: Employee, useGoogleSearch = false) {
+
+async function askHermesGateway(system: string, prompt: string, employee: Employee | undefined, task: Task) {
+  const gateway = 'https://qbeeohgmqoublysswagq.supabase.co/functions/v1/hermes-gateway';
+  const rawToken = Array.from(crypto.getRandomValues(new Uint8Array(32))).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawToken));
+  const tokenHash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+  const { error: grantError } = await db.from('hermes_task_tokens').insert({
+    token_hash: tokenHash, owner_id: task.owner_id, task_id: task.id,
+    expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(), max_requests: 1
+  });
+  if (grantError) throw new Error('Tidak dapat membuat token tugas Hermes: ' + grantError.message);
+  try {
+    const response = await fetch(gateway, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + rawToken },
+      body: JSON.stringify({
+        model: employee?.ai_model || MODEL,
+        messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
+        temperature: Number(employee?.ai_temperature ?? 0.35),
+        max_tokens: Math.max(256, Math.min(8000, Number(employee?.ai_max_output_tokens ?? 6000)))
+      }),
+      signal: AbortSignal.timeout(70000)
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error('Hermes Gateway gagal (' + response.status + '): ' + String(payload?.error?.message || 'Permintaan gagal').slice(0, 500));
+    const content = payload?.choices?.[0]?.message?.content;
+    if (typeof content !== 'string' || !content.trim()) throw new Error('Hermes Gateway tidak mengembalikan isi jawaban.');
+    return content;
+  } finally {
+    await db.from('hermes_task_tokens').update({ revoked_at: new Date().toISOString() }).eq('token_hash', tokenHash);
+  }
+}
+async function askGemini(system: string, prompt: string, employee?: Employee, useGoogleSearch = false, task?: Task) {
+  if (task && !useGoogleSearch) return await askHermesGateway(system, prompt, employee, task);
+  if (useGoogleSearch && !GEMINI_KEY) throw new Error('Google Search grounding memerlukan GEMINI_API_KEY pada office-worker.');
   // Keep each worker request bounded: try the configured model, then two current Flash fallbacks once each.
   const models = [...new Set([employee?.ai_model, MODEL, 'gemini-3.5-flash-lite'].filter((model): model is string => typeof model === 'string' && model.trim().length > 0))];
   let lastError = '';
@@ -295,7 +329,7 @@ async function startPipeline(t: Task, manager: Employee, staff: Employee[], work
   const storyboardTask = /storyboard|papan cerita|shot.?list|panel adegan|animatic|previsualisasi/i.test(t.title + ' ' + t.instructions);
   const raw = storyboardTask
     ? JSON.stringify({ ringkasan: 'Alur storyboard khusus dengan penugasan spesialis berurutan.', tahapan: [{ employee_idx: 3, title: 'Storyboard utama — Sinta Maharani', instructions: 'Susun storyboard lengkap per panel.' }] })
-    : await askGemini(system, prompt, manager);
+    : await askGemini(system, prompt, manager, false, t);
   const creativeWritingTask = /naskah|skenario|script|storytelling|cerita|dialog|copywriting|iklan|konten video|film pendek|short film|youtube|reels|tiktok|narasi/i.test(t.title + ' ' + t.instructions);
   let plan = buildPlan(raw, staff, creativeWritingTask);
   if (storyboardTask) {
@@ -652,11 +686,11 @@ Kembalikan field technical_report sebagai objek JSON valid, bukan string. Field 
 {"schema_version":"zore.employee-work-report.v1","status":"completed|partial|blocked","objective":"tujuan tahap","inputs_read":[{"source":"nama hasil/berkas sebelumnya","used_for":"bagian yang dipakai"}],"steps":[{"step":"aksi yang dilakukan","result":"hasil nyata","evidence":"bukti atau lokasi file/log"}],"source_files":[{"path":"path relatif","language":"python/javascript/typescript/html/css/blender-python/json/other","purpose":"fungsi file","verification":"belum diuji|lulus|gagal"}],"commands":[{"command":"perintah yang benar-benar dijalankan","result":"hasil; jika tidak dijalankan tulis NOT_RUN"}],"tests":[{"name":"nama tes","status":"passed|failed|not_run","evidence":"hasil/log atau alasan tidak dijalankan"}],"decisions":[{"decision":"keputusan teknis/kreatif","reason":"alasan"}],"issues":[{"issue":"masalah","severity":"low|medium|high","resolution":"solusi atau belum selesai"}],"handoff":{"next_employee":"nama/peran penerima atau belum ditentukan","next_action":"langkah konkret","warnings":["risiko/asumsi"]},"confidence":"high|medium|low"}.
 Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalankan, tulis not_run. Jika file kode dibuat, cantumkan path dan bahasa. Laporan ini akan dibaca otomatis oleh karyawan berikutnya; gunakan nama file dan langkah serah-terima yang jelas. Field files tetap berisi file nyata seperti biasa. `;
     const enrichedPrompt = prompt + freeResearchContext + technicalReportInstructions;
-    const rawOutput = await askGemini(system, enrichedPrompt, emp, useGoogleResearch);
+    const rawOutput = await askGemini(system, enrichedPrompt, emp, useGoogleResearch, t);
     const out = parseOutput(rawOutput);
     if (emp.idx === 8 && t.stage_order === 0) await saveProgressCheckpoint(t,emp.idx,'HASIL IDEASI AWAL',out.hasil);
     if (scriptCreative && out.hasil.trim().length < 1000) {
-      const expansionRaw = await askGemini(system, prompt + "\n\nPERBAIKAN WAJIB: Jawaban sebelumnya terlalu pendek dan hanya berupa ringkasan. Tulis ulang FIELD hasil sebagai deliverable lengkap sesuai peran tahap ini. Jangan menyatakan pekerjaan telah dibuat tanpa menampilkan isinya. Pertahankan catatan sumber Google Search yang sudah diterima dan jangan mengarang sumber baru. Ide: tampilkan 5 konsep penuh. Naskah: tampilkan seluruh adegan, timecode, aksi, dialog, audio, transisi, dan penutup. Kritik: tampilkan catatan konkret per adegan. Revisi: tampilkan naskah revisi lengkap. Hasil minimal 1000 karakter. Field laporan tetap ringkas. Balas JSON valid sesuai skema.", emp, useGoogleResearch);
+      const expansionRaw = await askGemini(system, prompt + "\n\nPERBAIKAN WAJIB: Jawaban sebelumnya terlalu pendek dan hanya berupa ringkasan. Tulis ulang FIELD hasil sebagai deliverable lengkap sesuai peran tahap ini. Jangan menyatakan pekerjaan telah dibuat tanpa menampilkan isinya. Pertahankan catatan sumber Google Search yang sudah diterima dan jangan mengarang sumber baru. Ide: tampilkan 5 konsep penuh. Naskah: tampilkan seluruh adegan, timecode, aksi, dialog, audio, transisi, dan penutup. Kritik: tampilkan catatan konkret per adegan. Revisi: tampilkan naskah revisi lengkap. Hasil minimal 1000 karakter. Field laporan tetap ringkas. Balas JSON valid sesuai skema.", emp, useGoogleResearch, t);
       const expanded = parseOutput(expansionRaw);
       if (expanded.hasil.trim().length > out.hasil.trim().length) {
         out.hasil = expanded.hasil;
@@ -914,7 +948,6 @@ Deno.serve(async (req) => {
   if (!secret) return json({ error: 'unauthorized' }, 401);
   const { data: authorized, error: authError } = await db.rpc('office_worker_authorized', { p_secret: secret });
   if (authError || authorized !== true) return json({ error: 'unauthorized' }, 401);
-  if (!GEMINI_KEY) return json({ error: 'GEMINI_API_KEY belum diatur' }, 503);
   const workerId = crypto.randomUUID();
   const { data: tasks, error } = await db.rpc('office_claim_tasks', { p_worker: workerId, p_limit: 1 });
   if (error) return json({ error: error.message }, 500);
