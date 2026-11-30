@@ -647,7 +647,7 @@ async function dispatchVideoProductionTask(t: Task, emp: Employee, designBrief: 
   const lower = script.toLowerCase();
   if (['os.system(', 'subprocess', 'eval(', 'exec(', 'requests', 'urllib', 'socket', 'httpx', 'bpy.ops.render.render'].some(x => lower.includes(x))) throw new Error('Kode ditolak: ditemukan perintah eksternal/jaringan atau render otomatis.');
   if (engine === 'blender') {
-    const required = [['Blender API', /\bimport\s+bpy\b/], ['kamera', /camera/i], ['lighting', /light/i], ['keyframe', /keyframe_insert\s*\(/], ['save .blend', /bpy\.ops\.wm\.save_as_mainfile\s*\(/], ['FPS', /scene\.render\.fps\s*=/]];
+    const required: Array<[string, RegExp]> = [['Blender API', /\bimport\s+bpy\b/], ['kamera', /camera/i], ['lighting', /light/i], ['keyframe', /keyframe_insert\s*\(/], ['save .blend', /bpy\.ops\.wm\.save_as_mainfile\s*\(/], ['FPS', /scene\.render\.fps\s*=/]];
     const missing = required.filter(item => !item[1].test(script)).map(item => item[0]);
     if (missing.length) throw new Error('QA source Blender gagal; komponen wajib tidak ditemukan: ' + missing.join(', '));
   }
