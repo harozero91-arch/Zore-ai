@@ -179,10 +179,17 @@ jobs:
           path = Path("output/production.py")
           source = path.read_text(encoding="utf-8")
           source, renamed = re.subn(r"(\.cycles)\.adaptive_sampling\b", r"\1.use_adaptive_sampling", source)
+          # Blender frame rate belongs to RenderSettings, not Scene. Repair common
+          # AI-generated scene.fps assignments before launching Blender 5.x.
+          source, fps_fixed = re.subn(
+              r"((?:scene|bpy\.context\.scene))\.fps(\s*=)",
+              r"\1.render.fps\2",
+              source,
+          )
           source, cpu = re.subn(r"""((?:scene|bpy\.context\.scene)\.cycles\.device\s*=\s*)['"]GPU['"]""", r"\1'CPU'", source, flags=re.I)
           compile(source, str(path), "exec")
           path.write_text(source, encoding="utf-8")
-          print(f"Blender compatibility: adaptive_sampling renamed={renamed}; GPU-to-CPU overrides={cpu}")
+          print(f"Blender compatibility: adaptive_sampling renamed={renamed}; fps properties fixed={fps_fixed}; GPU-to-CPU overrides={cpu}")
           PY
           blender --background --python output/production.py 2>&1 | tee output/render.log
           test -n "$(find output/frames -type f -name '*.png' -print -quit)" || {
