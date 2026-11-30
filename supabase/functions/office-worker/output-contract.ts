@@ -38,7 +38,21 @@ export function buildRequestSpec(t: RequestTask): RequestSpec {
   };
 }
 export function requestSpecFor(t: RequestTask): RequestSpec {
-  try { const value=JSON.parse(String(t.handoff_context||'')); if(value?.schema_version===1 && value?.requested_format) return value as RequestSpec; } catch {}
+  try {
+    const value=JSON.parse(String(t.handoff_context||''));
+    if(value?.schema_version===1 && value?.requested_format) {
+      const spec={...value} as RequestSpec;
+      // Normalisasi kontrak lama yang masih menyebut MP4 agar tetap menghasilkan source ZIP.
+      if(spec.requested_format==='mp4') {
+        spec.requested_format='zip';
+        spec.primary_extension='zip';
+        spec.primary_content_type='application/zip';
+        spec.final_filename=String(spec.final_filename||'proyek-video.mp4').replace(/\.mp4$/i,'.zip');
+        spec.product_type='video/source code';
+      }
+      return spec;
+    }
+  } catch {}
   return buildRequestSpec(t);
 }
 export function classifyRequestedOutput(t: RequestTask, context = ''): 'mp4' | 'image' | 'zip' | 'document' {
