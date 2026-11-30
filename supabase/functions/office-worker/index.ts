@@ -818,8 +818,8 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
           const content = latest.get(x.id);
           const technical = technicalByTask.get(x.id);
           const author = staff.find((member: Employee) => member.idx === x.employee_idx)?.name ?? ('Karyawan ' + x.employee_idx);
-          return content ? 'KONTRIBUSI TAHAP ' + (x.stage_order + 1) + ' — ' + author + ' — ' + x.title + ':\\n' + content +
-            (technical ? '\\n\\nLAPORAN TEKNIS MESIN-BACA (JSON) — WAJIB DIBACA DAN DIVERIFIKASI:\\n' + technical : '') : '';
+          return content ? (technical ? 'LAPORAN TEKNIS MESIN-BACA (JSON) — WAJIB DIBACA DAN DIVERIFIKASI:\\n' + technical + '\\n\\n' : '') +
+            'KONTRIBUSI TAHAP ' + (x.stage_order + 1) + ' — ' + author + ' — ' + x.title + ':\\n' + content : '';
         }).filter(Boolean).join('\\n\\n');
       }
       if (!previous) throw new Error('Hasil karyawan sebelumnya belum tersedia untuk serah-terima');
@@ -986,11 +986,11 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
         const resultId = savedResult?.id;
         if (!resultId) throw new Error('ID hasil pekerjaan tidak ditemukan setelah penyimpanan.');
         const suppliedReport = out.technical_report && typeof out.technical_report === 'object' ? out.technical_report : {};
-        const sourceFiles = (out.files || []).slice(0, 8).map((file:any) => {
+        const sourceFiles = (out.files || []).slice(0, 5).map((file:any) => {
           const path = String(file.path || 'unknown');
           const extension = path.split('.').pop()?.toLowerCase() || '';
           const language = ({py:'python',js:'javascript',mjs:'javascript',ts:'typescript',tsx:'typescript',jsx:'javascript',html:'html',css:'css',json:'json',svg:'svg',blend:'blender-binary'} as Record<string,string>)[extension] || 'other';
-          return { path, language, purpose: String(file.purpose || 'Deliverable yang diserahkan karyawan'), verification: 'belum diuji', content_excerpt: typeof file.content === 'string' ? file.content.slice(0, 2800) : null, binary_attached: typeof file.content_base64 === 'string' };
+          return { path, language, purpose: String(file.purpose || 'Deliverable yang diserahkan karyawan'), verification: 'belum diuji', content_excerpt: typeof file.content === 'string' ? file.content.slice(0, 1500) : null, binary_attached: typeof file.content_base64 === 'string' };
         });
         const technicalReport = {
           schema_version: 'zore.employee-work-report.v1',
