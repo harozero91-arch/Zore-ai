@@ -108,7 +108,7 @@ function toolAssistFor(employee: Employee, taskTitle: string, taskInstructions: 
   if (/dokumen|pdf|riset|sumber|referensi|naskah|brief|analisis/.test(text)) selected.push("Gemini Notebook: opsional untuk menelaah dokumen dan sumber yang diberikan; jalankan manual dan impor hasilnya bila diperlukan. Tanpa hasil impor, jangan mengaku telah membaca Notebook.");
   if (/website|web|aplikasi|dashboard|ui|ux|desain|antarmuka|layout|prototipe/.test(text)) selected.push("Stitch: opsional sebagai referensi UI/prototipe; jalankan manual dan impor hasilnya bila diperlukan. Jangan mengaku telah membuka Stitch bila belum.");
   if (/ilustrasi|lukisan|painting|gambar karakter|concept art|desain karakter|storyboard|animasi 2d/.test(text)) selected.push("Krita: bila relevan, hasilkan skrip atau aset sumber yang kompatibel untuk dibuka manual oleh pemilik. Jangan menjalankan Krita atau mengekspor video.");
-  if (/animasi 3d|model 3d|blender|render 3d/.test(text)) selected.push("Blender: hasilkan skrip Python bpy lengkap untuk membuat scene, kamera, material, objek, rig/keyframe, dan menyimpan .blend bila diminta. Serahkan kode saja; pemilik menjalankannya di Blender.");
+  if (/animasi 3d|model 3d|blender|render 3d/.test(text)) selected.push("Blender: hasilkan hanya skrip Python bpy lengkap untuk membuat scene, kamera, material, objek, rig/keyframe, dan parameter aset. Jangan menjalankan Blender, menyimpan hasil eksekusi .blend, mengekspor GLB, atau merender. Pemilik menjalankan skrip secara eksternal.");
   if (/mp4|video|film|animasi/.test(text)) selected.push("KONTRAK VIDEO: buat kode generator/scene/animasi dan berkas source pendukung saja. Jangan membuat MP4, menjalankan FFmpeg/FFprobe, mengirim workflow produksi, atau menunggu hasil render. Jelaskan aplikasi eksternal dan langkah yang akan dijalankan pemilik.");
   if (/audio|suara|dubbing|voice.?over|narasi|musik|podcast|transkrip|subtitle|subtitel|caption|teks video/.test(text)) selected.push("Audio/subtitle: hasilkan cue sheet, teks narasi, SRT, atau kode pemrosesan saja. Jangan menghasilkan audio/video final atau menjalankan FFmpeg.");
   if (/kompres|optimasi|ukuran file|perkecil|encode|format video|konversi/.test(text)) selected.push("Untuk konversi/kompresi media, tulis perintah atau skrip yang dapat dijalankan pemilik pada aplikasi eksternal; jangan mengeksekusi proses media di ZORE.");
@@ -227,20 +227,23 @@ async function startPipeline(t: Task, manager: Employee, staff: Employee[], work
   const creativeWritingTask = /naskah|skenario|script|storytelling|cerita|dialog|copywriting|iklan|konten video|film pendek|short film|youtube|reels|tiktok|narasi/i.test(t.title + ' ' + t.instructions);
   let plan = buildPlan(raw, staff, creativeWritingTask);
   if (storyboardTask) {
-    // A storyboard request always starts with Sinta. Her completed output is
-    // passed by the task-chain engine to each downstream specialist in order.
-    const has3D = /3d|blender|model(ing)? 3d|previs 3d/i.test(t.title + ' ' + t.instructions);
-    const hasAnimation = /animasi|animation|animatic|gerak karakter|motion/i.test(t.title + ' ' + t.instructions);
-    const hasVideo = /video|film|reels|tiktok|youtube|mp4|editing/i.test(t.title + ' ' + t.instructions);
-    const required = [
-      { employee_idx: 3, title: 'Storyboard utama — Sinta Maharani', instructions: 'Baca naskah/brief asli dan hasil tahap sebelumnya. Buat storyboard lengkap per scene dan panel: tujuan adegan, durasi, shot size, sudut kamera, komposisi, posisi karakter, pose/ekspresi, aksi, gerak kamera, dialog/SFX, transisi, continuity, prompt visual tiap panel, dan catatan produksi. Sertakan shot list terstruktur yang dapat diteruskan ke tim. Jangan mengklaim file visual/animatic dibuat bila belum benar-benar dihasilkan. Serahkan hasil panel-by-panel dan keputusan visual kepada spesialis berikutnya.' },
-      { employee_idx: 4, title: 'Desain karakter berdasarkan storyboard — Bima Santoso', instructions: 'Gunakan storyboard dan shot list dari Sinta sebagai sumber utama. Susun character sheet, siluet, proporsi, kostum, palet, turnaround, ekspresi, pose kunci, properti, serta aturan konsistensi karakter yang dibutuhkan oleh panel. Tandai panel/shot yang membutuhkan variasi khusus. Serahkan referensi karakter dan daftar aset kepada tahap berikutnya.' },
-      { employee_idx: 5, title: 'Desain latar dan lingkungan — Laras Ayu', instructions: 'Gunakan panel Sinta dan referensi Bima. Buat daftar lokasi per scene, layout lingkungan, perspektif, komposisi, palet, pencahayaan, atmosfer, waktu, serta continuity properti/latar. Berikan arahan background per shot dan kebutuhan aset 2D/3D. Serahkan paket environment yang cocok dengan shot list.' }
+    const taskText = (t.title + " " + t.instructions).toLowerCase();
+    const has3D = /\b3d\b|blender|model(ing)? 3d|previs 3d/.test(taskText);
+    const hasAnimation = /animasi|animation|animatic|gerak karakter|motion/.test(taskText);
+    const hasVideo = /video|film|reels|tiktok|youtube|mp4|editing/.test(taskText);
+    const required: any[] = [
+      { employee_idx: 3, title: "Storyboard source — Sinta Maharani", instructions: "Baca brief asli dan hasil sebelumnya. Buat storyboard lengkap per scene/panel: tujuan, durasi, shot size, sudut kamera, komposisi, blocking, pose/ekspresi, aksi, gerak kamera, dialog/SFX, transisi, continuity, dan prompt visual. Serahkan panel sebagai source SVG/HTML atau data terstruktur lengkap; jangan membuat atau mengklaim animatic/video final." },
+      { employee_idx: 4, title: "Character design source — Bima Santoso", instructions: "Gunakan storyboard sebagai acuan. Susun character sheet, siluet, anatomi, proporsi, kostum, palet, turnaround, ekspresi, pose kunci, properti, dan aturan konsistensi. Serahkan spesifikasi dan source visual yang dapat diedit; jangan merender aset final." },
+      { employee_idx: 5, title: "Environment design source — Laras Ayu", instructions: "Gunakan panel storyboard dan character sheet. Rancang lokasi, layout, perspektif, kedalaman, properti, pencahayaan, atmosfer, palet, dan continuity. Serahkan source SVG/HTML atau spesifikasi teknis lengkap; jangan merender." }
     ];
-    if (has3D) required.push({ employee_idx: 9, title: 'Previsualisasi dan kebutuhan aset 3D — Maya Kusuma', instructions: 'Gunakan storyboard, character sheet, dan environment brief. Susun spesifikasi aset 3D, skala, topology/detail yang diperlukan, material, kamera, blocking, layout, dan format ekspor GLB/BLEND. Jika tool eksekusi tersedia, buat aset nyata; jika tidak, serahkan spesifikasi teknis yang siap dikerjakan dan nyatakan keterbatasannya.' });
-    if (hasAnimation) required.push({ employee_idx: has3D ? 10 : 6, title: has3D ? 'Animasi 3D dan rigging — Rizky Aditya' : 'Animasi 2D dan timing — Dimas Kurniawan', instructions: 'Gunakan storyboard dan seluruh referensi desain. Turunkan panel menjadi key pose, timing, spacing, easing, ekspresi, lip-sync bila ada, transisi, dan kebutuhan frame/animasi. Jika diminta 3D, koordinasikan dengan spesifikasi aset Maya; jangan mengklaim render atau animasi selesai tanpa file hasil yang benar-benar dibuat.' });
-    else if (hasVideo && required.length < 5) required.push({ employee_idx: 8, title: 'Paket editorial dan post-production — Fajar Nugroho', instructions: 'Gunakan shot list, desain karakter, dan environment. Susun urutan shot, estimasi durasi, transisi, kebutuhan grafis, rasio publikasi, audio/SFX, dan catatan editing. Jangan mengklaim video final dibuat jika belum ada proses render nyata.' });
-    plan = { summary: 'Alur storyboard khusus: Sinta menyusun panel dan shot list, lalu hasilnya diteruskan berurutan ke spesialis karakter, lingkungan, dan produksi yang relevan sebelum pemeriksaan akhir Nadia.', stages: [...required, { employee_idx: 1, title: 'Pemeriksaan akhir dan penggabungan paket storyboard', instructions: 'Audit semua hasil Sinta dan spesialis lanjutan. Pastikan setiap panel punya framing, kamera, aksi, durasi, continuity, dan prompt visual; cocokkan karakter/latar dengan shot list; tandai konflik dan bagian yang belum tersedia; gabungkan paket storyboard, shot list, catatan aset, serta handoff produksi menjadi satu hasil final. Jangan mengklaim file aplikasi/animatic dibuat jika tidak ada artefaknya.' }] };
+    if (has3D) required.push({ employee_idx: 9, title: "3D asset source — Maya Kusuma", instructions: "Turunkan storyboard menjadi spesifikasi aset 3D: skala, geometri, topology, UV, material/PBR, kamera, blocking, hierarchy, dan optimasi. Tulis Blender Python lengkap untuk membangun aset/scene. Jangan menjalankan Blender, menyimpan file .blend hasil eksekusi, mengekspor GLB, atau merender; pemilik menjalankan skrip secara eksternal." });
+    if (has3D && hasAnimation) required.push({ employee_idx: 10, title: "3D rigging and animation source — Rizky Aditya", instructions: "Gunakan spesifikasi aset Maya dan storyboard. Tulis Blender Python untuk rigging, skinning, weight, keyframe, body mechanics, pose, action, facial rig/shape keys, dan timeline. Serahkan kode serta instruksi menjalankan; jangan menjalankan Blender atau render." });
+    else if (has3D) required.push({ employee_idx: 7, title: "Visual source QA — Putri Anindya", instructions: "Audit storyboard, source SVG/HTML, dan skrip aset dari sisi konsistensi, keterbacaan, palet, clipping, overlap, hierarchy, dan continuity. Serahkan temuan spesifik serta patch source bila perlu. Jangan meminta frame hasil render." });
+    else if (hasAnimation || hasVideo) {
+      required.push({ employee_idx: 6, title: "2D animation and creative code — Dimas Kurniawan", instructions: "Turunkan panel menjadi keyframe, timing, spacing, easing, transisi, gerak kamera, subtitle/dubbing cue sheet, dan lip-sync bila relevan. Tulis kode SVG/Canvas/Web Animations/JavaScript/Python yang lengkap. Jangan menjalankan render, encoding, FFmpeg, atau membuat MP4/GIF." });
+      required.push({ employee_idx: 7, title: "Visual source QA — Putri Anindya", instructions: "Audit storyboard dan source animasi dari sisi konsistensi, keterbacaan, palet, clipping, overlap, hierarchy, dan continuity. Serahkan temuan spesifik serta patch source bila perlu; jangan meminta frame hasil render." });
+    } else required.push({ employee_idx: 7, title: "Visual source QA — Putri Anindya", instructions: "Audit panel storyboard dan source visual: konsistensi, keterbacaan, palet, clipping, overlap, hierarchy, dan continuity. Serahkan temuan spesifik serta patch source bila perlu." });
+    plan = { summary: "Alur storyboard berbasis source code: Sinta menyusun panel, Bima dan Laras menyiapkan spesifikasi visual, spesialis 2D/3D menulis skrip bila diminta, Putri memeriksa source visual bila relevan, lalu Nadia menggabungkan paket sumber.", stages: [...required, { employee_idx: 1, title: "Pemeriksaan akhir dan penggabungan source — Nadia Pratama", instructions: "Audit kelengkapan storyboard, shot list, spesifikasi karakter/lingkungan, source code, dependensi, instruksi menjalankan, dan laporan QA. Gabungkan seluruh source ke paket ZIP yang konsisten. Tandai BELUM DIUJI bila kode belum dijalankan. Jangan membuat atau mengklaim file gambar/video hasil render." }] };
   }
   // Normalize AI-generated assignments against the actual 12-person ZORE roster.
   // This prevents legacy role/index names in older planning prompts from sending work to the wrong specialist.
@@ -255,7 +258,8 @@ async function startPipeline(t: Task, manager: Employee, staff: Employee[], work
     if (has(/3d animation|animasi 3d|rigging|skinning|facial rig|walk cycle/)) return 10;
     if (has(/2d animation|animasi 2d|keyframe 2d|inbetween|spacing.*easing/)) return 6;
     if (has(/programmer|coding|programming|debug|bug|error|build|typescript|javascript|react|api|database|supabase|vercel|frontend|website|dashboard|ui\/ux|aksesibilitas|responsivitas|qa.*kode|test automation/)) return 11;
-    if (has(/video edit|editing|montase|motion graphic|grafis|post.?production|render video/)) return 8;
+    if (has(/video edit|editing|montase|motion graphic|grafis|post.?production|render video|dubbing|lip.?sync/)) return 6;
+    if (has(/riset|research|ide kreatif|tren|referensi|kompetitor|audiens/)) return 8;
     if (has(/naskah|scriptwriter|skenario|dialog|cerita|storytelling|copywriting/)) return 2;
     return null;
   };
@@ -327,7 +331,7 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
     const allowedTypes: Record<string,string> = {
       html:'text/html',htm:'text/html',css:'text/css',js:'text/javascript',mjs:'text/javascript',
       json:'application/json',md:'text/markdown',txt:'text/plain',svg:'image/svg+xml',
-      png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',
+      png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',
       xml:'application/xml',py:'text/x-python',ts:'text/plain',tsx:'text/plain',jsx:'text/plain',
       pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       mp3:'audio/mpeg',glb:'model/gltf-binary',blend:'application/octet-stream',wav:'audio/wav'
@@ -694,7 +698,7 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
         const sourceFiles = (out.files || []).slice(0, 5).map((file:any) => {
           const path = String(file.path || 'unknown');
           const extension = path.split('.').pop()?.toLowerCase() || '';
-          const language = ({py:'python',js:'javascript',mjs:'javascript',ts:'typescript',tsx:'typescript',jsx:'javascript',html:'html',css:'css',json:'json',svg:'svg',blend:'blender-binary'} as Record<string,string>)[extension] || 'other';
+          const language = ({py:'python',js:'javascript',mjs:'javascript',ts:'typescript',tsx:'typescript',jsx:'javascript',html:'html',css:'css',json:'json',svg:'svg'} as Record<string,string>)[extension] || 'other';
           return { path, language, purpose: String(file.purpose || 'Deliverable yang diserahkan karyawan'), verification: 'belum diuji', content_excerpt: typeof file.content === 'string' ? file.content.slice(0, 1500) : null, binary_attached: typeof file.content_base64 === 'string' };
         });
         const technicalReport = {
