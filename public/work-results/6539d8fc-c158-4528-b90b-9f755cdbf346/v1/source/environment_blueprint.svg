@@ -1,0 +1,92 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1400 900" width="1400" height="900">
+  <defs>
+    <style>
+      .bg { fill: #0d0d12; }
+      .grid-line { stroke: #1f1f2e; stroke-width: 1; stroke-dasharray: 5 5; }
+      .axis { stroke: #00ffff; stroke-width: 1.5; opacity: 0.7; }
+      .building { fill: #151522; stroke: #2a2a40; stroke-width: 2; }
+      .neon-accent { fill: none; stroke: #00ff66; stroke-width: 2; filter: drop-shadow(0px 0px 6px #00ff66); }
+      .text-title { font-family: 'Courier New', monospace; font-size: 20px; font-weight: bold; fill: #00ffff; }
+      .text-label { font-family: 'Courier New', monospace; font-size: 12px; fill: #a0a0c0; }
+      .zone-box { fill: rgba(0, 255, 255, 0.05); stroke: #00ffff; stroke-width: 1; stroke-dasharray: 3 3; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1400" height="900" class="bg" />
+
+  <!-- Grid Dasar Perspektif Lingkungan -->
+  <g class="grid">
+    <line x1="0" y1="450" x2="1400" y2="450" class="axis" />
+    <line x1="700" y1="0" x2="700" y2="900" class="axis" />
+    <!-- Isometric grid lines -->
+    <line x1="100" y1="900" x2="700" y2="450" class="grid-line" />
+    <line x1="300" y1="900" x2="700" y2="450" class="grid-line" />
+    <line x1="500" y1="900" x2="700" y2="450" class="grid-line" />
+    <line x1="900" y1="900" x2="700" y2="450" class="grid-line" />
+    <line x1="1100" y1="900" x2="700" y2="450" class="grid-line" />
+    <line x1="1300" y1="900" x2="700" y2="450" class="grid-line" />
+  </g>
+
+  <!-- Judul Blueprint -->
+  <text x="40" y="50" class="text-title">ZORE AI — ENVIRONMENT DESIGN BLUEPRINT: RUN THE FUTURE</text>
+  <text x="40" y="75" class="text-label">ARTIST: LARAS AYU | LOCATION: CYBER-BRUTALIST PLAZA &amp; DIGITAL TRACK</text>
+
+  <!-- Zona 1: Plaza Brutalis (Background) -->
+  <g transform="translate(100, 120)">
+    <rect x="0" y="0" width="360" height="320" class="zone-box" />
+    <text x="20" y="30" class="text-title" font-size="14px">ZONE 1: BRUTALIST PLAZA</text>
+    <!-- Siluet Gedung -->
+    <rect x="40" y="80" width="80" height="200" class="building" />
+    <rect x="140" y="50" width="90" height="230" class="building" />
+    <rect x="250" y="100" width="70" height="180" class="building" />
+    <!-- Neon garis vertikal -->
+    <line x1="185" y1="50" x2="185" y2="280" class="neon-accent" />
+  </g>
+
+  <!-- Zona 2: Infinite Track (Midground) -->
+  <g transform="translate(520, 120)">
+    <rect x="0" y="0" width="360" height="320" class="zone-box" />
+    <text x="20" y="30" class="text-title" font-size="14px">ZONE 2: INFINITE DIGITAL TRACK</text>
+    <!-- Jalur Lari Transparan / Hologram -->
+    <polygon points="180,60 320,280 40,280" fill="none" stroke="#00ff66" stroke-width="2" />
+    <line x1="180" y1="60" x2="180" y2="280" class="neon-accent" />
+    <path d="M 100 200 Q 180 180 260 200" fill="none" class="neon-accent" />
+    <path d="M 80 240 Q 180 220 280 240" fill="none" class="neon-accent" />
+  </g>
+
+  <!-- Zona 3: Holographic Portal (Foreground / Break Zone) -->
+  <g transform="translate(940, 120)">
+    <rect x="0" y="0" width="360" height="320" class="zone-box" />
+    <text x="20" y="30" class="text-title" font-size="14px">ZONE 3: HOLOGRAPHIC PORTAL</text>
+    <!-- Lingkaran Portal -->
+    <circle cx="180" cy="180" r="90" fill="none" stroke="#00ffff" stroke-width="2" stroke-dasharray="10 5" />
+    <circle cx="180" cy="180" r="70" fill="none" stroke="#00ff66" stroke-width="1.5" />
+    <!-- Pecahan Kubus Data -->
+    <rect x="110" y="110" width="25" height="25" fill="none" stroke="#00ffff" stroke-width="1" />
+    <rect x="220" y="200" width="30" height="30" fill="none" stroke="#00ff66" stroke-width="1" />
+  </g>
+
+  <!-- Panel Spesifikasi & Palet Warna di Bagian Bawah -->
+  <g transform="translate(40, 480)">
+    <rect x="0" y="0" width="1320" height="380" fill="#11111a" stroke="#2a2a40" rx="6" />
+    <text x="30" y="40" class="text-title" font-size="16px">SPESIFIKASI TEKNIS LINGKUNGAN &amp; CONTINUITY</text>
+    
+    <text x="30" y="80" class="text-label" font-weight="bold" fill="#00ffff">1. PALET WARNA (PBR MATERIAL GUIDELINES):</text>
+    <text x="30" y="110" class="text-label">- Deep Concrete Base: #151522 (Roughness: 0.85, Metalness: 0.1)</text>
+    <text x="30" y="135" class="text-label">- Neo-Brutalist Steel: #2a2a40 (Roughness: 0.4, Metalness: 0.8)</text>
+    <text x="30" y="160" class="text-label">- Adidas Neon Green (Emissive): #00ff66 (Intensity: 5.0, Glow/Bloom Enabled)</text>
+    <text x="30" y="185" class="text-label">- Holographic Cyan: #00ffff (Transmission: 0.9, Alpha Blend)</text>
+
+    <text x="680" y="80" class="text-label" font-weight="bold" fill="#00ffff">2. PENCAHAYAAN &amp; ATMOSFER:</text>
+    <text x="680" y="110" class="text-label">- Key Light: Cool Blue Moonlight (Kelvin: 6500K, Intensity: 1.2)</text>
+    <text x="680" y="135" class="text-label">- Rim/Accent Light: Neon Green Track Edge (Intensity: 3.5)</text>
+    <text x="680" y="160" class="text-label">- Volumetric Fog: Density 0.03, Color #0d121a dengan pantulan hijau tipis</text>
+    <text x="680" y="185" class="text-label">- Depth of Field: Focus pada pelari di midground (f/2.8, bokeh hexagonal)</text>
+
+    <text x="30" y="230" class="text-label" font-weight="bold" fill="#00ffff">3. ATURAN KONTINUITAS &amp; PROPERTI:</text>
+    <text x="30" y="260" class="text-label">- Screen Direction: Pelari selalu bergerak dari Kiri ke Kanan layar di seluruh scene.</text>
+    <text x="30" y="285" class="text-label">- Properti Interaktif: Jejak partikel cahaya digital tertinggal di lantai setiap kali sepatu menyentuh permukaan.</text>
+    <text x="30" y="310" class="text-label">- Skala &amp; Proporsi: Plaza brutalist menggunakan skala monumental untuk menekankan kecepatan dan dinamika atlet.</text>
+  </g>
+</svg>
