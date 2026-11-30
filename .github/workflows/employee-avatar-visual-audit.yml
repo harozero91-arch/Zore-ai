@@ -5,6 +5,8 @@ on:
     paths:
       - "public/models/employees/**"
       - "scripts/render-employee-avatar-sheet.py"
+      - "scripts/normalize_blender_script.py"
+      - "scripts/test_normalize_blender_script.py"
       - ".github/workflows/employee-avatar-visual-audit.yml"
   workflow_dispatch:
   pull_request:
@@ -28,6 +30,11 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y blender python3-numpy python3-pil libegl1 libgl1 libgles2 libgbm1 libxkbcommon0 libglx-mesa0 libegl-mesa0
+      - name: Test Blender script normalization and actual Blender FPS property
+        run: |
+          set -euo pipefail
+          python3 -m unittest scripts/test_normalize_blender_script.py
+          blender --background --python-expr "import bpy; scene=bpy.context.scene; scene.render.fps=24; assert scene.render.fps==24; assert hasattr(scene.cycles, 'use_adaptive_sampling'); print('BLENDER_API_OK', bpy.app.version_string, scene.render.fps)"
       - name: Verify Blender Python dependencies
         run: |
           ldconfig -p | grep -E 'libEGL.so.1|libGL.so.1'
