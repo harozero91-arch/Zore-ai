@@ -799,6 +799,12 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
     if (emp.ai_provider && emp.ai_provider !== 'gemini') throw new Error(`Provider '${emp.ai_provider}' untuk ${emp.name} belum memiliki adapter worker yang aktif. Tugas dihentikan tanpa berpindah provider.`);
     if (!t.chain_id) {
       const manager = staff.find(e => e.idx === 1) ?? emp;
+      if (manager.ai_enabled !== true) {
+        throw new Error(`Profil AI manajer ${manager.name} tidak aktif atau belum dikonfigurasi; pipeline dihentikan sebelum pemanggilan model.`);
+      }
+      if (manager.ai_provider && manager.ai_provider !== 'gemini') {
+        throw new Error(`Provider '${manager.ai_provider}' untuk manajer ${manager.name} belum memiliki adapter worker aktif. Pipeline dihentikan tanpa berpindah provider.`);
+      }
       return await startPipeline(t, manager, staff, workerId);
     }
     let previous = '';
