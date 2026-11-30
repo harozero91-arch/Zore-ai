@@ -5,7 +5,7 @@
 Use CopilotKit OpenBot as an architectural reference, not as a drop-in replacement for ZORE AI.
 
 - Keep the existing ZORE AI application, virtual office, employee-character system, Supabase integration, and Vercel deployment.
-- Do not copy OpenBot's full backend or replace ZORE's data model before an inventory and migration plan exist.
+- Do not copy OpenBot's full backend or replace ZORE's data model.
 - Do not make CopilotKit Intelligence a required dependency. The OpenBot application template is MIT-licensed, but CopilotKit Intelligence is separately licensed; production use may introduce licensing or hosting costs.
 - Keep provider/model selection configurable. A provider is not assumed to be free; only use a paid API when the owner explicitly configures and approves it.
 
@@ -27,13 +27,35 @@ Agent    Agent     Agent
   +-------+--------+
           |
           v
-Shared task state + artifact store (Supabase)
+Existing task state + artifact store (Supabase)
           |
           v
 QA review -> Owner approval -> Delivery
 ```
 
 The virtual office is the visualization of this workflow. It must not be the source of truth for task status.
+
+## Live Supabase inventory — checked 30 November 2026
+
+Two projects are connected to the account; they must not be confused:
+
+- **ZORE AI** project `qbeeohgmqoublysswagq`: the office/workflow project. It currently has 28 public tables, including `office_employees` (12 employee rows), `office_tasks`, `office_task_chains`, `office_activity`, `office_task_results`, `office_task_artifacts`, `office_reports`, `office_employee_minds`, and `office_employee_ai_profiles`. These tables reported RLS enabled in the inventory.
+- **Zeroai** project `ulaopmwiarndbnqrpiji`: a separate company/agent project with `ai_employees`, `ai_tasks`, `ai_agent_runs`, `ai_approvals`, and related tables. Do not silently mix this schema into the ZORE AI office app.
+
+The ZORE AI office project already has the main records needed for an initial governed workflow:
+
+- `office_tasks`: employee assignment, task instructions, status, progress, attempt count, dependency, chain, and handoff context.
+- `office_task_chains`: groups sequential work into a chain.
+- `office_activity`: employee/task activity timeline.
+- `office_task_results` and `office_task_artifacts`: versioned outputs and artifact metadata.
+- `office_reports`: final, issue, revision, system, and technical reports.
+- `office_build_runs`: build status, branch, commit, preview URL, and build logs metadata.
+- `office_employee_ai_profiles`: model provider, model, instructions, temperature, token limit, enabled flag.
+- `office_employees` and `office_employee_minds`: 12 employee identities and their internal/personality context.
+
+Important observation: `office_tasks.progress_kind` allows both `simulated` and `ai_generated`. The UI must label these honestly. Simulated progress is not proof that an AI agent executed a real task. The workflow should use persisted AI-generated activity and actual artifact/build records before reporting work as completed.
+
+All 28 tables in the ZORE AI project reported RLS enabled, but this inventory did not inspect every policy definition or prove that the policies are correct. Policy-level security review remains required before granting agents additional write access.
 
 ## OpenBot patterns to adopt
 
@@ -59,41 +81,47 @@ Every task follows these stages:
 8. **Owner approval:** required for high-impact actions and final external publication.
 9. **Delivery:** store final artifact, report, and audit summary; only then set status to completed.
 
-Recommended task states: `queued`, `triaged`, `assigned`, `planned`, `in_progress`, `waiting_approval`, `in_review`, `rework`, `completed`, `blocked`, `cancelled`.
+Map this workflow onto existing `office_tasks` states first. Its current allowed statuses are `queued`, `in_progress`, `submitted`, `revision`, `approved`, and `failed`. Do not add a competing status vocabulary without a migration and UI compatibility plan. The `progress_kind` field must distinguish simulated from AI-generated progress.
 
 ## Minimum event and audit contract
 
-Each event should include:
+Use existing `office_activity` as the first event timeline after inspecting its write paths and policies. Each event should capture, where applicable:
 
-- `event_id` (unique), `task_id`, `employee_id`, `event_type`
-- `stage`, `status`, `created_at`
-- `summary` (safe, human-readable)
-- `artifact_id` or artifact path when an output exists
-- `approval_id` and decision when approval applies
+- `task_id`, `employee_idx`, `kind`, `message`, `created_at`
+- a clear stage/status and safe human-readable summary
+- artifact reference when an output exists
+- approval reference and decision when approval applies
 
-Keep detailed tool arguments and secrets out of user-facing reports. Store only the minimum safe metadata required for debugging and accountability.
+If structured audit fields are required, add them through a reviewed migration rather than encoding security decisions only in free-form messages. Keep detailed tool arguments and secrets out of user-facing reports.
 
-## Suggested Supabase data model (migration proposal; not applied)
+## Existing schema reuse — no duplicate tables
 
-- `zore_tasks`: request, acceptance criteria, priority, risk, status, owner, timestamps.
-- `zore_task_assignments`: task, employee, role, skill match, assignment status.
-- `zore_task_events`: append-only progress and audit events.
-- `zore_artifacts`: task, type, storage path, mime type, size, checksum, QA status.
-- `zore_tool_grants`: employee/role, tool, allowed operation, scope, enabled.
-- `zore_approvals`: task, requested action, risk, requester, decision, reviewer, timestamps.
+Do not create a second `zore_tasks`, `zore_task_events`, or `zore_artifacts` table. Reuse and extend the current ZORE AI office tables only after reviewing current frontend, edge-function, and database write paths:
 
-Before creating these tables, inspect the live Supabase schema and current task-writing code. Apply Row Level Security so employees can access only the rows and artifacts needed for their role. The browser must never receive service-role credentials.
+- Task lifecycle: `office_tasks` + `office_task_chains`
+- Event timeline: `office_activity`
+- Results and artifact metadata: `office_task_results` + `office_task_artifacts`
+- Employee-facing reports: `office_reports`
+- Build/CI evidence: `office_build_runs`
+- Role/model configuration: `office_employees` + `office_employee_ai_profiles`
+- Personality/long-term context: `office_employee_minds`
+
+Approval and tool grants need a focused gap analysis. The separate `Zeroai` project has an `ai_approvals` table, but that does not mean the ZORE AI office project has the same capability. Do not assume the projects share data or permissions.
+
+Before any schema change, inspect all RLS policies, database functions/triggers, storage policies, and existing task-writing code. Apply authorization at the server/database boundary, not only in browser UI. The browser must never receive service-role credentials.
 
 ## Delivery plan
 
-### Phase 1 — Architecture and inventory
-- Map existing employee IDs, task tables, task creation/update paths, artifact storage, and authentication.
-- Map existing 12 employee roles and their skills to the task workflow.
-- Confirm the current deployment/build path.
+### Phase 1 — Architecture and inventory (partially complete)
+- [x] Identify the correct ZORE AI Supabase project and distinguish it from the separate Zeroai project.
+- [x] Inventory the current 12-employee, task, chain, activity, report, artifact, build, and AI-profile tables.
+- [ ] Map every task create/update path, Edge Function, trigger, RLS policy, and storage policy.
+- [ ] Map the 12 employee roles and their verified skills to the task workflow.
 
 ### Phase 2 — Governed task foundation
-- Add task-stage events and append-only audit records.
-- Add role/tool permission checks at the server or database boundary, not only in browser UI.
+- Reuse `office_activity` for persisted task-stage events where its current design fits.
+- Add structured audit/approval fields or tables only for verified gaps.
+- Add role/tool permission checks at the server or database boundary.
 - Add owner approval records and pause/resume behavior.
 
 ### Phase 3 — Specialist adapters
@@ -104,6 +132,7 @@ Before creating these tables, inspect the live Supabase schema and current task-
 ### Phase 4 — Dashboard and virtual office
 - Show the real task stage, assigned specialist, current activity, waiting approvals, blockers, and artifacts.
 - Drive character activity from actual task events. Idle employees must not appear to perform work.
+- Label simulated activity separately from AI-generated work.
 - Keep a readable report for employees and an optional machine-readable JSON report for integrations.
 
 ### Phase 5 — Verification
