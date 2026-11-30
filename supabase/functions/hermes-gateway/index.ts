@@ -108,8 +108,12 @@ Deno.serve(async (req) => {
         temperature: Math.max(0, Math.min(2, Number(payload.temperature ?? 0.35))),
         max_tokens: Math.max(256, Math.min(8000, Number(payload.max_tokens ?? 4000)))
       }),
-      signal: AbortSignal.timeout(55000)
+      signal: AbortSignal.timeout(25000)
+    }).catch((error) => {
+      console.error("[hermes] groq_fetch_failed", { name: error?.name ?? "Error", message: String(error?.message ?? error).slice(0, 300) });
+      return null;
     });
+    if (!groqResponse) return json({ error: { message: "Groq provider request failed or timed out", type: "upstream_unreachable" }, provider: "groq" }, 502);
     if (!groqResponse.ok) {
       const detail = (await groqResponse.text()).slice(0, 500);
       return json({ error: { message: "Groq HTTP " + groqResponse.status + ": " + detail, type: "upstream_error" }, provider: "groq" }, groqResponse.status === 429 ? 429 : 502, groqResponse.status === 429 ? { "retry-after": groqResponse.headers.get("retry-after") || "30" } : {});
@@ -153,8 +157,13 @@ Deno.serve(async (req) => {
       method: "POST",
       headers: { "content-type": "application/json", "x-goog-api-key": geminiKey },
       body: JSON.stringify({ systemInstruction: system ? { parts: [{ text: system }] } : undefined, contents, generationConfig }),
-      signal: AbortSignal.timeout(55000)
+      signal: AbortSignal.timeout(20000)
+    }).catch((error) => {
+      console.error("[hermes] gemini_fetch_failed", { model: candidate, name: error?.name ?? "Error", message: String(error?.message ?? error).slice(0, 300) });
+      lastUpstreamError = `Gemini ${candidate} network/timeout error: ${String(error?.message ?? error).slice(0, 300)}`;
+      return null;
     });
+    if (!response) continue;
     if (response.ok) {
       data = await response.json();
       modelUsed = candidate;
