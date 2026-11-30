@@ -451,6 +451,25 @@ async function startPipeline(t: Task, manager: Employee, staff: Employee[], work
       }, managerStage];
     }
   }
+  // Naufal is a cross-team coding support specialist, invoked when the owner asks for code/source or the task requires runnable code.
+  // He complements the domain specialist rather than replacing their ownership of the task.
+  const taskNeedsCodingSupport = /coding|programming|pemrogram|pemrograman|kode sumber|source code|source files|skrip|script|html|css|javascript|typescript|react|svg|canvas|blender python|api|database|supabase|vercel|website|web app|dashboard|frontend|front-end|backend|debug|bug fix|perbaikan kode|file kode/i.test(t.title + ' ' + t.instructions);
+  if (taskNeedsCodingSupport) {
+    const codingInstructions = 'DUKUNGAN CODING LINTAS TIM — Naufal Pradana (AI Software Engineer & Visual Reverse Engineer). Kamu adalah pendukung teknis bagi spesialis utama, bukan pengambil alih tanggung jawab bidangnya. Baca brief asli, hasil tahap sebelumnya, acceptance criteria, technical_report, dan semua source_files yang tersedia. Identifikasi kebutuhan kode yang benar-benar diperlukan untuk mewujudkan hasil spesialis. Bantu spesialis dengan menulis, melengkapi, mengintegrasikan, atau memperbaiki kode sumber yang relevan (HTML/CSS/JavaScript/TypeScript/React/SVG/Canvas/Python/Blender Python/API/database sesuai kebutuhan). Pertahankan keputusan kreatif dan spesifikasi domain dari pemilik tahap sebelumnya; jangan mengganti konsep atau mengulang pekerjaan yang sudah benar. Serahkan file source lengkap dengan path yang aman, dependensi, cara menjalankan, dan catatan pengujian. Periksa konsistensi antarfail, input-output, sintaks yang dapat ditinjau, error handling, keamanan dasar, dan responsivitas bila relevan. Bila menemukan masalah, berikan patch konkret atau file revisi utuh. Jangan mengaku menjalankan/test/build/render aplikasi tanpa bukti. Jika tugas tidak membutuhkan kode, jelaskan singkat mengapa dan jangan membuat kode tempelan yang tidak berguna. Hasilmu wajib menjadi kontribusi teknis yang bisa dipakai spesialis utama dan diteruskan ke Putri/Nadia untuk QA dan finalisasi.';
+    const existingNaufal = plan.stages.findIndex((stage: any, index: number) => index < plan.stages.length - 1 && Number(stage.employee_idx) === 11);
+    if (existingNaufal >= 0) {
+      plan.stages[existingNaufal] = { ...plan.stages[existingNaufal], title: 'Dukungan coding lintas tim — Naufal Pradana', instructions: codingInstructions + '\n\nKonteks tahap yang sudah direncanakan: ' + String(plan.stages[existingNaufal].instructions ?? '') };
+    } else {
+      const managerStage = plan.stages[plan.stages.length - 1];
+      const putriIndex = plan.stages.findIndex((stage: any, index: number) => index < plan.stages.length - 1 && Number(stage.employee_idx) === 7);
+      const insertAt = putriIndex >= 0 ? putriIndex : plan.stages.length - 1;
+      plan.stages = [...plan.stages.slice(0, insertAt), {
+        employee_idx: 11,
+        title: 'Dukungan coding lintas tim — Naufal Pradana',
+        instructions: codingInstructions
+      }, ...plan.stages.slice(insertAt)];
+    }
+  }
   // Rebuild the handoff chain with an explicit deliverable contract at every stage.
   plan.stages = plan.stages.map((stage: any, index: number) => index === plan.stages.length - 1 ? stage : ({
     ...stage,
