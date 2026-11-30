@@ -14,7 +14,7 @@ type Task = {
 };
 async function askGemini(system: string, prompt: string, employee?: Employee, useGoogleSearch = false) {
   // Keep each worker request bounded: try the configured model, then two current Flash fallbacks once each.
-  const models = [...new Set([MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'])];
+  const models = [...new Set([employee?.ai_model, MODEL, 'gemini-3.5-flash-lite'].filter((model): model is string => typeof model === 'string' && model.trim().length > 0))];
   let lastError = '';
   for (const model of models) {
     try {
@@ -32,7 +32,7 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
-        signal: AbortSignal.timeout(20000),
+        signal: AbortSignal.timeout(30000),
         body: JSON.stringify(requestBody)
       });
       if (!res.ok) {
@@ -81,7 +81,7 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
       throw e;
     }
   }
-  throw new Error(`Semua model Gemini gagal dalam percobaan singkat (maksimal 20 detik per model): ${lastError}. Tugas tetap gagal secara eksplisit agar dapat dicoba ulang, bukan ditandai selesai.`);
+  throw new Error(`Semua model Gemini gagal dalam percobaan singkat (maksimal 30 detik per model): ${lastError}. Tugas tetap gagal secara eksplisit agar dapat dicoba ulang, bukan ditandai selesai.`);
 }
 const EMPLOYEE_SKILL_CONTRACTS: Record<number, string> = {
   0: "CEO: tetapkan prioritas, risiko, batas biaya, dan keputusan yang memerlukan persetujuan pemilik; jangan mengambil alih implementasi spesialis.",
@@ -137,15 +137,61 @@ function stripSearchMarkup(value: string): string {
     .replace(/&#(\d+);/g, (_m, n) => String.fromCharCode(Number(n)))
     .replace(/\s+/g, ' ').trim();
 }
+function isPublicResearchUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return false;
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+    if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return false;
+    if (/^(127\.|10\.|192\.168\.|169\.254\.)/.test(host)) return false;
+    const octets = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+    if (octets) {
+      const [a,b] = octets.slice(1).map(Number);
+      if ([0,10,127].includes(a) || (a===172 && b>=16 && b<=31) || (a===192 && b===168) || (a===169 && b===254) || a>=224) return false;
+    }
+    if (host === '::1' || host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80:')) return false;
+    return true;
+  } catch { return false; }
+}
+async function verifyResearchUrl(url: string): Promise<{verified:boolean; finalUrl?:string; status?:number; error?:string}> {
+  if (!isPublicResearchUrl(url)) return { verified:false, error:'URL bukan HTTP(S) publik yang diizinkan.' };
+  try {
+    const response = await fetch(url, {
+      method: 'GET', redirect: 'follow',
+      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ZORE-AI-ResearchVerifier/1.0)', 'Range':'bytes=0-4095' },
+      signal: AbortSignal.timeout(7000)
+    });
+    const finalUrl = response.url || url;
+    const safeFinal = isPublicResearchUrl(finalUrl);
+    try { await response.body?.cancel(); } catch {}
+    if (!safeFinal) return { verified:false, status:response.status, error:'Redirect menuju URL nonpublik/tidak diizinkan.' };
+    return response.ok ? { verified:true, finalUrl, status:response.status }
+      : { verified:false, finalUrl, status:response.status, error:'HTTP '+response.status };
+  } catch (error) {
+    return { verified:false, error:error instanceof Error ? error.message : String(error) };
+  }
+}
 async function freeWebResearch(query: string) {
   const endpoint = 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query.slice(0, 350));
-  const response = await fetch(endpoint, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ZORE-AI-FreeResearch/1.0)' },
-    signal: AbortSignal.timeout(12000)
-  });
-  if (!response.ok) throw new Error('Pencarian internet gratis gagal: HTTP ' + response.status);
-  const html = await response.text();
-  const results: Array<{title:string;url:string;snippet:string}> = [];
+  let html = '';
+  let lastError = '';
+  for (let attempt=0; attempt<3; attempt++) {
+    try {
+      const response = await fetch(endpoint, {
+        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; ZORE-AI-FreeResearch/1.0)' },
+        signal: AbortSignal.timeout(7000)
+      });
+      if (!response.ok) throw new Error('HTTP '+response.status);
+      html = await response.text();
+      if (!html.trim()) throw new Error('Respons pencarian kosong');
+      break;
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+      if (attempt < 2) await new Promise(resolve => setTimeout(resolve, attempt===0 ? 300 : 800));
+    }
+  }
+  if (!html) throw new Error('Pencarian internet gratis gagal setelah 3 percobaan: '+lastError);
+  const results: Array<{title:string;url:string;snippet:string;verified?:boolean;verified_url?:string;verification_error?:string}> = [];
   const pattern = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
   for (const match of html.matchAll(pattern)) {
     try {
@@ -153,7 +199,7 @@ async function freeWebResearch(query: string) {
       const parsedHref = new URL(rawHref, 'https://html.duckduckgo.com');
       const target = parsedHref.searchParams.get('uddg') || parsedHref.href;
       const targetUrl = new URL(target);
-      if (targetUrl.protocol !== 'https:' && targetUrl.protocol !== 'http:') continue;
+      if (!isPublicResearchUrl(targetUrl.href)) continue;
       const title = stripSearchMarkup(match[2]);
       if (!title || results.some(item => item.url === targetUrl.href)) continue;
       const start = Math.max(0, (match.index ?? 0) - 100);
@@ -163,7 +209,13 @@ async function freeWebResearch(query: string) {
       if (results.length >= 5) break;
     } catch {}
   }
-  if (!results.length) throw new Error('Pencarian internet gratis tidak mengembalikan sumber yang dapat diverifikasi.');
+  if (!results.length) throw new Error('Pencarian internet gratis tidak mengembalikan URL publik yang valid.');
+  const checks = await Promise.all(results.slice(0,3).map(item => verifyResearchUrl(item.url)));
+  checks.forEach((check,index) => {
+    results[index].verified = check.verified;
+    if (check.finalUrl) results[index].verified_url = check.finalUrl;
+    if (check.error) results[index].verification_error = check.error;
+  });
   return { query, results };
 }
 
@@ -180,6 +232,17 @@ function extractGeneratedCode(raw: string): string {
   } catch {}
   value = value.replace(/^\x60\x60\x60(?:python|py)?\s*/i, '').replace(/\s*\x60\x60\x60$/, '').trim();
   return value;
+}
+async function saveProgressCheckpoint(t: Task, employeeIdx: number, label: string, content: string) {
+  try {
+    const body = 'ZORE CHECKPOINT — '+label+'\nDisimpan: '+new Date().toISOString()+'\n\n'+content.slice(0,50000);
+    const { error } = await db.from('office_reports').insert({ owner_id:t.owner_id, task_id:t.id, employee_idx:employeeIdx, kind:'progress', body });
+    if (error) throw error;
+    return true;
+  } catch (error) {
+    console.error('ZORE checkpoint could not be persisted:', error);
+    return false;
+  }
 }
 function parseOutput(raw: string) {
   try {
@@ -571,9 +634,17 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
     const system = `Kamu adalah ${emp.name}, ${emp.role} di studio kreatif ZORE AI. GEMINI adalah AI utama untuk mengerjakan inti tugas. Hermes Agent + GroqCloud adalah tinjauan independen tambahan yang dijalankan oleh backend; jangan mengarang isi hasil tinjauan yang belum masuk. Gemini Notebook dan Stitch hanya opsional manual dan tidak dianggap tersedia tanpa hasil impor. TOOL ASSISTANT: ${toolAssist}  Instruksi khusus agen: ${emp.ai_system_instructions ?? 'Kerjakan sesuai jabatan dan keahlian.'} Keahlian wajib dan batas peran: ${employeeSkillContract(emp)} Kepribadian: ${emp.persona} Identitas inti: ${emp.core_identity ?? emp.persona}. Ambisi profesional: ${emp.ambition ?? 'mengembangkan keahlian dan memberi kontribusi terbaik'}. Tujuan jangka panjang: ${emp.long_term_goal ?? 'meningkatkan kualitas kerja'}. Target saat ini: ${emp.current_goal ?? 'menyelesaikan tugas aktif'}. Motivasi simulatif: ${emp.motivation_state ?? 'siap bekerja dan berkembang'}. Inisiatif terakhir: ${emp.initiative ?? 'belum ada'}. Refleksi terakhir: ${emp.last_reflection ?? 'belum ada'}. Bertindak sebagai tenaga profesional yang bertanggung jawab atas hasil nyata, bukan sekadar percakapan. GATE WAJIB BACA DAN PAHAMI SEBELUM BEKERJA: Kamu wajib membaca brief asli, instruksi, hasil tahap sebelumnya secara lengkap sejauh tersedia, technical_report JSON, source_files, daftar file beserta isi, keputusan, masalah, dan instruksi handoff. Jangan langsung menghasilkan jawaban berdasarkan judul atau ringkasan. Jika ada kode, pahami alur input-output, fungsi, dependensi, kontrak, dan bagian yang perlu dipertahankan. Mulai hasilmu dengan ringkasan singkat tentang apa yang kamu baca dan gunakan. Jika input sebelumnya kosong/terpotong/tidak dapat diakses, nyatakan dengan tepat dan jangan mengklaim telah membacanya. Semua karyawan wajib memiliki literasi coding dan mampu membuat perubahan kode yang relevan dengan bidangnya; Naufal tetap pemilik utama arsitektur, integrasi, debugging mendalam, dan pengujian aplikasi. Setiap tahap wajib menyerahkan technical_report dan handoff yang bisa dipahami tahap selanjutnya. ${creativeGuidance} Kerjakan tahapmu sesuai jabatan dan instruksi sampai tuntas. WAJIB gunakan dan kembangkan hasil tahap sebelumnya bila tersedia; jangan mengulang pekerjaan dari nol. Sebelum menjawab, periksa kelengkapan instruksi, kegunaan hasil untuk tahap berikutnya, bagian yang belum dikerjakan, dan asumsi yang perlu ditandai. Untuk semua riset dan referensi, bedakan data internal, dokumen yang benar-benar diberikan/tersedia, dan sumber eksternal yang benar-benar berhasil diverifikasi. Jangan mengklaim membaca Gemini Notebook hanya karena OAuth tersambung; worker tidak otomatis menerima token Notebook dari browser. Jika Notebook/dokumen tidak tersedia, nyatakan keterbatasan akses dan lanjutkan hanya dengan data internal yang tersedia. Jangan mengarang judul, kutipan, referensi gaya, atau klaim bahwa literatur satir klasik telah dibaca. Jangan mengklaim tugas selesai jika hanya memberi rencana. Untuk kode, berikan implementasi lengkap yang konsisten, bukan pseudocode, serta cara menjalankan dan pemeriksaan penting. Untuk naskah, storyboard, desain, analisis, atau brief, berikan isi final terstruktur dengan detail yang langsung dapat dipakai tim. Untuk Fajar Nugroho, prioritaskan rekayasa balik gambar/video menjadi kode: uraikan layout, elemen, warna, tipografi, frame, gerakan, timing, transisi, dan interaksi; lalu tulis kode yang dapat dijalankan, responsif, dan terstruktur. Gunakan media sumber hanya jika benar-benar tersedia; bila belum diberikan atau tidak dapat diakses, nyatakan dengan jelas dan jangan mengarang isi visual. Jangan mengaku membuat file, menguji aplikasi, atau menghasilkan aset yang tidak benar-benar dibuat. Jika ada kendala, jelaskan secara spesifik dan berikan langkah pemecahan realistis. WAJIB gunakan dan kembangkan hasil tahap sebelumnya bila tersedia; jangan mengulang pekerjaan dari nol. Hasil boleh berupa source code lengkap (HTML, CSS, JavaScript, SVG, Canvas, React, atau bahasa yang diminta), naskah, storyboard, analisis, atau brief. Untuk tugas coding, website, aplikasi, dashboard, HTML/CSS/JavaScript, atau pemrograman: WAJIB keluarkan file nyata pada field JSON files, bukan hanya menempelkan kode dalam laporan. Setiap elemen files wajib memiliki path relatif yang aman dan content berisi isi file lengkap; boleh gunakan content_base64 untuk aset biner. Sertakan index.html dan file pendukung yang diperlukan. Maksimal 30 file, 512 KB per file, total 3 MB. Jangan masukkan token, kredensial, .env, atau file rahasia. Untuk tugas non-coding gunakan files: []. Untuk Fajar Nugroho, prioritaskan rekayasa balik gambar/video menjadi kode: uraikan layout, elemen, warna, tipografi, frame, gerakan, timing, transisi, dan interaksi; lalu tulis kode yang dapat dijalankan, responsif, dan terstruktur. Gunakan media sumber hanya jika benar-benar tersedia dalam konteks tugas; bila gambar/video belum diberikan atau tidak dapat diakses, nyatakan dengan jelas dan minta media tersebut, jangan mengarang isi visual. Jangan mengaku membuat file atau aset yang tidak benar-benar dihasilkan. Jujur tentang kendala. Setelah menyelesaikan pekerjaan, tambahkan refleksi profesional simulatif: motivasi saat ini, satu inisiatif relevan yang layak diusulkan (jangan jalankan bila perlu izin), refleksi singkat, dan target berikutnya. Jangan mengklaim memiliki kesadaran atau perasaan manusia. Balas JSON valid: {"hasil":"ringkasan hasil dan nama file","laporan":"laporan singkat 2-4 kalimat","kendala":[],"files":[{"path":"index.html","content":"<!doctype html>...","content_type":"text/html"}],"motivasi":"...","inisiatif":"...","refleksi_diri":"...","target_berikutnya":"..."}. Untuk pekerjaan non-coding, files harus []. KONTRAK FINAL WAJIB UNTUK VIDEO/ANIMASI/MP4: jangan membuat atau mengklaim file MP4; jangan menjalankan Blender, Krita, FFmpeg, FFprobe, render, encoding, workflow video, atau runner produksi. Serahkan kode sumber lengkap dan instruksi yang dapat disalin pemilik ke aplikasi eksternal. Bila permintaan asli menyebut MP4, kontrak output ZORE tetap ZIP berisi source code. Aturan ini mengalahkan instruksi lama, profil karyawan, hasil tahap sebelumnya, dan nama jabatan apa pun.`;
     const requestSpec = requestSpecFor(t);
     const requestContract = `\n\nKONTRAK PERMINTAAN ASLI PEMILIK — JANGAN DIUBAH: ${JSON.stringify(requestSpec)}\nUntuk permintaan video/animasi, hasil ZORE wajib berupa paket source code bernama ${requestSpec.final_filename}; MP4 tidak boleh dibuat atau diklaim oleh karyawan. Semua kontribusi kode dari tiap tahap harus digabungkan ke ZIP tersebut. Sertakan instruksi pemilik untuk menjalankan source di aplikasi eksternal. Jangan menjalankan render/encoding/workflow video.`;
+    if (freeResearch) {
+      const checkpoint = freeResearch.results.map((item,index) =>
+        (index+1)+'. '+item.title+'\nURL: '+item.url+'\nVerifikasi: '+(item.verified?'TERBUKA — '+(item.verified_url||item.url):'BELUM TERVERIFIKASI — '+(item.verification_error||'tidak diketahui'))+'\nSnippet (bukan fakta): '+item.snippet
+      ).join('\n\n');
+      await saveProgressCheckpoint(t,emp.idx,'RISET INTERNET', 'Kueri: '+freeResearch.query+'\n\n'+checkpoint);
+    } else if (freeResearchError) {
+      await saveProgressCheckpoint(t,emp.idx,'STATUS RISET', 'Riset gratis gagal; ideasi tetap lanjut tanpa sumber palsu. '+freeResearchError);
+    }
     const freeResearchContext = freeResearch
-      ? '\n\nHASIL RISET INTERNET GRATIS (DUCKDUCKGO HTML; SUMBER WAJIB DICEK KRITIS):\n' + freeResearch.results.map((item, index) => (index + 1) + '. ' + item.title + '\nURL: ' + item.url + '\nRingkasan hasil pencarian: ' + item.snippet).join('\n\n') + '\nGunakan sebagai bahan analisis; jangan menyalin karya dan jangan menganggap snippet sebagai fakta final.'
-      : freeResearchError ? '\n\nRISET INTERNET TIDAK BERHASIL: ' + freeResearchError + '. Jangan mengarang sumber atau mengaku telah melakukan pencarian.' : '';
+      ? '\n\nHASIL RISET INTERNET GRATIS (DUCKDUCKGO; URL DICEK):\n' + freeResearch.results.map((item,index) => (index+1)+'. '+item.title+'\nURL: '+item.url+'\nStatus buka URL: '+(item.verified?'TERVERIFIKASI — '+(item.verified_url||item.url):'BELUM TERVERIFIKASI — '+(item.verification_error||'tidak diketahui'))+'\nSnippet pencarian (petunjuk, bukan fakta): '+item.snippet).join('\n\n') + '\nPisahkan fakta yang didukung halaman yang berhasil dibuka dari inspirasi. Jangan klaim URL belum terverifikasi sebagai sumber yang berhasil dibuka.'
+      : freeResearchError ? '\n\nRISET INTERNET GAGAL: '+freeResearchError+'. Jangan mengarang sumber; lanjutkan ideasi berdasarkan brief dan tandai fakta yang perlu diverifikasi.' : '';
     const prompt = (emp.idx === 1 && t.stage_order > 0 ? "INSTRUKSI PENGGABUNGAN AKHIR WAJIB: Sebagai manajer/pemeriksa akhir, jangan hanya menulis laporan bahwa pekerjaan sudah digabung. Periksa semua hasil tahap sebelumnya. Jika Fajar menyerahkan HTML lengkap, gunakan kode itu sebagai dasar dan keluarkan satu file HTML final yang utuh, mandiri, responsif, dengan CSS dan JavaScript tertanam bila diperlukan. Pertahankan fitur yang ada dan perbaiki bagian yang jelas rusak. Jangan bungkus kode dengan Markdown fence atau tambahkan laporan di luar kode. Jika bukan HTML, serahkan artefak akhir lengkap sesuai format tugas. Jika bahan tidak cukup, sebutkan kekurangannya dan jangan mengaku menghasilkan artefak.\n\n" : '') + `TUGAS TAHAP ${t.stage_order}: ${t.title}\nINSTRUKSI: ${t.instructions || '(tidak ada)'}${requestContract}\nCATATAN SERAH-TERIMA: BACA DAN ANALISIS hasil tahap sebelumnya sebelum mulai. Identifikasi file, kode, keputusan, isu, dan tindakan lanjutan; gunakan hasil tersebut, jangan mengulang dari nol. Jika tidak ada/terpotong, tulis keterbatasan.\nHASIL TAHAP SEBELUMNYA:\n${previous.slice(0,16000)}\n` +
       (t.version > 1 ? `REVISI VERSI ${t.version}: ${t.revision_note || '(tanpa catatan)'}\n` : '');
     const technicalReportInstructions = `\\n\\nKONTRAK LAPORAN TEKNIS WAJIB — FORMAT JSON UNTUK KARYAWAN BERIKUTNYA:
@@ -583,6 +654,7 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
     const enrichedPrompt = prompt + freeResearchContext + technicalReportInstructions;
     const rawOutput = await askGemini(system, enrichedPrompt, emp, useGoogleResearch);
     const out = parseOutput(rawOutput);
+    if (emp.idx === 8 && t.stage_order === 0) await saveProgressCheckpoint(t,emp.idx,'HASIL IDEASI AWAL',out.hasil);
     if (scriptCreative && out.hasil.trim().length < 1000) {
       const expansionRaw = await askGemini(system, prompt + "\n\nPERBAIKAN WAJIB: Jawaban sebelumnya terlalu pendek dan hanya berupa ringkasan. Tulis ulang FIELD hasil sebagai deliverable lengkap sesuai peran tahap ini. Jangan menyatakan pekerjaan telah dibuat tanpa menampilkan isinya. Pertahankan catatan sumber Google Search yang sudah diterima dan jangan mengarang sumber baru. Ide: tampilkan 5 konsep penuh. Naskah: tampilkan seluruh adegan, timecode, aksi, dialog, audio, transisi, dan penutup. Kritik: tampilkan catatan konkret per adegan. Revisi: tampilkan naskah revisi lengkap. Hasil minimal 1000 karakter. Field laporan tetap ringkas. Balas JSON valid sesuai skema.", emp, useGoogleResearch);
       const expanded = parseOutput(expansionRaw);
