@@ -565,7 +565,10 @@ function beginConversation(a,b){
   a.activity="walking to colleague"; b.activity="walking to colleague";
   a.target=b.root.position.add(new Vector3(-0.72,0,0));
   b.target=a.root.position.add(new Vector3(0.72,0,0));
-  let lineIndex=Math.floor(Math.random()*socialLines.length);\n  if(socialLines.length>1&&lineIndex===lastSocialLine)lineIndex=(lineIndex+1+Math.floor(Math.random()*(socialLines.length-1)))%socialLines.length;\n  lastSocialLine=lineIndex;\n  pendingPair={a,b,lines:socialLines[lineIndex]};
+  let lineIndex=Math.floor(Math.random()*socialLines.length);
+  if(socialLines.length>1&&lineIndex===lastSocialLine)lineIndex=(lineIndex+1+Math.floor(Math.random()*(socialLines.length-1)))%socialLines.length;
+  lastSocialLine=lineIndex;
+  pendingPair={a,b,lines:socialLines[lineIndex]};
 }
 function endConversation(){
   if(!activePair)return;
