@@ -18,9 +18,10 @@ jobs:
       - name: Install Blender and image tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-numpy python3-pil
+          sudo apt-get install -y blender python3-numpy python3-pil libegl1 libgl1 libgles2 libgbm1 libxkbcommon0 libglx-mesa0 libegl-mesa0
       - name: Verify Blender Python dependencies
         run: |
+          ldconfig -p | grep -E 'libEGL.so.1|libGL.so.1'
           blender --background --python-expr "import numpy; print('BLENDER_NUMPY=' + numpy.__version__)"
       - name: Render all 12 employee models
         env:
