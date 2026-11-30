@@ -166,9 +166,10 @@ function parseOutput(raw: string) {
       inisiatif: typeof o.inisiatif === 'string' ? o.inisiatif : '',
       refleksi_diri: typeof o.refleksi_diri === 'string' ? o.refleksi_diri : '',
       target_berikutnya: typeof o.target_berikutnya === 'string' ? o.target_berikutnya : '',
+      technical_report: o.technical_report && typeof o.technical_report === 'object' && !Array.isArray(o.technical_report) ? o.technical_report : null,
     };
   } catch {}
-  return { hasil: raw, laporan: '', kendala: [] as string[], files: [] as any[], motivasi: '', inisiatif: '', refleksi_diri: '', target_berikutnya: '' };
+  return { hasil: raw, laporan: '', kendala: [] as string[], files: [] as any[], motivasi: '', inisiatif: '', refleksi_diri: '', target_berikutnya: '', technical_report: null };
 }
 function buildPlan(raw: string, staff: Employee[], allowRepeat = false) {
   const parsed = parseJson(raw);
@@ -802,14 +803,23 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
         const { data: priorResults, error: resultError } = await db.from('office_task_results')
           .select('task_id,version,content').in('task_id', priorIds).order('version', { ascending: false });
         if (resultError) throw resultError;
+        const { data: priorReports, error: reportReadError } = await db.from('office_reports')
+          .select('task_id,employee_idx,kind,body,created_at').in('task_id', priorIds).eq('kind','technical').order('created_at',{ascending:false});
+        if (reportReadError) throw reportReadError;
         const latest = new Map<string, string>();
         for (const result of (priorResults ?? []) as any[]) {
           if (!latest.has(result.task_id)) latest.set(result.task_id, result.content);
         }
+        const technicalByTask = new Map<string,string>();
+        for (const report of (priorReports ?? []) as any[]) {
+          if (!technicalByTask.has(report.task_id)) technicalByTask.set(report.task_id, report.body);
+        }
         previous = (priorTasks ?? []).map((x: any) => {
           const content = latest.get(x.id);
+          const technical = technicalByTask.get(x.id);
           const author = staff.find((member: Employee) => member.idx === x.employee_idx)?.name ?? ('Karyawan ' + x.employee_idx);
-          return content ? 'KONTRIBUSI TAHAP ' + (x.stage_order + 1) + ' — ' + author + ' — ' + x.title + ':\n' + content : '';
+          return content ? 'KONTRIBUSI TAHAP ' + (x.stage_order + 1) + ' — ' + author + ' — ' + x.title + ':\\n' + content +
+            (technical ? '\\n\\nLAPORAN TEKNIS MESIN-BACA (JSON) — WAJIB DIBACA DAN DIVERIFIKASI:\\n' + technical : '') : '';
         }).filter(Boolean).join('\\n\\n');
       }
       if (!previous) throw new Error('Hasil karyawan sebelumnya belum tersedia untuk serah-terima');
@@ -838,7 +848,11 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
       : freeResearchError ? '\n\nRISET INTERNET TIDAK BERHASIL: ' + freeResearchError + '. Jangan mengarang sumber atau mengaku telah melakukan pencarian.' : '';
     const prompt = (emp.idx === 1 && t.stage_order > 0 ? "INSTRUKSI PENGGABUNGAN AKHIR WAJIB: Sebagai manajer/pemeriksa akhir, jangan hanya menulis laporan bahwa pekerjaan sudah digabung. Periksa semua hasil tahap sebelumnya. Jika Fajar menyerahkan HTML lengkap, gunakan kode itu sebagai dasar dan keluarkan satu file HTML final yang utuh, mandiri, responsif, dengan CSS dan JavaScript tertanam bila diperlukan. Pertahankan fitur yang ada dan perbaiki bagian yang jelas rusak. Jangan bungkus kode dengan Markdown fence atau tambahkan laporan di luar kode. Jika bukan HTML, serahkan artefak akhir lengkap sesuai format tugas. Jika bahan tidak cukup, sebutkan kekurangannya dan jangan mengaku menghasilkan artefak.\n\n" : '') + `TUGAS TAHAP ${t.stage_order}: ${t.title}\nINSTRUKSI: ${t.instructions || '(tidak ada)'}${requestContract}\nCATATAN SERAH-TERIMA: Gunakan hasil di bawah sebagai input kerja wajib.\nHASIL TAHAP SEBELUMNYA:\n${previous.slice(0,16000)}\n` +
       (t.version > 1 ? `REVISI VERSI ${t.version}: ${t.revision_note || '(tanpa catatan)'}\n` : '');
-    const enrichedPrompt = prompt + freeResearchContext;
+    const technicalReportInstructions = `\\n\\nKONTRAK LAPORAN TEKNIS WAJIB — FORMAT JSON UNTUK KARYAWAN BERIKUTNYA:
+Kembalikan field technical_report sebagai objek JSON valid, bukan string. Field wajib:
+{"schema_version":"zore.employee-work-report.v1","status":"completed|partial|blocked","objective":"tujuan tahap","inputs_read":[{"source":"nama hasil/berkas sebelumnya","used_for":"bagian yang dipakai"}],"steps":[{"step":"aksi yang dilakukan","result":"hasil nyata","evidence":"bukti atau lokasi file/log"}],"source_files":[{"path":"path relatif","language":"python/javascript/typescript/html/css/blender-python/json/other","purpose":"fungsi file","verification":"belum diuji|lulus|gagal"}],"commands":[{"command":"perintah yang benar-benar dijalankan","result":"hasil; jika tidak dijalankan tulis NOT_RUN"}],"tests":[{"name":"nama tes","status":"passed|failed|not_run","evidence":"hasil/log atau alasan tidak dijalankan"}],"decisions":[{"decision":"keputusan teknis/kreatif","reason":"alasan"}],"issues":[{"issue":"masalah","severity":"low|medium|high","resolution":"solusi atau belum selesai"}],"handoff":{"next_employee":"nama/peran penerima atau belum ditentukan","next_action":"langkah konkret","warnings":["risiko/asumsi"]},"confidence":"high|medium|low"}.
+Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalankan, tulis not_run. Jika file kode dibuat, cantumkan path dan bahasa. Laporan ini akan dibaca otomatis oleh karyawan berikutnya; gunakan nama file dan langkah serah-terima yang jelas. Field files tetap berisi file nyata seperti biasa. `;
+    const enrichedPrompt = prompt + freeResearchContext + technicalReportInstructions;
     const smokeTask = /^uji render mp4 2d/i.test(t.title);
     const rawOutput = smokeTask
       ? JSON.stringify({ hasil:'Uji teknis produksi MP4 2D. Brief visual dan target durasi diteruskan ke worker render otomatis.', laporan:'Menjalankan smoke test pipeline Pillow + FFmpeg + FFprobe; belum selesai sampai file MP4 lolos validasi.', kendala:[], files:[] })
@@ -852,6 +866,7 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
         out.laporan = expanded.laporan || out.laporan;
         out.kendala = expanded.kendala || out.kendala;
         out.files = expanded.files || out.files;
+        out.technical_report = expanded.technical_report || out.technical_report;
       }
       if (out.hasil.trim().length < 1000) throw new Error("Creative Room tidak menyerahkan isi deliverable lengkap (hanya ringkasan). Tahap ditahan agar tidak dinyatakan selesai secara palsu.");
     }
@@ -970,6 +985,36 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
         const version = savedResult?.version ?? t.version ?? 1;
         const resultId = savedResult?.id;
         if (!resultId) throw new Error('ID hasil pekerjaan tidak ditemukan setelah penyimpanan.');
+        const suppliedReport = out.technical_report && typeof out.technical_report === 'object' ? out.technical_report : {};
+        const sourceFiles = (out.files || []).slice(0, 8).map((file:any) => {
+          const path = String(file.path || 'unknown');
+          const extension = path.split('.').pop()?.toLowerCase() || '';
+          const language = ({py:'python',js:'javascript',mjs:'javascript',ts:'typescript',tsx:'typescript',jsx:'javascript',html:'html',css:'css',json:'json',svg:'svg',blend:'blender-binary'} as Record<string,string>)[extension] || 'other';
+          return { path, language, purpose: String(file.purpose || 'Deliverable yang diserahkan karyawan'), verification: 'belum diuji', content_excerpt: typeof file.content === 'string' ? file.content.slice(0, 2800) : null, binary_attached: typeof file.content_base64 === 'string' };
+        });
+        const technicalReport = {
+          schema_version: 'zore.employee-work-report.v1',
+          task: { id: t.id, title: t.title, version, stage_order: t.stage_order },
+          employee: { idx: emp.idx, name: emp.name, role: emp.role },
+          status: ['completed','partial','blocked'].includes(String(suppliedReport.status)) ? suppliedReport.status : 'partial',
+          objective: String(suppliedReport.objective || t.instructions || t.title).slice(0,1800),
+          inputs_read: Array.isArray(suppliedReport.inputs_read) ? suppliedReport.inputs_read.slice(0,20) : (previous ? [{source:'hasil tahap sebelumnya',used_for:'konteks serah-terima'}] : []),
+          steps: Array.isArray(suppliedReport.steps) ? suppliedReport.steps.slice(0,30) : [{step:'Menyusun hasil tahap',result:'Laporan teknis dari model tidak lengkap; perlu pemeriksaan.',evidence:'field technical_report tidak lengkap'}],
+          source_files: Array.isArray(suppliedReport.source_files) ? suppliedReport.source_files.slice(0,30) : sourceFiles.map(({content_excerpt,...f}:any)=>f),
+          source_code: sourceFiles,
+          commands: Array.isArray(suppliedReport.commands) ? suppliedReport.commands.slice(0,30) : [],
+          tests: Array.isArray(suppliedReport.tests) ? suppliedReport.tests.slice(0,30) : [],
+          decisions: Array.isArray(suppliedReport.decisions) ? suppliedReport.decisions.slice(0,20) : [],
+          issues: Array.isArray(suppliedReport.issues) ? suppliedReport.issues.slice(0,20) : (out.kendala || []).map((issue:string)=>({issue,severity:'medium',resolution:'Belum dinyatakan'})),
+          handoff: suppliedReport.handoff && typeof suppliedReport.handoff === 'object' ? suppliedReport.handoff : {next_employee:'Manajer Kreatif / karyawan tahap berikutnya',next_action:'Baca hasil, laporan teknis, dan berkas sumber sebelum melanjutkan.',warnings:['Laporan teknis AI perlu diverifikasi terhadap bukti nyata.']},
+          confidence: ['high','medium','low'].includes(String(suppliedReport.confidence)) ? suppliedReport.confidence : 'low',
+          provenance: { generated_at:new Date().toISOString(), model:emp.ai_model || MODEL, code_files_attached:(out.files||[]).length, report_origin:suppliedReport.schema_version || 'fallback-normalized' }
+        };
+        const technicalWrite = await db.from('office_reports').insert({
+          owner_id:t.owner_id, task_id:t.id, employee_idx:t.employee_idx, kind:'technical',
+          body:JSON.stringify(technicalReport)
+        });
+        if (technicalWrite.error) throw new Error('Gagal menyimpan laporan teknis JSON: '+technicalWrite.error.message);
         if (hermesDispatch) {
           await db.from('office_reports').insert({ owner_id:t.owner_id, task_id:t.id, employee_idx:t.employee_idx, kind:'progress',
             body:'Workflow Hermes Agent berhasil dikirim dengan GroqCloud sebagai provider yang diminta. Hasil akan dicatat terpisah setelah callback. Pantau: '+hermesDispatch.workflow_url });
