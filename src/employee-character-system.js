@@ -164,13 +164,13 @@ export function getEmployeeMoodState(id,event) {
 
 export const ORG_DEPARTMENTS = [
   { name:"Direksi", description:"Arah strategis dan keputusan akhir", members:["office-employee-0"] },
-  { name:"Manajemen Operasional", description:"Perencanaan, pembagian tugas, dan pemeriksaan mutu", members:["office-employee-1"] },
+  { name:"Manajemen Operasional", description:"Perencanaan, pembagian tugas, dependensi, dan review akhir", members:["office-employee-1"] },
   { name:"Riset & Pra-produksi", description:"Riset berbukti, pengembangan ide, naskah, dan storyboard", members:["office-employee-8","office-employee-2","office-employee-3"] },
-  { name:"Desain Visual", description:"Karakter, latar, dan aset visual", members:["office-employee-4","office-employee-5"] },
-  { name:"Animasi & Creative Coding", description:"Spesifikasi gerak, animasi, dan generator source code", members:["office-employee-6"] },
-  { name:"Kualitas Visual & Finishing Source", description:"Pemeriksaan visual, SVG, konsistensi, dan finishing source", members:["office-employee-7"] },
-  { name:"Rekayasa Perangkat Lunak", description:"Implementasi, integrasi, debugging, pengujian kode, dan dokumentasi teknis", members:["office-employee-11"] },
+  { name:"Desain Visual", description:"Desain karakter, environment, dan aset visual berbasis source", members:["office-employee-4","office-employee-5"] },
+  { name:"Animasi & Creative Coding", description:"Spesifikasi gerak dan generator source code animasi", members:["office-employee-6"] },
+  { name:"Kualitas Visual & Finishing Source", description:"Pemeriksaan visual, SVG, konsistensi, dan perbaikan source", members:["office-employee-7"] },
   { name:"Rekayasa Aset & Animasi 3D", description:"Modeling, material, rigging, dan skrip animasi 3D", members:["office-employee-9","office-employee-10"] },
+  { name:"Rekayasa Perangkat Lunak", description:"Implementasi, integrasi, debugging, pengujian kode, dan dokumentasi teknis", members:["office-employee-11"] }
 ];
 
 export const ANIMATIONS = {
