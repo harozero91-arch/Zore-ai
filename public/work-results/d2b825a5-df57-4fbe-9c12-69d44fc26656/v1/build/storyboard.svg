@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1600" width="1200" height="1600">
+  <defs>
+    <style>
+      .bg { fill: #1a1a24; }
+      .panel-bg { fill: #222230; stroke: #4a4a6a; stroke-width: 3; }
+      .text-title { font-family: 'Courier New', monospace; font-size: 24px; font-weight: bold; fill: #00ffff; }
+      .text-meta { font-family: 'Courier New', monospace; font-size: 12px; fill: #ffaa00; }
+    </style>
+  </defs>
+  <rect width="1200" height="1600" class="bg" />
+  <text x="60" y="50" class="text-title">ZORE AI — FINAL INTEGRATED STORYBOARD: ADIDAS 3D</text>
+  <text x="60" y="75" class="text-meta">MANAGER: NADIA PRATAMA | STATUS: READY FOR REVIEW (NOT YET EXECUTED)</text>
+  <line x1="60" y1="90" x2="1140" y2="90" stroke="#4a4a6a" stroke-width="2" />
+</svg>
