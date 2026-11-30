@@ -715,7 +715,7 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
         const sourceBlocks: string[] = [];
         for (const artifact of (dependencyArtifacts ?? []) as any[]) {
           const mime = String(artifact.content_type || '');
-          if (!/^(text\\/|image\\/svg\\+xml|application\\/json|application\\/xml)/i.test(mime) || Number(artifact.size_bytes || 0) > 100000) continue;
+          if (!(mime.startsWith('text/') || mime === 'image/svg+xml' || mime === 'application/json' || mime === 'application/xml') || Number(artifact.size_bytes || 0) > 100000) continue;
           const { data: sourceBlob, error: sourceReadError } = await db.storage.from('zore-work-results').download(artifact.storage_path);
           if (sourceReadError || !sourceBlob) {
             sourceBlocks.push('FILE SOURCE TIDAK DAPAT DIBACA: ' + artifact.relative_path + ' — ' + String(sourceReadError?.message || 'tidak ditemukan'));
