@@ -618,8 +618,9 @@ async function dispatchBlenderTask(t: Task, emp: Employee, designBrief: string) 
 }
 function isVideoRenderStage(t: Task, emp: Employee, context = ''): boolean {
   const text = (t.title + ' ' + t.instructions).toLowerCase();
-  const executionStage = /render|eksekusi.{0,40}skrip|produksi.{0,30}gerak|produksi video|encoding|encode mp4|kompilasi video|kode produksi|skrip produksi/i.test(text);
-  // Nama lama dipertahankan untuk kompatibilitas, tetapi tahap ini hanya membuat source code.
+  const executionStage = /render|eksekusi.{0,40}skrip|produksi|animasi|blender|encoding|encode mp4|kompilasi video|kode produksi|skrip produksi/i.test(text);
+  // Spesialis produksi menulis source; manajer juga membentuk ZIP final dari brief/serah-terima.
+  if (isVideoSourceTask(t) && emp.idx === 1 && t.stage_order > 0) return true;
   return isVideoSourceTask(t) && executionStage && [6,8].includes(emp.idx);
 }
 function isVideoSourceTask(t: Task): boolean {
