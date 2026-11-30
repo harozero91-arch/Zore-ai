@@ -186,10 +186,17 @@ jobs:
               r"\1.render.fps\2",
               source,
           )
+          # Blender light operators live under bpy.ops.object, not bpy.ops.light.
+          # Normalize this common AI-generated API mistake before executing the script.
+          source, light_ops_fixed = re.subn(
+              r"bpy\.ops\.light\.add\s*\(",
+              "bpy.ops.object.light_add(",
+              source,
+          )
           source, cpu = re.subn(r"""((?:scene|bpy\.context\.scene)\.cycles\.device\s*=\s*)['"]GPU['"]""", r"\1'CPU'", source, flags=re.I)
           compile(source, str(path), "exec")
           path.write_text(source, encoding="utf-8")
-          print(f"Blender compatibility: adaptive_sampling renamed={renamed}; fps properties fixed={fps_fixed}; GPU-to-CPU overrides={cpu}")
+          print(f"Blender compatibility: adaptive_sampling renamed={renamed}; fps properties fixed={fps_fixed}; light operators fixed={light_ops_fixed}; GPU-to-CPU overrides={cpu}")
           PY
           blender --background --python output/production.py 2>&1 | tee output/render.log
           test -n "$(find output/frames -type f -name '*.png' -print -quit)" || {
