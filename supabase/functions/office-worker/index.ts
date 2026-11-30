@@ -312,7 +312,7 @@ function parseOutput(raw: string) {
       root?.files, root?.hasil?.files, root?.result?.files, root?.data?.files,
       root?.output?.files, root?.response?.files
     ];
-    const rawFiles = candidates.find(Array.isArray) ?? [];
+    const rawFiles = candidates.find((value: any) => Array.isArray(value) && value.length > 0) ?? [];
     const files = rawFiles.filter((file: any) =>
       file && typeof file.path === 'string' &&
       (typeof file.content === 'string' || typeof file.content_base64 === 'string')
