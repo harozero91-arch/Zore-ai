@@ -489,13 +489,6 @@ jobs:
           print(f"Encoded {expected} frames to {mp4} and project package {project}")
           PY
 
-      - name: MENGOPTIMALKAN UKURAN MP4 DENGAN HANDBRAKE
-        run: |
-          set -euo pipefail
-          HandBrakeCLI --input output/video.mp4 --output output/video-optimized.mp4 --preset="Fast 1080p30" --optimize
-          test -s output/video-optimized.mp4
-          ffprobe -v error -show_entries format=duration,size -of json output/video-optimized.mp4 > output/optimized-video-report.json
-
       - name: MEMERIKSA VIDEO MP4 DENGAN FFPROBE DAN FULL DECODE
         id: validate
         run: |

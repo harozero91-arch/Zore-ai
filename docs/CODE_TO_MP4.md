@@ -24,3 +24,9 @@ The entrypoint is Python code. Additional source modules, textures, models, font
 - Bundle extraction does not itself create an MP4. The MP4 is only considered complete after rendering, encoding, FFprobe validation, and full decode succeed.
 - The source bundle is retained with project deliverables. Temporary frame directories are runner-local and are not uploaded as separate permanent artifacts.
 - This changes no Supabase schema, production data, storage quota, paid service, or employee/task identity.
+
+## Penyimpanan hasil
+
+- MP4 master yang dihasilkan FFmpeg menjadi satu-satunya file video final yang wajib disimpan.
+- Pembuatan MP4 terkompresi kedua oleh HandBrake dinonaktifkan secara default agar tidak menggandakan penggunaan ruang dan tidak mengubah kualitas master.
+- Preview GIF, storyboard, source bundle, dan laporan QA tetap disimpan sebagai artefak pendukung.
