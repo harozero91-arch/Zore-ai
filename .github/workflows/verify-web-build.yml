@@ -67,5 +67,7 @@ jobs:
         run: deno test --allow-read supabase/functions/office-worker/employee-profile.test.ts
       - name: Test smart file size limits
         run: deno test supabase/functions/_shared/file-limits.test.ts
+      - name: Test resumable Storage uploads
+        run: deno test supabase/functions/_shared/tus-upload.test.ts
       - name: Build website
         run: npm run build
