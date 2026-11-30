@@ -3,7 +3,7 @@ export type RequestSpec = { schema_version:1; original_title:string; original_in
 export type RequestTask = { title:string; instructions:string; handoff_context?:string|null };
 
 function explicitlyRequestsZip(text:string){
-  return /\bzip\b|arsip\s+(?:proyek\s+)?zip|kemas(?:kan)?\s+(?:menjadi|dalam)\s+zip/i.test(text);
+  return /(?:buat(?:kan)?|hasilkan|minta|saya\s+mau|tolong\s+buat|kemas(?:kan)?|simpan)\s+(?:kan\s+)?(?:file\s+)?(?:arsip\s+)?zip\b|\b(?:format|file|arsip)\s+zip\s+(?:yang\s+)?(?:diminta|saya\s+minta|untuk\s+saya)\b|\bzip\s+(?:secara\s+)?eksplisit\s+diminta\b/i.test(text);
 }
 
 export function buildRequestSpec(t: RequestTask): RequestSpec {
