@@ -614,7 +614,16 @@ label("STRATEGY GALLERY", 0, 4.05, 8.5, 4.4);
 [-14.2, 13].forEach(z => box("perimeter-light-" + z, 0, 0, z, 32, 0.045, 0.045, mats.cyan));
 [-16.5, 16.5].forEach(x => box("perimeter-light-" + x, x, 0, 0, 0.045, 0.045, 27, mats.cyan));
 
-engine.runRenderLoop(() => scene.render());
+window.__zoreOffice3DReady = false;
+let firstOfficeFrame = true;
+engine.runRenderLoop(() => {
+  scene.render();
+  if (firstOfficeFrame) {
+    firstOfficeFrame = false;
+    window.__zoreOffice3DReady = true;
+    window.dispatchEvent(new CustomEvent("zore-office-render-ready", { detail: { renderer: "Babylon WebGL", employees: avatarActors.length } }));
+  }
+});
 window.addEventListener("resize", () => engine.resize());
 window.addEventListener("beforeunload", () => { scene.dispose(); engine.dispose(); });
 
