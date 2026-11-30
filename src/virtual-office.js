@@ -260,11 +260,19 @@ function makeEmployeeCharacter(idx, name) {
   const bubble=MeshBuilder.CreatePlane("employee-speech-bubble-"+idx,{width:2.9,height:0.82},scene);
   bubble.parent=root;bubble.position.set(0,2.65,0);bubble.billboardMode=Mesh.BILLBOARDMODE_ALL;
   bubble.material=bubbleMat;bubble.isPickable=false;bubble.setEnabled(false);
-  const actor={index:idx,employeeIdx:idx,name:name||("Karyawan "+(idx+1)),root,body,neck,head,hairCap,mouth,eyes,pupils,brows,arms,legs,accessories,proceduralParts,bubble,bubbleTexture,
+  const stickerTexture=new DynamicTexture("employee-sticker-texture-"+idx,{width:256,height:160},scene,false);
+  stickerTexture.hasAlpha=true;
+  const stickerMaterial=new StandardMaterial("employee-sticker-material-"+idx,scene);
+  stickerMaterial.diffuseTexture=stickerTexture;stickerMaterial.opacityTexture=stickerTexture;
+  stickerMaterial.emissiveColor=new Color3(1,1,1);stickerMaterial.disableLighting=true;stickerMaterial.backFaceCulling=false;
+  const sticker=MeshBuilder.CreatePlane("employee-expression-sticker-"+idx,{width:0.92,height:0.58},scene);
+  sticker.parent=root;sticker.position.set(0,3.35,0);sticker.billboardMode=Mesh.BILLBOARDMODE_ALL;
+  sticker.material=stickerMaterial;sticker.isPickable=false;sticker.setEnabled(false);
+  const actor={index:idx,employeeIdx:idx,name:name||("Karyawan "+(idx+1)),root,body,neck,head,hairCap,mouth,eyes,pupils,brows,arms,legs,accessories,proceduralParts,bubble,bubbleTexture,sticker,stickerTexture,
     phase:idx*0.83,status:"available",taskTitle:"",emotion:"senang",moodSince:performance.now(),activity:"idle",
     profile:getEmployee("office-employee-"+idx),personality:getEmployeePersonality("office-employee-"+idx),
-    target:null,walkNode:(idx*2)%safeWalkNodes.length,conversation:null,conversationUntil:0,
-    speed:1.05+((idx%3)*0.08),baseX:root.position.x,baseZ:root.position.z};
+    target:null,walkNode:(idx*2)%safeWalkNodes.length,conversation:null,conversationUntil:0,nextAutonomyAt:performance.now()+1500+idx*620,
+    stickerUntil:0,speed:1.05+((idx%3)*0.08),baseX:root.position.x,baseZ:root.position.z};
   body.metadata={employeeActor:actor};body.isPickable=true;body.actionManager=new ActionManager(scene);
   body.actionManager.registerAction(new ExecuteCodeAction(ActionManager.OnPickTrigger,()=>showEmployee(actor)));
   head.metadata={employeeActor:actor};head.isPickable=true;head.actionManager=new ActionManager(scene);
@@ -490,10 +498,30 @@ const MOOD_PRESENTATION = {
   bangga:{brow:0.00,mouth:0.40,head:0.02,gesture:0.24},
   lelah:{brow:-0.12,mouth:0.08,head:-0.12,gesture:0.00}
 };
+const EMOTION_STICKERS={
+  senang:"😊",ramah:"🤗",fokus:"🧐",serius:"💼",frustrasi:"😤",prihatin:"🥺",
+  sedih:"😢",kecewa:"😕",bingung:"🤔",penasaran:"✨",antusias:"🤩",bangga:"🏆",lelah:"😴"
+};
+function setActorSticker(actor,emotion){
+  if(!actor?.stickerTexture||!actor?.sticker)return;
+  const ctx=actor.stickerTexture.getContext();
+  ctx.clearRect(0,0,256,160);
+  ctx.fillStyle="rgba(255,255,255,0.96)";
+  ctx.strokeStyle="#42c8ed";ctx.lineWidth=8;
+  ctx.beginPath();ctx.roundRect(9,9,238,142,42);ctx.fill();ctx.stroke();
+  ctx.font="104px Arial";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText(EMOTION_STICKERS[emotion]||"😊",128,79);
+  actor.stickerTexture.update();
+  actor.sticker.setEnabled(true);
+  actor.stickerUntil=performance.now()+2600;
+}
 function setActorEmotion(actor,emotion){
   if(!actor)return;
-  actor.emotion=MOOD_PRESENTATION[emotion]?emotion:"senang";
+  const next=MOOD_PRESENTATION[emotion]?emotion:"senang";
+  const changed=actor.emotion!==next;
+  actor.emotion=next;
   actor.moodSince=performance.now();
+  if(changed)setActorSticker(actor,next);
 }
 function showEmployee(actor){
   if(!officeInfoPanel)return;
@@ -510,10 +538,22 @@ function chooseWalkTarget(actor){
   actor.activity="walking";
 }
 const socialLines=[
-  ["Ada perkembangan baru untuk proyek kita?","Saya sedang menyelesaikan bagian saya. Kita bisa tinjau bersama."],
-  ["Boleh minta pendapatmu?","Tentu. Coba tunjukkan ide yang sedang kamu kerjakan."],
-  ["Bagaimana kalau kita coba pendekatan berbeda?","Ide bagus. Saya akan bantu mengevaluasinya."],
-  ["Terima kasih sudah membantu.","Sama-sama. Kerja tim membuat hasil lebih baik."]
+  ["Aku menemukan ide baru untuk proyek ini.","Ceritakan. Kita uji apakah bisa dibuat lebih sederhana."],
+  ["Bagian coding-ku sudah jalan, tapi tampilannya masih kaku.","Aku bisa bantu cari pendekatan visual yang lebih menarik."],
+  ["Bagaimana kalau kita pecah tugas ini menjadi beberapa tahap?","Setuju. Itu akan memudahkan pemeriksaan setiap hasil."],
+  ["Aku melihat ada detail kecil yang belum konsisten.","Bagus kamu menyadarinya. Mari kita rapikan sebelum lanjut."],
+  ["Menurutmu konsep warna ini sudah cocok?","Coba bandingkan dua versi, lalu pilih yang paling mudah dibaca."],
+  ["Storyboard ini butuh adegan pembuka yang lebih kuat.","Kita mulai dengan konflik visual agar penonton langsung tertarik."],
+  ["Aku punya referensi baru untuk desain karakter.","Menarik! Pastikan bentuknya tetap sesuai kebutuhan proyek."],
+  ["Hasil pengujian menemukan satu masalah.","Catat langkah untuk mengulanginya, lalu kita perbaiki sumbernya."],
+  ["Bagaimana cara membuat animasinya terasa lebih alami?","Perhatikan timing, jeda, dan perpindahan geraknya."],
+  ["Aku ingin mencoba solusi yang lebih ringan untuk ponsel.","Ide bagus. Performa tetap penting untuk pengguna mobile."],
+  ["Ada dua opsi untuk menyelesaikan tugas ini.","Tunjukkan kelebihan dan risikonya, lalu kita pilih bersama."],
+  ["Aku sudah merapikan struktur file sumber.","Terima kasih. Nama file yang jelas akan membantu tim berikutnya."],
+  ["Sepertinya ide awal kita masih bisa dikembangkan.","Jangan takut bereksperimen, selama tujuan tugas tetap terjaga."],
+  ["Bisa bantu periksa hasil kerjaku?","Tentu. Aku akan cek fungsi, kerapian, dan konsistensinya."],
+  ["Kita belum mendapat hasil yang sesuai harapan.","Tidak apa-apa. Kita pelajari penyebabnya dan coba pendekatan lain."],
+  ["Apa prioritas kita setelah ini?","Selesaikan bagian terpenting dulu, lalu lakukan pemeriksaan akhir."]
 ];
 let nextSocialAt=performance.now()+6500;
 let activePair=null;
@@ -524,7 +564,7 @@ function beginConversation(a,b){
   a.activity="walking to colleague"; b.activity="walking to colleague";
   a.target=b.root.position.add(new Vector3(-0.72,0,0));
   b.target=a.root.position.add(new Vector3(0.72,0,0));
-  pendingPair={a,b,lines:socialLines[(a.index+b.index)%socialLines.length]};
+  let lineIndex=Math.floor(Math.random()*socialLines.length);\n  if(socialLines.length>1&&lineIndex===lastSocialLine)lineIndex=(lineIndex+1+Math.floor(Math.random()*(socialLines.length-1)))%socialLines.length;\n  lastSocialLine=lineIndex;\n  pendingPair={a,b,lines:socialLines[lineIndex]};
 }
 function endConversation(){
   if(!activePair)return;
@@ -596,7 +636,7 @@ function updateLivingEmployees(dt,now){
       const idleGesture=Math.sin(now*0.0025+actor.phase)*mood.gesture;
       actor.arms[0].rotation.z=-0.24+idleGesture;
       actor.arms[1].rotation.z=0.24-idleGesture;
-      if(Math.random()<0.0015) chooseWalkTarget(actor);
+      if(now>actor.nextAutonomyAt) chooseWalkTarget(actor);
     }
   }
 }
