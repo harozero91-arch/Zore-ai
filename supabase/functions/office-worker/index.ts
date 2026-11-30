@@ -705,6 +705,28 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
         }).filter(Boolean).join('\\n\\n');
       }
       if (!previous) throw new Error('Hasil karyawan sebelumnya belum tersedia untuk serah-terima');
+      // Load the actual source files from the direct dependency so the next specialist/QA
+      // reads the real SVG/JSON/code, not only the short task summary or excerpt.
+      if (t.depends_on_task_id) {
+        const { data: dependencyArtifacts, error: dependencyArtifactError } = await db.from('office_task_artifacts')
+          .select('relative_path,storage_path,content_type,size_bytes')
+          .eq('task_id', t.depends_on_task_id).order('relative_path');
+        if (dependencyArtifactError) throw dependencyArtifactError;
+        const sourceBlocks: string[] = [];
+        for (const artifact of (dependencyArtifacts ?? []) as any[]) {
+          const mime = String(artifact.content_type || '');
+          if (!/^(text\\/|image\\/svg\\+xml|application\\/json|application\\/xml)/i.test(mime) || Number(artifact.size_bytes || 0) > 100000) continue;
+          const { data: sourceBlob, error: sourceReadError } = await db.storage.from('zore-work-results').download(artifact.storage_path);
+          if (sourceReadError || !sourceBlob) {
+            sourceBlocks.push('FILE SOURCE TIDAK DAPAT DIBACA: ' + artifact.relative_path + ' — ' + String(sourceReadError?.message || 'tidak ditemukan'));
+            continue;
+          }
+          const sourceText = await sourceBlob.text();
+          if (sourceText.trim()) sourceBlocks.push('SOURCE FILE LENGKAP: ' + artifact.relative_path + '\\n' + sourceText.slice(0, 12000));
+        }
+        if (sourceBlocks.length) previous = 'SOURCE DARI TAHAP DEPENDENSI LANGSUNG — BACA ISI ASLI, JANGAN HANYA RINGKASANNYA:\\n\\n' +
+          sourceBlocks.join('\\n\\n') + '\\n\\nRINGKASAN DAN LAPORAN TAHAP SEBELUMNYA:\\n' + previous;
+      }
     }
     if (emp.ai_enabled === false) throw new Error(`Profil Gemini untuk ${emp.name} sedang dinonaktifkan`);
     const toolAssist = toolAssistFor(emp, t.title, t.instructions);
@@ -743,7 +765,10 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
       : expectsSourceFiles
         ? `\n\nKONTRAK SOURCE CODE WAJIB: Field files harus berisi SEMUA file source yang diminta, masing-masing dengan path relatif, content penuh dari baris pertama sampai terakhir, dan content_type yang benar. DILARANG excerpt, potongan, placeholder, TODO pengganti implementasi, pseudocode, ringkasan, atau tautan. Cocokkan seluruh nama file yang diminta di brief. Isi files adalah file nyata yang akan disimpan/diunduh; field hasil dan laporan tidak menggantikan files. Jika tidak mampu menyelesaikan semua file, status technical_report wajib partial/blocked dan sebutkan kekurangan. Jangan mengaku file lengkap bila isi tidak lengkap. Balas JSON valid dengan files:[{path,content,content_type}].`
         : "";
-    const enrichedPrompt = prompt + freeResearchContext + technicalReportInstructions + sourceFileContract;
+    const bimaDesignGuidance = characterDesignTask
+      ? '\\n\\nINSTRUKSI KHUSUS BIMA: serahkan dua file lengkap pada files[]: bima_character_sheet.svg dan bima_character_spec.json. SVG harus benar-benar berisi gambar vektor editable, bukan placeholder teks; JSON harus valid. Baca storyboard source dari tahap dependensi langsung dan pertahankan kontinuitas karakter. Cantumkan Putri Anindya sebagai penerima audit visual berikutnya.'
+      : '';
+    const enrichedPrompt = prompt + freeResearchContext + technicalReportInstructions + sourceFileContract + bimaDesignGuidance;
     const rawOutput = await askGemini(system, enrichedPrompt, emp, useGoogleResearch, t);
     const out = parseOutput(rawOutput);
     if (scriptCreative && out.hasil.trim().length < 1000) {
