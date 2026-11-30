@@ -275,7 +275,7 @@ async function startPipeline(t: Task, manager: Employee, staff: Employee[], work
   const managerContent = `RINGKASAN RENCANA: ${plan.summary}\n\nALUR SERAH-TERIMA:\n${plan.stages.map((s: any, i: number) => `${i + 1}. ${staff.find(e => e.idx === s.employee_idx)?.name ?? 'Karyawan'} — ${s.title}: ${s.instructions}`).join('\n')}\n\nTugas sudah dibagi. Setiap tahap baru akan dimulai setelah tahap sebelumnya menyerahkan hasil.`;
   const { data: chainId, error } = await db.rpc('office_start_task_chain', {
     p_task: t.id, p_worker: workerId, p_plan: plan.stages,
-    p_manager_content: managerContent, p_model: manager.ai_model || MODEL,
+    p_manager_content: managerContent, p_model: String(manager.ai_model),
   });
   if (error) throw new Error(error.message);
   const serializedSpec = JSON.stringify(requestSpec);
@@ -326,10 +326,10 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
       throw new Error('MIME file tidak cocok dengan ekstensi .' + extension + ': ' + suppliedType + '. Gunakan ' + canonicalType + '.');
     }
     const path = t.owner_id + '/' + t.id + '/v' + version + '/files/' + relative;
-    const blob = new Blob([bytes], { type: contentType });
+    const blob = new Blob([new Uint8Array(bytes).buffer], { type: contentType });
     const { error: uploadError } = await db.storage.from('zore-work-results').upload(path, blob, { contentType, upsert: true });
     if (uploadError) throw uploadError;
-    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes).buffer);
     const sha256 = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2,'0')).join('');
     const record = { owner_id:t.owner_id, task_id:t.id, result_id:resultId, version, relative_path:relative,
       file_name:parts[parts.length-1], content_type:contentType, storage_path:path, size_bytes:bytes.length, sha256 };
@@ -941,12 +941,12 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
       throw new Error('Karyawan tidak menyerahkan file source code. Tugas coding tidak boleh diselesaikan hanya dengan laporan teks.');
     }
     const { data: ok, error } = await db.rpc('office_complete_task', {
-      p_task: t.id, p_worker: workerId, p_content: out.hasil, p_model: emp.ai_model || MODEL,
+      p_task: t.id, p_worker: workerId, p_content: out.hasil, p_model: String(emp.ai_model),
       p_report: out.laporan, p_issues: out.kendala, p_requires_build: isVideoRenderStage(t, emp, previous) || (codeTask && Array.isArray(out.files) && out.files.length > 0),
     });
     if (error) throw new Error(error.message);
     // Persist each completed deliverable as a real downloadable Markdown artifact.
-    let artifact: { path: string; file_name: string } | null = null;
+    let artifact: { path: string; file_name: string; [key: string]: unknown } | null = null;
     let artifactError: string | null = null;
     if (ok === true) {
       try {
@@ -1012,7 +1012,7 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
           issues: Array.isArray(suppliedReport.issues) ? suppliedReport.issues.slice(0,20) : (out.kendala || []).map((issue:string)=>({issue,severity:'medium',resolution:'Belum dinyatakan'})),
           handoff: suppliedReport.handoff && typeof suppliedReport.handoff === 'object' ? suppliedReport.handoff : {next_employee:'Manajer Kreatif / karyawan tahap berikutnya',next_action:'Baca hasil, laporan teknis, dan berkas sumber sebelum melanjutkan.',warnings:['Laporan teknis AI perlu diverifikasi terhadap bukti nyata.']},
           confidence: ['high','medium','low'].includes(String(suppliedReport.confidence)) ? suppliedReport.confidence : 'low',
-          provenance: { generated_at:new Date().toISOString(), model:emp.ai_model || MODEL, code_files_attached:(out.files||[]).length, report_origin:suppliedReport.schema_version || 'fallback-normalized' }
+          provenance: { generated_at:new Date().toISOString(), model:String(emp.ai_model), code_files_attached:(out.files||[]).length, report_origin:suppliedReport.schema_version || 'fallback-normalized' }
         };
         const technicalWrite = await db.from('office_reports').insert({
           owner_id:t.owner_id, task_id:t.id, employee_idx:t.employee_idx, kind:'technical',
@@ -1109,9 +1109,9 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
           const relativePath = 'hasil/' + fileName;
           const path = `${t.owner_id}/${t.id}/v${version}/${relativePath}`;
           const blob = primary
-            ? new Blob([primary.data], { type: primary.content_type })
+            ? new Blob([new Uint8Array(primary.data).buffer], { type: primary.content_type })
             : videoProduct
-              ? new Blob([videoProduct.bytes], { type: 'video/mp4' })
+              ? new Blob([new Uint8Array(videoProduct.bytes).buffer], { type: 'video/mp4' })
               : new Blob([detected.content], { type: detected.contentType });
           const { error: uploadError } = await db.storage.from('zore-work-results').upload(path, blob, { contentType: detected.contentType, upsert: true });
           if (uploadError) throw new Error('Gagal menyimpan file utama: ' + uploadError.message);
