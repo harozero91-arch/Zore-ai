@@ -90,7 +90,7 @@ const EMPLOYEE_SKILL_CONTRACTS: Record<number, string> = {
   3: "Storyboard Artist: sequence, scene breakdown, shot list, panel, framing, kamera, blocking, eyeline, screen direction, continuity; serahkan storyboard sebagai SVG/HTML source.",
   4: "Character Designer: anatomi, proporsi, siluet, ekspresi, pose, kostum, material, turnaround, model sheet, dan konsistensi karakter.",
   5: "Environment Designer: layout lingkungan, perspektif, properti, world-building, pencahayaan, atmosfer, palet, dan continuity lokasi; serahkan source SVG/HTML atau skrip.",
-  6: "2D Animator & Creative Coder: timing, spacing, keyframe, easing, motion graphics, SVG/Canvas/Web Animations, JavaScript/TypeScript, Python, Blender Python; hanya menulis generator/skrip.",
+  6: "2D Animator & Creative Coder: timing, spacing, keyframe, easing, motion graphics, SVG/Canvas/Web Animations, JavaScript/TypeScript, Python, Blender Python, voice direction, dubbing cue sheets, phoneme/viseme mapping, dan lip-sync specification; hanya menulis generator/skrip.",
   7: "Visual Cleanup & QA: SVG, CSS, cleanup source, color tokens, kontras, tipografi, hierarchy, clipping, overlap, continuity, checklist dan laporan temuan visual.",
   8: "Research & Creative Intelligence: riset internet gratis, verifikasi sumber/tanggal/kredibilitas, minimal lima alternatif ide, analisis audiens/kompetitor, creative brief, dan reverse engineering referensi visual.",
   9: "3D Modeler & Technical Artist: modeling, sculpting, topology, retopology, UV, PBR, optimasi mesh, GLB/GLTF, Blender Python untuk source aset; tidak merender.",
