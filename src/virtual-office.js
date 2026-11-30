@@ -282,6 +282,64 @@ function resolveGlbAnimation(groups, action) {
   const pattern = patterns[action] || patterns.Idle;
   return groups.find(group => pattern.test(group.name)) || (action === "Idle" ? groups[0] : null);
 }
+const EMPLOYEE_VISUAL_ACCENTS = [
+  { color:"#36c5d8", kind:"headset" }, { color:"#d9a441", kind:"glasses" },
+  { color:"#a77be8", kind:"beret" }, { color:"#55b88b", kind:"tie" },
+  { color:"#e17b69", kind:"headset" }, { color:"#6d9ee8", kind:"glasses" },
+  { color:"#d6b65b", kind:"beret" }, { color:"#4db6ac", kind:"tie" },
+  { color:"#d887b5", kind:"headset" }, { color:"#83a7d8", kind:"glasses" },
+  { color:"#c78b54", kind:"beret" }, { color:"#72bd79", kind:"tie" }
+];
+
+function addEmployeeVisualAccent(actor,index,meshes,modelRoot){
+  modelRoot.computeWorldMatrix(true);
+  const inverse=modelRoot.getWorldMatrix().clone().invert();
+  const points=[];
+  for(const mesh of meshes){
+    const vectors=mesh.getBoundingInfo?.().boundingBox?.vectorsWorld||[];
+    for(const point of vectors)points.push(Vector3.TransformCoordinates(point,inverse));
+  }
+  if(points.length<8)return;
+  const min=new Vector3(Math.min(...points.map(p=>p.x)),Math.min(...points.map(p=>p.y)),Math.min(...points.map(p=>p.z)));
+  const max=new Vector3(Math.max(...points.map(p=>p.x)),Math.max(...points.map(p=>p.y)),Math.max(...points.map(p=>p.z)));
+  const height=max.y-min.y,width=max.x-min.x,depth=max.z-min.z;
+  if(!Number.isFinite(height)||height<=0.2||width<=0||depth<=0)return;
+  const centerX=(min.x+max.x)/2;
+  const accent=EMPLOYEE_VISUAL_ACCENTS[index%EMPLOYEE_VISUAL_ACCENTS.length];
+  const material=lifeMat("glb-accent-"+index,accent.color,true);
+  const make=mesh=>{mesh.parent=modelRoot;mesh.material=material;mesh.isPickable=false;return mesh;};
+  const chestY=min.y+height*0.57,frontZ=min.z-depth*0.025;
+  const badge=make(MeshBuilder.CreateBox("glb-role-badge-"+index,{
+    width:Math.max(0.07,width*0.10),height:height*0.075,depth:Math.max(0.025,depth*0.025)
+  },scene));
+  badge.position.set(centerX-width*0.18,chestY,frontZ);
+  if(accent.kind==="headset"){
+    const earSize=Math.max(0.055,width*0.055);
+    for(const side of [-1,1]){
+      const ear=make(MeshBuilder.CreateSphere("glb-headset-"+index+"-"+side,{diameter:earSize*2,segments:12},scene));
+      ear.position.set(centerX+side*width*0.34,min.y+height*0.82,(min.z+max.z)/2);
+    }
+  }else if(accent.kind==="glasses"){
+    const y=min.y+height*0.82;
+    for(const side of [-1,1]){
+      const lens=make(MeshBuilder.CreateTorus("glb-glasses-"+index+"-"+side,{
+        diameter:Math.max(0.08,width*0.17),thickness:Math.max(0.012,width*0.012),tessellation:16
+      },scene));
+      lens.position.set(centerX+side*width*0.105,y,frontZ-depth*0.02);
+    }
+  }else if(accent.kind==="beret"){
+    const hat=make(MeshBuilder.CreateSphere("glb-beret-"+index,{diameter:Math.max(0.13,width*0.42),segments:16},scene));
+    hat.scaling.set(1.15,0.30,0.9);
+    hat.position.set(centerX,min.y+height*0.985,(min.z+max.z)/2);
+  }else{
+    const tie=make(MeshBuilder.CreateBox("glb-tie-"+index,{
+      width:Math.max(0.035,width*0.055),height:height*0.19,depth:Math.max(0.025,depth*0.03)
+    },scene));
+    tie.position.set(centerX,chestY-height*0.08,frontZ-depth*0.03);
+  }
+  actor.visualAccent=accent.kind;
+}
+
 async function loadBlenderEmployeeModels(){
   const results=await Promise.allSettled(avatarActors.map(async(actor,index)=>{
     const file="employee-"+String(index+1).padStart(2,"0")+".glb";
@@ -298,6 +356,7 @@ async function loadBlenderEmployeeModels(){
       if(part)part.setEnabled(false);
     }
     actor.modelRoot=modelRoot;
+    addEmployeeVisualAccent(actor,index,renderableMeshes,modelRoot);
     actor.glbAnimations=imported.animationGroups||[];
     actor.glbSkeletons=imported.skeletons||[];
     actor.glbAsset=file;
