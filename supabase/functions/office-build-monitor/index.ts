@@ -1,4 +1,5 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { assertArtifactSize, assertArtifactBatchSize } from '../_shared/file-limits.ts';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -28,6 +29,7 @@ async function importVideoProductionArtifacts(build: any, run: any) {
     { path:'audio.wav', type:'audio/wav', optional:true },
   ];
   const files: any[] = [];
+  let totalBytes = 0;
   for (const spec of specs) {
     const response = await fetch(base + spec.path, {
       headers: { Authorization: 'Bearer ' + githubToken, Accept: 'application/vnd.github.raw' },
@@ -35,8 +37,12 @@ async function importVideoProductionArtifacts(build: any, run: any) {
     });
     if (!response.ok && spec.optional && response.status === 404) continue;
     if (!response.ok) throw new Error('File hasil ' + spec.path + ' tidak dapat diambil dari branch (' + response.status + ').');
+    const declaredLength = Number(response.headers.get('content-length') || 0);
+    if (declaredLength > 0) assertArtifactSize(spec.path, spec.type, declaredLength);
     const bytes = new Uint8Array(await response.arrayBuffer());
-    if (!bytes.length) throw new Error('File hasil ' + spec.path + ' kosong.');
+    assertArtifactSize(spec.path, spec.type, bytes.length);
+    totalBytes += bytes.length;
+    assertArtifactBatchSize(totalBytes);
     files.push({ ...spec, bytes });
   }
   const video = files.find(x => x.path === 'video.mp4');

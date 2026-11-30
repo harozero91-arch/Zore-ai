@@ -61,5 +61,7 @@ jobs:
         run: deno check --node-modules-dir=auto supabase/functions/office-worker/index.ts
       - name: Test employee AI profile validation
         run: deno test --allow-read supabase/functions/office-worker/employee-profile.test.ts
+      - name: Test smart file size limits
+        run: deno test supabase/functions/_shared/file-limits.test.ts
       - name: Build website
         run: npm run build

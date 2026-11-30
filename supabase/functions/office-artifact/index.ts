@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import JSZip from 'npm:jszip@3.10.1';
+import { assertArtifactSize } from '../_shared/file-limits.ts';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -108,6 +109,9 @@ Deno.serve(async (req: Request) => {
 
     let zipFile: any = null;
     if (body.create_zip === true) {
+      const zipCandidates = (rows || []).filter((row: any) => row.storage_path.startsWith(ownerId + '/' + taskId + '/') && row.storage_path !== result.storage_path && !String(row.relative_path).startsWith('exports/'));
+      const sourceBytes = zipCandidates.reduce((sum: number, row: any) => sum + Number(row.size_bytes || 0), 0);
+      assertArtifactSize('hasil-lengkap-v' + version + '.zip', 'application/zip', sourceBytes);
       const zip = new JSZip();
       const included = new Set<string>();
       for (const row of rows || []) {
@@ -121,6 +125,7 @@ Deno.serve(async (req: Request) => {
       const zipBytes = await zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE', compressionOptions: { level: 6 } });
       if (zipBytes.length < 22 || zipBytes[0] !== 80 || zipBytes[1] !== 75) throw new Error('ZIP arsip pendukung kosong atau tidak valid.');
       const zipName = 'hasil-lengkap-v' + version + '.zip';
+      assertArtifactSize(zipName, 'application/zip', zipBytes.length);
       const zipPath = ownerId + '/' + taskId + '/v' + version + '/exports/' + zipName;
       const { error: zipUploadError } = await admin.storage.from('zore-work-results').upload(zipPath, new Blob([zipBytes], { type: 'application/zip' }), { contentType: 'application/zip', upsert: true });
       if (zipUploadError) throw zipUploadError;

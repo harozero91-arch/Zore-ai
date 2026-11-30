@@ -3,6 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildRequestSpec, requestSpecFor, classifyRequestedOutput } from './output-contract.ts';
 import { buildPrimaryProduct } from './final-product.ts';
 import { requireAiProfile } from './employee-profile.ts';
+import { assertArtifactSize, assertArtifactBatchSize, assertBuildManifestBatchSize, assertStorageObjectSize, estimateBase64Bytes } from '../_shared/file-limits.ts';
 const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim() ?? '';
 const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim() ?? '';
 if (!supabaseUrl || !serviceRoleKey) {
@@ -323,15 +324,15 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
     let bytes: Uint8Array;
     let content = '';
     if (typeof file.content_base64 === 'string') {
-      const binary = atob(file.content_base64);
+      const estimated = estimateBase64Bytes(file.content_base64);
+      assertArtifactSize(relative, String(file.content_type || ''), estimated);
+      const binary = atob(file.content_base64.replace(/^data:[^,]*;base64,/i, '').replace(/\s+/g, ''));
       bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
     } else {
       content = String(file.content ?? '');
       bytes = new TextEncoder().encode(content);
     }
-    if (!bytes.length || bytes.length > 512000) throw new Error('File kosong atau melebihi 512 KB: ' + relative);
-    total += bytes.length;
-    if (total > 3000000) throw new Error('Total file hasil melebihi 3 MB.');
+    if (!bytes.length) throw new Error('File kosong: ' + relative);
     const extension = relative.split('.').pop()?.toLowerCase() ?? '';
     const allowedTypes: Record<string,string> = {
       html:'text/html',htm:'text/html',css:'text/css',js:'text/javascript',mjs:'text/javascript',
@@ -346,6 +347,9 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
     const suppliedType = String(file.content_type || '').split(';')[0].trim().toLowerCase();
     const canonicalType = allowedTypes[extension];
     const contentType = String(canonicalType || suppliedType || 'application/octet-stream').slice(0,120);
+    assertArtifactSize(relative, contentType, bytes.length);
+    total += bytes.length;
+    assertBuildManifestBatchSize(total);
     if (suppliedType && canonicalType && suppliedType !== canonicalType) {
       throw new Error('MIME file tidak cocok dengan ekstensi .' + extension + ': ' + suppliedType + '. Gunakan ' + canonicalType + '.');
     }
@@ -363,6 +367,7 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
   }
   const manifestPath = t.owner_id + '/' + t.id + '/v' + version + '/build-manifest.json';
   const manifest = JSON.stringify({ task_id:t.id, version, employee:emp.name + ' — ' + emp.role, files:clean });
+  assertStorageObjectSize('build-manifest.json', new TextEncoder().encode(manifest).length);
   const { error: manifestError } = await db.storage.from('zore-work-results').upload(manifestPath, new Blob([manifest], {type:'application/json'}), {contentType:'application/json',upsert:true});
   if (manifestError) throw manifestError;
   const { data: signed, error: signedError } = await db.storage.from('zore-work-results').createSignedUrl(manifestPath, 3600);
@@ -438,6 +443,7 @@ async function collectVerifiedTeamVideo(t: Task) {
   const { data: blob, error: blobError } = await db.storage.from('zore-work-results').download(source.storage_path);
   if (blobError||!blob||blob.size<1024) throw new Error('File MP4 sumber tidak ditemukan atau kosong pada Supabase Storage.');
   const bytes=new Uint8Array(await blob.arrayBuffer());
+  assertArtifactSize(source.file_name || 'video.mp4', 'video/mp4', bytes.length);
   if (String.fromCharCode(...bytes.slice(4,8))!=='ftyp') throw new Error('Signature file produk utama bukan MP4 yang valid.');
   const sourceStage=(stages||[]).find((x:any)=>x.id===source.task_id);
   const sourceResultIds=(results||[]).map((x:any)=>x.id);
@@ -456,13 +462,14 @@ async function persistSupportingFiles(t:Task,version:number,resultId:string,file
   for (const file of files) {
     const relative=String(file.path||'').replace(/\\/g,'/').replace(/^\/+/,'');
     if(!relative||relative.split('/').some((part:string)=>!part||part==='.'||part==='..'))throw new Error('Path file pendukung tidak aman: '+file.path);
+    const contentType=String(file.content_type||'application/octet-stream');
+    if(typeof file.content_base64==='string')assertArtifactSize(relative,contentType,estimateBase64Bytes(file.content_base64));
     const bytes=typeof file.content_base64==='string'
       ? Uint8Array.from(atob(file.content_base64.replace(/^data:[^,]*;base64,/i,'').replace(/\s+/g,'')),c=>c.charCodeAt(0))
       : new TextEncoder().encode(String(file.content??''));
-    if(!bytes.length||bytes.length>524288)throw new Error('File pendukung kosong atau melebihi 512 KB: '+relative);
+    assertArtifactSize(relative,contentType,bytes.length);
     total+=bytes.length;
-    if(total>3145728)throw new Error('Total file pendukung melebihi 3 MB.');
-    const contentType=String(file.content_type||'application/octet-stream');
+    assertArtifactBatchSize(total);
     const storedPath=t.owner_id+'/'+t.id+'/v'+version+'/team/employee-'+t.employee_idx+'/'+relative;
     const {error:uploadError}=await db.storage.from('zore-work-results').upload(storedPath,new Blob([bytes],{type:contentType}),{contentType,upsert:true});
     if(uploadError)throw new Error('Gagal menyimpan file pendukung '+relative+': '+uploadError.message);
@@ -490,6 +497,7 @@ async function copyTeamSupportArtifacts(t:Task,version:number,resultId:string,it
     const relative=prefix+String(item.relative_path||item.file_name).replace(/^\/+/, '');
     const destination=t.owner_id+'/'+t.id+'/v'+version+'/'+relative;
     const bytes=new Uint8Array(await blob.arrayBuffer());
+    assertArtifactSize(item.file_name || item.relative_path, item.content_type || 'application/octet-stream', bytes.length);
     const { error: uploadError }=await db.storage.from('zore-work-results').upload(destination,new Blob([bytes],{type:item.content_type||'application/octet-stream'}),{contentType:item.content_type||'application/octet-stream',upsert:true});
     if(uploadError)throw new Error('Gagal menggabungkan arsip tim '+item.file_name+': '+uploadError.message);
     const { data: check,error: checkError}=await db.storage.from('zore-work-results').download(destination);
@@ -1137,6 +1145,7 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
             : videoProduct
               ? new Blob([new Uint8Array(videoProduct.bytes).buffer as ArrayBuffer], { type: 'video/mp4' })
               : new Blob([detected.content], { type: detected.contentType });
+          assertArtifactSize(fileName, detected.contentType, blob.size);
           const { error: uploadError } = await db.storage.from('zore-work-results').upload(path, blob, { contentType: detected.contentType, upsert: true });
           if (uploadError) throw new Error('Gagal menyimpan file utama: ' + uploadError.message);
           const { data: storedBlob, error: verifyError } = await db.storage.from('zore-work-results').download(path);
