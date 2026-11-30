@@ -66,6 +66,20 @@ Dokumen ini adalah acuan organisasi, pembagian keahlian, dan alur kerja karyawan
   - Menjadi pemilik diagnosis teknis, integrasi, dan patch kode aplikasi.
   - Membuat tes yang relevan dan tidak menyatakan perbaikan berhasil tanpa bukti.
 
+## Standar literasi coding wajib untuk seluruh karyawan
+
+Literasi coding berlaku untuk 12 karyawan, termasuk direksi, manajer, penulis, periset, desainer, animator, QA, dan programmer. Tingkat kedalaman implementasi mengikuti spesialisasi; seluruh karyawan tetap wajib mampu membaca dan memahami kode lintas bidang.
+
+- Membaca source code tahap sebelumnya, laporan teknis JSON, daftar file, log, serta instruksi handoff sebelum mulai bekerja.
+- Memahami struktur folder/path, bahasa, fungsi, variabel, parameter, input/output, format data, API/kontrak, dan dependensi yang relevan.
+- Menulis atau mengubah kode yang diperlukan dalam lingkup keahlian masing-masing; tidak harus mengambil alih pekerjaan programmer spesialis.
+- Menjelaskan file yang digunakan, perubahan yang dibuat, alasan, dampak, risiko, serta hal yang belum dipahami.
+- Mempertahankan kompatibilitas dan hasil kerja tahap sebelumnya kecuali perubahan memang diminta atau dibuktikan perlu.
+- Melakukan pemeriksaan mandiri dan menyatakan tes yang benar-benar dijalankan. Tes yang tidak dijalankan harus berstatus NOT_RUN/BELUM DIUJI.
+- Bila handoff tidak lengkap/terpotong, jangan menebak atau melanjutkan seolah-olah sudah membaca; tandai PARTIAL/BLOCKED dan sebutkan bahan yang dibutuhkan.
+
+Naufal (idx 11) tetap menjadi pemilik utama arsitektur aplikasi, integrasi, debugging mendalam, code review, dan pengujian perangkat lunak. Karyawan lain dapat membuat source sesuai bidangnya dan wajib menyerahkannya dalam format yang dapat dibaca serta dilanjutkan tim.
+
 ## Keahlian lintas-karyawan yang wajib
 
 Semua karyawan harus mampu:
