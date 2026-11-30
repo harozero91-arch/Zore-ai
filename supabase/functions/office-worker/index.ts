@@ -802,7 +802,18 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
         ? `\n\nKONTRAK SOURCE CODE WAJIB: Field files harus berisi SEMUA file source yang diminta, masing-masing dengan path relatif, content penuh dari baris pertama sampai terakhir, dan content_type yang benar. DILARANG excerpt, potongan, placeholder, TODO pengganti implementasi, pseudocode, ringkasan, atau tautan. Cocokkan seluruh nama file yang diminta di brief. Isi files adalah file nyata yang akan disimpan/diunduh; field hasil dan laporan tidak menggantikan files. Jika tidak mampu menyelesaikan semua file, status technical_report wajib partial/blocked dan sebutkan kekurangan. Jangan mengaku file lengkap bila isi tidak lengkap. Balas JSON valid dengan files:[{path,content,content_type}].`
         : "";
     const bimaDesignGuidance = characterDesignTask
-      ? '\\n\\nINSTRUKSI KHUSUS BIMA: serahkan dua file lengkap pada files[]: bima_character_sheet.svg dan bima_character_spec.json. SVG harus benar-benar berisi gambar vektor editable, bukan placeholder teks; JSON harus valid. Baca storyboard source dari tahap dependensi langsung dan pertahankan kontinuitas karakter. Cantumkan Putri Anindya sebagai penerima audit visual berikutnya.'
+      ? `\n\nINSTRUKSI KHUSUS BIMA — KONTRAK JSON WAJIB (gunakan nama key dan tipe persis):
+Serahkan bima_character_sheet.svg dan bima_character_spec.json melalui files[].content lengkap.
+Isi JSON harus berupa satu object dengan struktur berikut, jangan mengganti nama key, jangan menghilangkan field, dan jangan menaruh field wajib hanya di laporan:
+{
+  "character_name": "Nama karakter",
+  "proportions": { "height": "tinggi relatif", "head_to_body_ratio": "rasio kepala/tubuh", "body_build": "bentuk tubuh" },
+  "color_palette": { "primary": "#hex", "secondary": "#hex", "accent": "#hex" },
+  "costume": { "main_outfit": "deskripsi pakaian", "footwear_accessories": "alas kaki dan aksesori" },
+  "properties": ["properti konkret minimal satu"],
+  "consistency_rules": ["aturan visual konkret 1", "aturan 2", "aturan 3"]
+}
+Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palette minimal 3 warna, costume minimal 2 key, properties minimal 1 item, consistency_rules minimal 3 item. Jangan isi placeholder atau string kosong. SVG harus berupa source vektor editable lengkap (viewBox, label, bentuk karakter nyata), bukan hanya teks. Baca storyboard dari dependensi dan jaga kontinuitas. Cantumkan Putri Anindya sebagai penerima audit berikutnya. Sebelum mengirim, parse ulang JSON dan cocokkan keenam field wajib serta tipe datanya. Balas JSON utama ZORE yang valid dengan files:[{path,content,content_type}].`
       : '';
     const enrichedPrompt = prompt + freeResearchContext + technicalReportInstructions + sourceFileContract + bimaDesignGuidance;
     const rawOutput = await askGemini(system, enrichedPrompt, emp, useGoogleResearch, t);
@@ -983,11 +994,16 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
       else {
         try {
           const spec = JSON.parse(specFile.content);
-          if (!spec.character_name || !spec.proportions || !spec.color_palette || Object.keys(spec.color_palette).length < 3 ||
-              !spec.costume || Object.keys(spec.costume).length < 2 || !Array.isArray(spec.properties) ||
-              !spec.properties.length || !Array.isArray(spec.consistency_rules) || spec.consistency_rules.length < 3)
-            designErrors.push("JSON belum memenuhi field wajib desain karakter.");
-        } catch { designErrors.push("JSON spesifikasi karakter tidak valid."); }
+          const isObject = (value: unknown) => value !== null && typeof value === "object" && !Array.isArray(value);
+          const missing: string[] = [];
+          if (typeof spec.character_name !== "string" || !spec.character_name.trim()) missing.push("character_name (teks)");
+          if (!isObject(spec.proportions) || Object.keys(spec.proportions).length < 3) missing.push("proportions (object minimal 3 key)");
+          if (!isObject(spec.color_palette) || Object.keys(spec.color_palette).length < 3) missing.push("color_palette (object minimal 3 warna)");
+          if (!isObject(spec.costume) || Object.keys(spec.costume).length < 2) missing.push("costume (object minimal 2 key)");
+          if (!Array.isArray(spec.properties) || !spec.properties.some((item: unknown) => typeof item === "string" && item.trim())) missing.push("properties (array minimal 1 item teks)");
+          if (!Array.isArray(spec.consistency_rules) || spec.consistency_rules.filter((item: unknown) => typeof item === "string" && item.trim()).length < 3) missing.push("consistency_rules (array minimal 3 aturan teks)");
+          if (missing.length) designErrors.push("JSON belum memenuhi field wajib: " + missing.join(", ") + ".");
+        } catch { designErrors.push("JSON spesifikasi karakter tidak valid; pastikan content berisi satu object JSON tanpa markdown fence."); }
       }
       if (svg && ((svg.content.match(/<text\b/gi) || []).length < 8 ||
           (svg.content.match(/<(?:path|polygon|polyline|ellipse|circle|rect)\b/gi) || []).length < 10))
