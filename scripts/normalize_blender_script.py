@@ -7,15 +7,15 @@ from pathlib import Path
 
 def normalize_blender_source(source: str) -> tuple[str, dict[str, int]]:
     """Normalize common AI-generated Blender API mistakes and syntax-check the result."""
-    source, adaptive = re.subn(r"(\\.cycles)\\.adaptive_sampling\\b", r"\\1.use_adaptive_sampling", source)
+    source, adaptive = re.subn(r"(\.cycles)\.adaptive_sampling\b", r"\1.use_adaptive_sampling", source)
     source, fps = re.subn(
-        r"((?:scene|bpy\\.context\\.scene))\\.fps(\\s*=)",
-        r"\\1.render.fps\\2",
+        r"((?:scene|bpy\.context\.scene))\.fps(\s*=)",
+        r"\1.render.fps\2",
         source,
     )
     source, cpu = re.subn(
-        r"((?:scene|bpy\\.context\\.scene)\\.cycles\\.device\\s*=\\s*)['\"]GPU['\"]",
-        r"\\1'CPU'",
+        r"((?:scene|bpy\.context\.scene)\.cycles\.device\s*=\s*)['\"]GPU['\"]",
+        r"\1'CPU'",
         source,
         flags=re.I,
     )
