@@ -295,23 +295,44 @@ async function saveProgressCheckpoint(t: Task, employeeIdx: number, label: strin
 }
 function parseOutput(raw: string) {
   try {
-    const o = parseJson(raw);
-    const hasil = typeof o.hasil === 'string'
-      ? o.hasil
-      : (o.hasil && typeof o.hasil === 'object' ? JSON.stringify(o.hasil, null, 2) : '');
-    const nestedFiles = o.hasil && typeof o.hasil === 'object' && Array.isArray(o.hasil.files)
-      ? o.hasil.files : [];
-    const files = Array.isArray(o.files) ? o.files : nestedFiles;
+    let root: any = parseJson(raw);
+    // Gemini/Hermes may wrap the payload in result/data/output or encode the inner
+    // payload as a JSON string. Unwrap only known envelope keys; never discard files.
+    for (let depth = 0; depth < 4 && root && typeof root === 'object' && !Array.isArray(root); depth++) {
+      const hasPayload = Array.isArray(root.files) || Array.isArray(root.hasil?.files) ||
+        typeof root.hasil === 'string' || typeof root.hasil === 'object' ||
+        typeof root.laporan === 'string' || root.technical_report;
+      if (hasPayload) break;
+      const nested = root.result ?? root.data ?? root.output ?? root.response;
+      if (typeof nested === 'string') { try { root = parseJson(nested); continue; } catch { break; } }
+      if (nested && typeof nested === 'object') { root = nested; continue; }
+      break;
+    }
+    const candidates = [
+      root?.files, root?.hasil?.files, root?.result?.files, root?.data?.files,
+      root?.output?.files, root?.response?.files
+    ];
+    const rawFiles = candidates.find(Array.isArray) ?? [];
+    const files = rawFiles.filter((file: any) =>
+      file && typeof file.path === 'string' &&
+      (typeof file.content === 'string' || typeof file.content_base64 === 'string')
+    ).slice(0, 30);
+    const resultValue = root?.hasil ?? root?.result?.hasil ?? root?.data?.hasil ??
+      root?.output?.hasil ?? root?.content ?? root?.text ?? '';
+    const hasil = typeof resultValue === 'string'
+      ? resultValue
+      : (resultValue && typeof resultValue === 'object'
+        ? String(resultValue.text ?? resultValue.content ?? resultValue.summary ?? '') : '');
     if (hasil.trim() || files.length) return {
-      hasil: hasil || (files.length ? 'Deliverable terstruktur diserahkan sebagai file sumber.' : ''),
-      laporan: typeof o.laporan === 'string' ? o.laporan : '',
-      kendala: Array.isArray(o.kendala) ? o.kendala.filter((x: unknown) => typeof x === 'string') : [],
-      files: files.slice(0, 30).filter((f: any) => f && typeof f.path === 'string' && (typeof f.content === 'string' || typeof f.content_base64 === 'string')),
-      motivasi: typeof o.motivasi === 'string' ? o.motivasi : '',
-      inisiatif: typeof o.inisiatif === 'string' ? o.inisiatif : '',
-      refleksi_diri: typeof o.refleksi_diri === 'string' ? o.refleksi_diri : '',
-      target_berikutnya: typeof o.target_berikutnya === 'string' ? o.target_berikutnya : '',
-      technical_report: o.technical_report && typeof o.technical_report === 'object' && !Array.isArray(o.technical_report) ? o.technical_report : null,
+      hasil: hasil || (files.length ? 'Deliverable diserahkan sebagai file sumber; periksa setiap artefak.' : ''),
+      laporan: typeof root?.laporan === 'string' ? root.laporan : '',
+      kendala: Array.isArray(root?.kendala) ? root.kendala.filter((x: unknown) => typeof x === 'string') : [],
+      files,
+      motivasi: typeof root?.motivasi === 'string' ? root.motivasi : '',
+      inisiatif: typeof root?.inisiatif === 'string' ? root.inisiatif : '',
+      refleksi_diri: typeof root?.refleksi_diri === 'string' ? root.refleksi_diri : '',
+      target_berikutnya: typeof root?.target_berikutnya === 'string' ? root.target_berikutnya : '',
+      technical_report: root?.technical_report && typeof root.technical_report === 'object' && !Array.isArray(root.technical_report) ? root.technical_report : null,
     };
   } catch {}
   return { hasil: raw, laporan: '', kendala: [] as string[], files: [] as any[], motivasi: '', inisiatif: '', refleksi_diri: '', target_berikutnya: '', technical_report: null };
@@ -555,8 +576,22 @@ async function persistSupportingFiles(t:Task,version:number,resultId:string,file
       file_name:relative.split('/').pop(),content_type:contentType,storage_path:storedPath,size_bytes:bytes.length,sha256:sha
     },{onConflict:'result_id,relative_path'});
     if(rowError)throw new Error('Metadata file pendukung gagal disimpan: '+rowError.message);
+    manifestEntries.push({path:relativePath,content_type:contentType,size_bytes:bytes.length,sha256:sha});
   }
-  return {count:files.length,size_bytes:total};
+  // Keep the result manifest synchronized with verified storage artifacts, including
+  // supporting source files that do not require a GitHub build workflow.
+  const {data:existingResult,error:lookupError}=await db.from('office_task_results')
+    .select('files_manifest').eq('id',resultId).eq('owner_id',t.owner_id).maybeSingle();
+  if(lookupError)throw new Error('Gagal membaca manifest hasil: '+lookupError.message);
+  const previous=Array.isArray(existingResult?.files_manifest)?existingResult.files_manifest:[];
+  const merged=new Map<string,any>();
+  for(const item of previous) if(item && typeof item.path==='string') merged.set(item.path,item);
+  for(const item of manifestEntries) merged.set(item.path,item);
+  const {error:manifestError}=await db.from('office_task_results')
+    .update({files_manifest:Array.from(merged.values()),build_updated_at:new Date().toISOString()})
+    .eq('id',resultId).eq('owner_id',t.owner_id);
+  if(manifestError)throw new Error('Manifest file pendukung gagal diperbarui: '+manifestError.message);
+  return {count:files.length,size_bytes:total,manifest_count:manifestEntries.length};
 }
 
 function detectArtifact(content: string, title: string) {
