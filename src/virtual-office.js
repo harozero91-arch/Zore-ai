@@ -250,7 +250,7 @@ function makeEmployeeCharacter(idx, name) {
   }
   const spawn=departments[idx % departments.length];
   root.position.set(spawn[1],0.12,spawn[2]-2.65);
-  const bubbleTexture=new DynamicTexture("employee-bubble-texture-"+idx,{width:640,height:180},scene,false);
+  // Capture all procedural avatar meshes before creating the independent speech bubble.\n  const proceduralParts=root.getChildMeshes(false);\n  const bubbleTexture=new DynamicTexture("employee-bubble-texture-"+idx,{width:640,height:180},scene,false);
   bubbleTexture.hasAlpha=true;
   const bubbleMat=new StandardMaterial("employee-bubble-material-"+idx,scene);
   bubbleMat.diffuseTexture=bubbleTexture;bubbleMat.opacityTexture=bubbleTexture;
@@ -258,7 +258,7 @@ function makeEmployeeCharacter(idx, name) {
   const bubble=MeshBuilder.CreatePlane("employee-speech-bubble-"+idx,{width:2.9,height:0.82},scene);
   bubble.parent=root;bubble.position.set(0,2.65,0);bubble.billboardMode=Mesh.BILLBOARDMODE_ALL;
   bubble.material=bubbleMat;bubble.isPickable=false;bubble.setEnabled(false);
-  const actor={index:idx,employeeIdx:idx,name:name||("Karyawan "+(idx+1)),root,body,neck,head,hairCap,mouth,eyes,pupils,brows,arms,legs,accessories,bubble,bubbleTexture,
+  const actor={index:idx,employeeIdx:idx,name:name||("Karyawan "+(idx+1)),root,body,neck,head,hairCap,mouth,eyes,pupils,brows,arms,legs,accessories,proceduralParts,bubble,bubbleTexture,
     phase:idx*0.83,status:"available",taskTitle:"",emotion:"senang",moodSince:performance.now(),activity:"idle",
     profile:getEmployee("office-employee-"+idx),personality:getEmployeePersonality("office-employee-"+idx),
     target:null,walkNode:(idx*2)%safeWalkNodes.length,conversation:null,conversationUntil:0,
@@ -349,14 +349,12 @@ async function loadBlenderEmployeeModels(){
     const importRoot=imported.meshes.find(mesh=>mesh.name==="__root__")||imported.meshes[0];
     if(importRoot)importRoot.parent=modelRoot;
     modelRoot.parent=actor.root;
-    modelRoot.position.set(0,0,0);
+    modelRoot.position.set(0,0,0);\n    // Align GLB local +Z forward with the office movement solver local -Z convention.\n    modelRoot.rotation.y=Math.PI;\n    actor.glbForwardCorrection="180deg";
     const renderableMeshes=importedMeshes.filter(mesh=>mesh.getTotalVertices?.()>0);
     if(!renderableMeshes.length) throw new Error(file+" berhasil dibaca tetapi tidak memiliki mesh render.");
     // GLB is the single source of truth for the complete head/face. Disable every
      // procedural fallback face layer so eyes, pupils, hair and neck cannot overlap it.
-     for(const part of [actor.body,actor.neck,actor.head,actor.hairCap,actor.mouth,...actor.eyes,...(actor.pupils||[]),...actor.brows,...actor.arms,...actor.legs,...(actor.accessories||[])]) {
-      if(part)part.setEnabled(false);
-    }
+     for(const part of actor.proceduralParts||[]) {\n      if(part)part.setEnabled(false);\n    }
     actor.modelRoot=modelRoot;
     addEmployeeVisualAccent(actor,index,renderableMeshes,modelRoot);
     actor.glbAnimations=imported.animationGroups||[];
