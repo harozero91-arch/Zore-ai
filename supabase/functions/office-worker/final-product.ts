@@ -5,6 +5,7 @@ export type OutputContract = {
 };
 export type OutputFile = { path:string; content?:string; content_base64?:string; content_type?:string };
 const mimeByExt:Record<string,string>={
+  png:'image/png',jpg:'image/jpeg',zip:'application/zip',
   pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
   mp3:'audio/mpeg',wav:'audio/wav'
 };
