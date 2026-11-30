@@ -281,10 +281,17 @@ async function saveProgressCheckpoint(t: Task, employeeIdx: number, label: strin
 function parseOutput(raw: string) {
   try {
     const o = parseJson(raw);
-    if (typeof o.hasil === 'string' && o.hasil.trim()) return {
-      hasil: o.hasil, laporan: typeof o.laporan === 'string' ? o.laporan : '',
+    const hasil = typeof o.hasil === 'string'
+      ? o.hasil
+      : (o.hasil && typeof o.hasil === 'object' ? JSON.stringify(o.hasil, null, 2) : '');
+    const nestedFiles = o.hasil && typeof o.hasil === 'object' && Array.isArray(o.hasil.files)
+      ? o.hasil.files : [];
+    const files = Array.isArray(o.files) ? o.files : nestedFiles;
+    if (hasil.trim() || files.length) return {
+      hasil: hasil || (files.length ? 'Deliverable terstruktur diserahkan sebagai file sumber.' : ''),
+      laporan: typeof o.laporan === 'string' ? o.laporan : '',
       kendala: Array.isArray(o.kendala) ? o.kendala.filter((x: unknown) => typeof x === 'string') : [],
-      files: Array.isArray(o.files) ? o.files.slice(0, 30).filter((f: any) => f && typeof f.path === 'string' && (typeof f.content === 'string' || typeof f.content_base64 === 'string')) : [],
+      files: files.slice(0, 30).filter((f: any) => f && typeof f.path === 'string' && (typeof f.content === 'string' || typeof f.content_base64 === 'string')),
       motivasi: typeof o.motivasi === 'string' ? o.motivasi : '',
       inisiatif: typeof o.inisiatif === 'string' ? o.inisiatif : '',
       refleksi_diri: typeof o.refleksi_diri === 'string' ? o.refleksi_diri : '',
