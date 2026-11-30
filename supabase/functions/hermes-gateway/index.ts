@@ -92,7 +92,8 @@ Deno.serve(async (req) => {
   if (promptSize > 40000) return json({ error: { message: "Prompt exceeds 40,000 characters" } }, 413);
 
   const model = String(payload.model || "gemini-3.8-flash").replace(/^models\//, "");
-  const wantsGroq = /\bgroq(?:cloud)?\b/i.test(system + "\n" + contents.map((m: any) => m.parts[0].text).join("\n"));
+  // Provider routing is explicit: mentioning Groq in task text must never change providers. Gemini is the default.
+  const wantsGroq = payload.provider === "groq";
   if (wantsGroq) {
     if (!groqKey) return json({ error: { message: "Groq diminta oleh tugas, tetapi secret GROQ_API_KEY belum dipasang di Supabase Edge Function Secrets." }, provider: "groq" }, 503);
     const groqModel = "openai/gpt-oss-20b";
@@ -100,6 +101,11 @@ Deno.serve(async (req) => {
       .filter((m: any) => ["system", "developer", "user", "assistant"].includes(m.role))
       .map((m: any) => ({ role: m.role === "developer" ? "system" : m.role, content: toText(m.content).slice(0, 24000) }))
       .filter((m: any) => m.content.trim());
+    const groqInputChars = groqMessages.reduce((sum: number, message: any) => sum + message.content.length, 0);
+    // Stay comfortably below the observed free-tier TPM ceiling; oversized work is rejected before reaching Groq.
+    if (groqInputChars > 12000) {
+      return json({ error: { message: "Konteks terlalu besar untuk jalur Groq gratis; gunakan provider Gemini.", type: "provider_input_limit" }, provider: "groq" }, 413);
+    }
     const groqResponse = await fetchUpstream("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { "content-type": "application/json", authorization: "Bearer " + groqKey },
@@ -107,7 +113,7 @@ Deno.serve(async (req) => {
         model: groqModel,
         messages: groqMessages,
         temperature: Math.max(0, Math.min(2, Number(payload.temperature ?? 0.35))),
-        max_tokens: Math.max(256, Math.min(8000, Number(payload.max_tokens ?? 4000)))
+        max_tokens: Math.max(256, Math.min(1000, Number(payload.max_tokens ?? 800)))
       }),
     }, 25000, (error) => {
       console.error("[hermes] groq_fetch_failed", { name: error?.name ?? "Error", message: String(error?.message ?? error).slice(0, 300) });
