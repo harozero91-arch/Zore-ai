@@ -636,9 +636,9 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
     const requestContract = `\n\nKONTRAK PERMINTAAN ASLI PEMILIK — JANGAN DIUBAH: ${JSON.stringify(requestSpec)}\nUntuk permintaan video/animasi, hasil ZORE wajib berupa paket source code bernama ${requestSpec.final_filename}; MP4 tidak boleh dibuat atau diklaim oleh karyawan. Semua kontribusi kode dari tiap tahap harus digabungkan ke ZIP tersebut. Sertakan instruksi pemilik untuk menjalankan source di aplikasi eksternal. Jangan menjalankan render/encoding/workflow video.`;
     if (freeResearch) {
       const checkpoint = freeResearch.results.map((item,index) =>
-        (index+1)+'. '+item.title+'\\nURL: '+item.url+'\\nVerifikasi: '+(item.verified?'TERBUKA — '+(item.verified_url||item.url):'BELUM TERVERIFIKASI — '+(item.verification_error||'tidak diketahui'))+'\\nSnippet (bukan fakta): '+item.snippet
-      ).join('\\n\\n');
-      await saveProgressCheckpoint(t,emp.idx,'RISET INTERNET', 'Kueri: '+freeResearch.query+'\\n\\n'+checkpoint);
+        (index+1)+'. '+item.title+'\nURL: '+item.url+'\nVerifikasi: '+(item.verified?'TERBUKA — '+(item.verified_url||item.url):'BELUM TERVERIFIKASI — '+(item.verification_error||'tidak diketahui'))+'\nSnippet (bukan fakta): '+item.snippet
+      ).join('\n\n');
+      await saveProgressCheckpoint(t,emp.idx,'RISET INTERNET', 'Kueri: '+freeResearch.query+'\n\n'+checkpoint);
     } else if (freeResearchError) {
       await saveProgressCheckpoint(t,emp.idx,'STATUS RISET', 'Riset gratis gagal; ideasi tetap lanjut tanpa sumber palsu. '+freeResearchError);
     }
