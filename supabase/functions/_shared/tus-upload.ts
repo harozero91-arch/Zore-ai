@@ -42,7 +42,7 @@ export async function uploadResumableObject(options:UploadOptions) {
     const end=Math.min(offset+TUS_CHUNK_BYTES,bytes.byteLength); let sent=false; let lastError='';
     for(let attempt=0;attempt<3&&!sent;attempt++) {
       try {
-        const patch=await fetcher(uploadUrl,{method:'PATCH',headers:{...auth,'Tus-Resumable':'1.0.0','Upload-Offset':String(offset),'Content-Type':'application/offset+octet-stream'},body:new Blob([bytes.slice(offset,end).buffer]),signal:AbortSignal.timeout(120000)});
+        const patch=await fetcher(uploadUrl,{method:'PATCH',headers:{...auth,'Tus-Resumable':'1.0.0','Upload-Offset':String(offset),'Content-Type':'application/offset+octet-stream'},body:new Blob([bytes.slice(offset,end).buffer as ArrayBuffer]),signal:AbortSignal.timeout(120000)});
         if(patch.status===204) {
           const next=Number(patch.headers.get('Upload-Offset'));
           if(next!==end) throw new Error('Offset TUS tidak cocok setelah potongan dikirim.');
