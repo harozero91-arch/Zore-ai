@@ -139,7 +139,7 @@ const UNIVERSAL_PROGRAMMING_LITERACY = [
   "Jangan merusak source tahap sebelumnya. Pertahankan kontrak, API, nama file, format data, dan kompatibilitas kecuali perubahan diminta atau dibuktikan perlu. Jelaskan perubahan dan dampaknya.",
   "Sebelum handoff, lakukan self-review: kelengkapan file, sintaks yang dapat diperiksa, dependensi, konsistensi input-output, kesesuaian acceptance criteria, dan keterbacaan bagi karyawan berikutnya.",
   "ATURAN PENYERAHAN FILE SUMBER WAJIB UNTUK SEMUA KARYAWAN: bila brief meminta satu atau lebih file, setiap file harus benar-benar diserahkan pada field files dengan path relatif dan content/content_base64 berisi seluruh isi file dari awal sampai akhir. Dilarang menyerahkan excerpt, potongan, placeholder, pseudocode, ringkasan, nama file tanpa isi, atau tautan sebagai pengganti isi. Cocokkan semua nama file yang diminta; jangan menghilangkan file pendukung yang diwajibkan. Jika tidak mampu menyerahkan isi lengkap, tandai PARTIAL/BLOCKED/FAILED dan jelaskan file mana yang belum ada; jangan pernah COMPLETED. Jangan mengaku membuat file yang tidak ada. Untuk file yang tidak diminta, jangan mengada-ada. Laporan teknis hanya metadata; ia tidak menggantikan isi file sumber. Handoff wajib menyebut file/path dan bahasa, fungsi tiap file, bagian sebelumnya yang digunakan, perubahan yang dibuat, dependensi, status tes (PASSED/FAILED/NOT_RUN), bukti, kendala, serta tindakan konkret untuk tahap berikutnya. Jangan pernah mengarang hasil tes atau eksekusi."
-].join("\\n");
+].join("\n");
 function employeeSkillContract(employee: Employee) {
   return UNIVERSAL_PROGRAMMING_LITERACY + "\\n\\nKOMPETENSI KHUSUS JABATAN: " + (EMPLOYEE_SKILL_CONTRACTS[employee.idx] || "Kerjakan hanya tugas yang sesuai jabatan dan kompetensi; minta klarifikasi bila tidak sesuai.");
 }
@@ -773,7 +773,7 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
     const out = parseOutput(rawOutput);
     // Bima JSON self-repair: normalize common model omissions before the strict validator.
     if (characterDesignTask) {
-      const findSpec = (files:any[]) => files.find((file:any) => /\\.json$/i.test(String(file?.path || "")) && typeof file?.content === "string");
+      const findSpec = (files:any[]) => files.find((file:any) => /\.json$/i.test(String(file?.path || "")) && typeof file?.content === "string");
       const specLooksValid = (file:any) => {
         if (!file) return false;
         try {
@@ -803,7 +803,7 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
         const repaired = parseOutput(repairRaw);
         const repairedSpec = findSpec(repaired.files);
         if (specLooksValid(repairedSpec)) {
-          out.files = [...out.files.filter((file:any)=>! /\\.json$/i.test(String(file?.path||""))), repairedSpec];
+          out.files = [...out.files.filter((file:any)=>! /\.json$/i.test(String(file?.path||""))), repairedSpec];
           out.laporan = [out.laporan, "JSON desain karakter diperbaiki otomatis dan lolos pemeriksaan field wajib."].filter(Boolean).join(" ");
         }
       }
