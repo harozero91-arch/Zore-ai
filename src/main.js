@@ -188,10 +188,20 @@ const EMPLOYEE_AI_TOOLS = {
   "AI Visual Reverse Engineer & Code Specialist":["Gemini untuk analisis kode, debugging, dan implementasi","Hermes Agent + GroqCloud untuk tinjauan independen bila workflow review tersedia","Toolchain proyek: JavaScript/TypeScript, browser/build/test yang tersedia pada runner"]
 };
 function renderAiStack(employee){
-  const tools=EMPLOYEE_AI_TOOLS[employee.role]||["Gemini sebagai model inti; alat produksi dipilih berdasarkan kebutuhan brief."];
+  const tools=EMPLOYEE_AI_TOOLS[employee.role]||["Gemini untuk analisis dan perencanaan; alat produksi dipilih sesuai kebutuhan tugas."];
   const assigned=officeData.tasks.filter(t=>Number(t.employee_idx)===employee.idx);
   const recent=assigned.flatMap(t=>resultRows.filter(r=>String(r.task_id)===String(t.id)).map(r=>({task:t,result:r}))).sort((a,b)=>new Date(b.result.created_at||0)-new Date(a.result.created_at||0))[0];
-  return `<section class="employee-ai-stack"><div class="employee-ai-heading"><span>AI STACK & TOOLCHAIN</span><h3>AI dan alat kerja yang digunakan</h3></div><div class="ai-stack-grid"><article><span class="ai-stack-label">MODEL AI INTI</span><strong>Gemini 3.8 Flash</strong><p>Model utama backend ZORE AI. Fallback kode saat ini mencakup Gemini 3.5 Flash Lite jika model utama gagal.</p></article><article><span class="ai-stack-label">REVIEW INDEPENDEN</span><strong>Hermes Agent + GroqCloud</strong><p>Jalur review terpisah yang diminta oleh instruksi worker; hasil hanya dianggap digunakan jika workflow/callback benar-benar tercatat.</p></article><article><span class="ai-stack-label">ALAT KHUSUS JABATAN</span><ul>${tools.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></article><article><span class="ai-stack-label">FASILITAS PRODUKSI BERSAMA</span><ul><li>FFmpeg dan FFprobe: editing, ekspor, dan pemeriksaan audio/video.</li><li>faster-whisper: transkripsi dan subtitle.</li><li>HandBrakeCLI: optimasi ukuran video.</li><li>Krita dan Blender: aset 2D/3D melalui runner produksi.</li></ul><p>Fasilitas bersama tidak otomatis aktif untuk setiap tugas; dipanggil hanya bila relevan dan workflow tersedia.</p></article></div><p class="ai-stack-usage"><strong>Rekam hasil terbaru:</strong> ${recent?`${esc(recent.result.model||"Model tidak tercatat")} · tugas “${esc(recent.task.title)}” · ${fmt(recent.result.created_at)}`:"Belum ada hasil tugas tersimpan untuk karyawan ini."}</p><p class="ai-stack-disclaimer">Catatan: daftar ini menunjukkan konfigurasi dan alat yang tersedia/direncanakan untuk dipanggil sesuai tugas, bukan bukti bahwa semua alat telah dijalankan pada setiap pekerjaan. Gemini Notebook dan Stitch bersifat opsional/manual; jangan dianggap otomatis terhubung.</p></section>`;
+  const toolTags=tools.map(tool=>'<li>'+esc(tool)+'</li>').join("");
+  return `<section class="employee-ai-stack employee-ai-compact">
+    <div class="employee-ai-heading"><span>PEMILIHAN ALAT KERJA OTOMATIS</span><h3>AI dan aplikasi sesuai tugas</h3></div>
+    <div class="ai-tool-summary">
+      <div><span class="ai-stack-label">MODEL AI BACKEND</span><strong>Gemini · dipanggil oleh worker ZORE AI</strong><small>Worker office-worker aktif · v107</small></div>
+      <div><span class="ai-stack-label">ALAT KHUSUS JABATAN</span><ul>${toolTags}</ul></div>
+      <div><span class="ai-stack-label">RUNNER PRODUKSI</span><strong>Blender · Krita · FFmpeg · FFprobe</strong><small>Dipasang di GitHub Actions saat workflow produksi video dijalankan; bukan aplikasi yang otomatis berjalan terus-menerus.</small></div>
+    </div>
+    <p class="ai-stack-usage"><strong>Aktivitas terakhir:</strong> ${recent?`${esc(recent.result.model||"Model tidak tercatat")} · “${esc(recent.task.title)}” · ${fmt(recent.result.created_at)}`:"Belum ada hasil tugas tersimpan untuk karyawan ini."}</p>
+    <p class="ai-stack-disclaimer">Alat dipilih menurut jabatan dan kebutuhan brief. Status worker aktif tidak membuktikan setiap aplikasi telah dipakai pada tugas tertentu. Storyboarder, Stitch, dan Gemini Notebook tidak dianggap terhubung otomatis. Tidak ada API berbayar, pembelian kredit, atau langganan yang diaktifkan.</p>
+  </section>`;
 }
 function renderProfile(employee){
   const colleagues=getCollaborators(employee.id);
