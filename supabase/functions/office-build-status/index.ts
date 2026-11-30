@@ -98,10 +98,10 @@ Deno.serve(async (req: Request) => {
     }
     const activeStep = jobs.flatMap((job:any) => job.steps.map((step:any) => ({...step, job:job.name})))
       .find((step:any) => step.status === 'in_progress' && !step.conclusion);
-    const currentStage = status === 'queued' ? 'MENUNGGU PRODUKSI'
+    const currentStage = status === 'queued' ? 'MENUNGGU BUILD'
       : status === 'passed' ? 'BERHASIL'
       : status === 'failed' || status === 'cancelled' ? 'GAGAL'
-      : activeStep?.name || 'MENYIAPKAN PRODUKSI';
+      : activeStep?.name || 'MENYIAPKAN BUILD';
 
     const logUrl = run.html_url || build.log_url;
     // The scheduled office-build-monitor is the single writer for persisted build state

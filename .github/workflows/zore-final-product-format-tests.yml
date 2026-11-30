@@ -22,10 +22,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Install media and document tools
+      - name: Install document and image test tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg poppler-utils python3 python3-pip python3-venv
+          sudo apt-get install -y poppler-utils python3 python3-pip python3-venv
           python3 -m venv .venv
           .venv/bin/pip install Pillow reportlab
       - name: Create valid test PNG and PDF
@@ -42,22 +42,6 @@ jobs:
           pdf.setTitle("ZORE AI PDF Final Product Test")
           pdf.drawString(50,790,"ZORE AI PDF FINAL PRODUCT TEST")
           pdf.save()
-          PY
-      - name: Render MP4 test product with FFmpeg
-        run: |
-          set -euo pipefail
-          ffmpeg -hide_banner -y -f lavfi -i "testsrc2=size=640x360:rate=24" -f lavfi -i "sine=frequency=440:duration=2" -t 2 -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest -movflags +faststart tests/fixtures/sample.mp4
-          test -s tests/fixtures/sample.mp4
-          ffprobe -v error -show_entries format=format_name,duration,size -show_entries stream=codec_type,codec_name,width,height -of json tests/fixtures/sample.mp4 > tests/fixtures/mp4-probe.json
-          ffmpeg -v error -i tests/fixtures/sample.mp4 -f null -
-          python3 - <<'PY'
-          import json
-          d=json.load(open("tests/fixtures/mp4-probe.json"))
-          assert "mp4" in d["format"]["format_name"]
-          assert any(s["codec_type"]=="video" and s["codec_name"]=="h264" for s in d["streams"])
-          assert any(s["codec_type"]=="audio" for s in d["streams"])
-          assert float(d["format"]["duration"]) > 0
-          print("MP4 valid: H.264 video + audio, full decode passed")
           PY
       - name: Validate PNG and PDF open correctly
         run: |

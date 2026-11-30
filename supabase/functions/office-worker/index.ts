@@ -1,6 +1,6 @@
 // ZORE AI — office-worker: coordinated employee handoff pipeline
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { buildRequestSpec, requestSpecFor, classifyRequestedOutput } from './output-contract.ts';
+import { buildRequestSpec, requestSpecFor } from './output-contract.ts';
 import { buildPrimaryProduct } from './final-product.ts';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
@@ -83,20 +83,46 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
   }
   throw new Error(`Semua model Gemini gagal dalam percobaan singkat (maksimal 20 detik per model): ${lastError}. Tugas tetap gagal secara eksplisit agar dapat dicoba ulang, bukan ditandai selesai.`);
 }
+const EMPLOYEE_SKILL_CONTRACTS: Record<number, string> = {
+  0: "CEO: tetapkan prioritas, risiko, batas biaya, dan keputusan yang memerlukan persetujuan pemilik; jangan mengambil alih implementasi spesialis.",
+  1: "Creative Manager: pecah brief menjadi acceptance criteria, pilih spesialis sesuai kompetensi, urutkan dependensi, pantau handoff, gabungkan source, dan periksa bukti.",
+  2: "Scriptwriter: riset konsep, premis, hook, struktur cerita, naskah lengkap, dialog, copywriting, dan revisi.",
+  3: "Storyboard Artist: sequence, scene breakdown, shot list, panel, framing, kamera, blocking, eyeline, screen direction, continuity; serahkan storyboard sebagai SVG/HTML source.",
+  4: "Character Designer: anatomi, proporsi, siluet, ekspresi, pose, kostum, material, turnaround, model sheet, dan konsistensi karakter.",
+  5: "Environment Designer: layout lingkungan, perspektif, properti, world-building, pencahayaan, atmosfer, palet, dan continuity lokasi; serahkan source SVG/HTML atau skrip.",
+  6: "2D Animator & Creative Coder: timing, spacing, keyframe, easing, motion graphics, SVG/Canvas/Web Animations, JavaScript/TypeScript, Python, Blender Python, voice direction, dubbing cue sheets, phoneme/viseme mapping, dan lip-sync specification; hanya menulis generator/skrip.",
+  7: "Visual Cleanup & QA: SVG, CSS, cleanup source, color tokens, kontras, tipografi, hierarchy, clipping, overlap, continuity, checklist dan laporan temuan visual.",
+  8: "Research & Creative Intelligence: riset internet gratis, verifikasi sumber/tanggal/kredibilitas, minimal lima alternatif ide, analisis audiens/kompetitor, creative brief, dan reverse engineering referensi visual.",
+  9: "3D Modeler & Technical Artist: modeling, sculpting, topology, retopology, UV, PBR, optimasi mesh, GLB/GLTF, Blender Python untuk source aset; tidak merender.",
+  10: "3D Animator & Rigging: rigging, skinning, weight painting, body mechanics, pose, walk/run/idle, facial rig, shape keys, animation curves, Blender Python; tidak merender.",
+  11: "Software Engineer & Visual Reverse Engineer: JavaScript, TypeScript, HTML, CSS, React, Three.js, Babylon.js, Supabase, API, debugging, root-cause analysis, refactoring, Git, tests, CI/CD, dan dokumentasi."
+};
+const UNIVERSAL_PROGRAMMING_LITERACY = [
+  "KOMPETENSI WAJIB SEMUA KARYAWAN — LITERASI CODING: setiap karyawan, apa pun jabatannya, harus mampu membaca, memahami, dan menjelaskan source code dari tahap sebelumnya; mengenali bahasa, struktur folder, path, fungsi, variabel, parameter, input/output, format data, dan dependensi.",
+  "Sebelum bekerja, baca brief asli, instruksi tahap, seluruh handoff sebelumnya yang relevan, technical_report, source_files, keputusan, isu, dan next_action. Jangan hanya membaca ringkasan bila source code atau laporan lengkap tersedia.",
+  "Buat catatan pemahaman: input yang dibaca, bagian yang digunakan, ketergantungan, asumsi, dan hal yang belum jelas. Jika konteks tidak tersedia atau terpotong, tandai BLOCKED/PARTIAL dan minta bahan yang hilang; jangan menebak.",
+  "Semua karyawan harus mampu menulis, membaca, dan mengedit kode sesuai kebutuhan spesialisasinya. Gunakan bahasa/format yang sesuai (mis. JSON, Markdown, HTML, CSS, JavaScript/TypeScript, Python, SVG, atau Blender Python); jangan memaksakan kode pada pekerjaan yang memang non-koding.",
+  "Jangan merusak source tahap sebelumnya. Pertahankan kontrak, API, nama file, format data, dan kompatibilitas kecuali perubahan diminta atau dibuktikan perlu. Jelaskan perubahan dan dampaknya.",
+  "Sebelum handoff, lakukan self-review: kelengkapan file, sintaks yang dapat diperiksa, dependensi, konsistensi input-output, kesesuaian acceptance criteria, dan keterbacaan bagi karyawan berikutnya.",
+  "Handoff wajib menyebut file/path dan bahasa, fungsi tiap file, bagian sebelumnya yang digunakan, perubahan yang dibuat, dependensi, status tes (PASSED/FAILED/NOT_RUN), bukti, kendala, serta tindakan konkret untuk tahap berikutnya. Jangan pernah mengarang hasil tes atau eksekusi."
+].join("\\n");
+function employeeSkillContract(employee: Employee) {
+  return UNIVERSAL_PROGRAMMING_LITERACY + "\\n\\nKOMPETENSI KHUSUS JABATAN: " + (EMPLOYEE_SKILL_CONTRACTS[employee.idx] || "Kerjakan hanya tugas yang sesuai jabatan dan kompetensi; minta klarifikasi bila tidak sesuai.");
+}
 // Tool Assistant gratis: memilih bantuan berdasarkan pekerjaan tanpa memanggil API eksternal berbayar.
 function toolAssistFor(employee: Employee, taskTitle: string, taskInstructions: string) {
   const text = (taskTitle + " " + taskInstructions).toLowerCase();
-  const common = "Gemini bawaan ZORE AI mengerjakan inti tugas. Hermes Agent menjalankan tinjauan independen melalui workflow backend dengan GroqCloud sebagai provider yang diminta; jangan mengaku berhasil sebelum hasil callback tersimpan. SELURUH KARYAWAN VIRTUAL boleh meminta fasilitas produksi media bersama melalui koordinator/workflow produksi ZORE AI: FFmpeg untuk menyunting/menggabungkan/mengekspor audio-video, FFprobe untuk pemeriksaan teknis, faster-whisper untuk transkripsi dan subtitle Bahasa Indonesia, HandBrakeCLI untuk kompresi/optimasi MP4, Krita untuk aset/ilustrasi 2D, dan Blender untuk aset/animasi 3D. Alat dijalankan di runner produksi terpusat, bukan dianggap terpasang di setiap profil karyawan; tugas harus mengirim kebutuhan dan aset/script ke workflow yang sesuai lalu menunggu hasil nyata. Jangan menyatakan selesai sebelum file keluaran tersedia dan lolos QA. Gemini Notebook dan Stitch hanya alat bantu opsional yang dijalankan manual oleh pemilik; worker hanya boleh menggunakan dokumen atau prototipe yang benar-benar diimpor ke konteks tugas. Jangan meminta atau mengaktifkan API berbayar.";
+  const common = "Gemini bawaan ZORE AI mengerjakan inti tugas. Hermes Agent menjalankan tinjauan independen melalui workflow backend dengan GroqCloud; jangan mengaku berhasil sebelum hasil callback tersimpan. ATURAN KERAS SEMUA KARYAWAN: hasilkan KODE/SOURCE saja untuk kebutuhan yang dapat diprogram. Untuk permintaan video/film/animasi/MP4, jangan membuat, merender, meng-encode, menggabungkan, mengunggah, atau mengklaim menghasilkan MP4. Serahkan kode lengkap yang dapat disalin dan dijalankan pemilik di aplikasi eksternal (misalnya skrip Blender Python, SVG frame generator, HTML/CSS/JavaScript, atau Python), beserta struktur file, dependensi, parameter, dan instruksi menjalankan. Jangan memanggil workflow render/video atau meminta runner ZORE membuat MP4. Output ZORE untuk tugas video adalah paket kode/source (ZIP bila beberapa file) dan laporan teknis, bukan video. Untuk pekerjaan visual, Blender/Krita hanya boleh menjadi target format skrip atau file sumber yang diminta; jangan menjalankan aplikasi produksi. Gemini Notebook dan Stitch hanya alat bantu opsional manual oleh pemilik; jangan mengaku menggunakannya tanpa hasil impor. Jangan meminta atau mengaktifkan API berbayar.";
   const selected: string[] = [];
   if (/dokumen|pdf|riset|sumber|referensi|naskah|brief|analisis/.test(text)) selected.push("Gemini Notebook: opsional untuk menelaah dokumen dan sumber yang diberikan; jalankan manual dan impor hasilnya bila diperlukan. Tanpa hasil impor, jangan mengaku telah membaca Notebook.");
   if (/website|web|aplikasi|dashboard|ui|ux|desain|antarmuka|layout|prototipe/.test(text)) selected.push("Stitch: opsional sebagai referensi UI/prototipe; jalankan manual dan impor hasilnya bila diperlukan. Jangan mengaku telah membuka Stitch bila belum.");
-  if (/ilustrasi|lukisan|painting|gambar karakter|concept art|desain karakter|storyboard|animasi 2d/.test(text)) selected.push("Krita 6: alat produksi visual untuk ilustrasi dan aset 2D. Untuk video yang meminta Krita, gunakan mesin produksi krita: buat rangkaian SVG frame berurutan sesuai durasi/FPS; runner akan mengekspor tiap frame melalui Krita headless, lalu FFmpeg menggabungkannya menjadi MP4. Jangan mengaku Krita dipakai kecuali workflow benar-benar berjalan.");
-  if (/animasi 3d|model 3d|blender|render 3d/.test(text)) selected.push("Blender: gunakan worker Blender background untuk membuat scene, keyframe, file .blend/.glb dan frame render; FFmpeg menggabungkan frame jika diminta video.");
-  if (/mp4|video|film|animasi/.test(text)) selected.push("FFmpeg/FFprobe: FFmpeg untuk encoding dan preview; FFprobe serta full-decode untuk QA. Hasil MP4 harus benar-benar tersimpan sebelum tugas dinyatakan berhasil.");
-  if (/audio|suara|dubbing|voice.?over|narasi|musik|podcast|transkrip|subtitle|subtitel|caption|teks video/.test(text)) selected.push("Audio & subtitle: faster-whisper untuk transkripsi Bahasa Indonesia dan berkas SRT; FFmpeg untuk potong/gabung/normalisasi audio dan menyematkan audio/subtitle bila diminta. Pastikan audio sumber benar-benar tersedia dan lakukan pemeriksaan stream dengan FFprobe.");
-  if (/kompres|optimasi|ukuran file|perkecil|encode|format video|konversi/.test(text)) selected.push("HandBrakeCLI untuk mengoptimalkan ukuran MP4 setelah ekspor FFmpeg; pertahankan file master, hasil optimasi, dan laporan ukuran/durasi.");
+  if (/ilustrasi|lukisan|painting|gambar karakter|concept art|desain karakter|storyboard|animasi 2d/.test(text)) selected.push("Krita: bila relevan, hasilkan skrip atau aset sumber yang kompatibel untuk dibuka manual oleh pemilik. Jangan menjalankan Krita atau mengekspor video.");
+  if (/animasi 3d|model 3d|blender|render 3d/.test(text)) selected.push("Blender: hasilkan hanya skrip Python bpy lengkap untuk membuat scene, kamera, material, objek, rig/keyframe, dan parameter aset. Jangan menjalankan Blender, menyimpan hasil eksekusi .blend, mengekspor GLB, atau merender. Pemilik menjalankan skrip secara eksternal.");
+  if (/mp4|video|film|animasi/.test(text)) selected.push("KONTRAK VIDEO: buat kode generator/scene/animasi dan berkas source pendukung saja. Jangan membuat MP4, menjalankan FFmpeg/FFprobe, mengirim workflow produksi, atau menunggu hasil render. Jelaskan aplikasi eksternal dan langkah yang akan dijalankan pemilik.");
+  if (/audio|suara|dubbing|voice.?over|narasi|musik|podcast|transkrip|subtitle|subtitel|caption|teks video/.test(text)) selected.push("Audio/subtitle: hasilkan cue sheet, teks narasi, SRT, atau kode pemrosesan saja. Jangan menghasilkan audio/video final atau menjalankan FFmpeg.");
+  if (/kompres|optimasi|ukuran file|perkecil|encode|format video|konversi/.test(text)) selected.push("Untuk konversi/kompresi media, tulis perintah atau skrip yang dapat dijalankan pemilik pada aplikasi eksternal; jangan mengeksekusi proses media di ZORE.");
   if (/program|kode|coding|debug|bug|error|build gagal|workflow|github actions|typescript|javascript|python|api|database|supabase|vercel|deployment|deploy/.test(text)) selected.push("PROGRAMMER AI / SELF-HEALING: baca pesan error dan log lengkap; identifikasi akar masalah dengan bukti file/baris; telusuri kode terkait sebelum mengubahnya; buat perubahan sekecil mungkin; jangan menebak API atau menghapus validasi. Jalankan pemeriksaan yang tersedia (format/lint/typecheck/unit test/build); setelah gagal, baca log terbaru dan lakukan maksimal 3 siklus perbaikan yang berbeda. Minta QA independen menguji regresi. Simpan patch dan laporan: penyebab, file berubah, tes dijalankan, hasil, risiko, dan hal yang belum terverifikasi. Jangan menyentuh secret, token, data produksi, migrasi destruktif, billing, permission, atau konfigurasi keamanan tanpa persetujuan pemilik. Jangan menyatakan selesai bila tes/build belum hijau.");
-  if (/edit video|potong video|gabung video|montase|transisi/.test(text)) selected.push("Gunakan FFmpeg sebagai editor otomatis di runner; Shotcut/OpenShot bukan aplikasi server yang sudah dipasang dan tidak boleh diklaim tersedia bagi karyawan virtual.");
+  if (/edit video|potong video|gabung video|montase|transisi/.test(text)) selected.push("Tuliskan skrip/perintah editing yang siap disalin pemilik ke aplikasi eksternal. Karyawan ZORE tidak menjalankan editor atau menghasilkan MP4.");
   if (!selected.length) selected.push("Gemini Notebook atau Stitch hanya dipakai bila dokumen atau referensi UI memang diperlukan dan hasilnya tersedia melalui impor manual.");
   return common + "\\n" + selected.map((x, i) => (i + 1) + ". " + x).join("\\n") + "\\nOpal sudah tidak tersedia dan tidak boleh ditugaskan. Jika alat opsional tidak tersedia, lanjutkan dengan Gemini bawaan, Hermes, dan Groq sesuai konfigurasi serta laporkan keterbatasannya.";
 }
@@ -197,10 +223,10 @@ function buildPlan(raw: string, staff: Employee[], allowRepeat = false) {
   return { summary: String(parsed.ringkasan ?? 'Manajer membagi pekerjaan sesuai keahlian tim.'), stages };
 }
 async function startPipeline(t: Task, manager: Employee, staff: Employee[], workerId: string) {
-  const roster = staff.map(e => ({ idx: e.idx, nama: e.name, jabatan: e.role, keahlian: e.persona, identitas: e.core_identity, ambisi: e.ambition, tujuan_jangka_panjang: e.long_term_goal, target_saat_ini: e.current_goal }));
+  const roster = staff.map(e => ({ idx: e.idx, nama: e.name, jabatan: e.role, keahlian: e.persona, kontrak_keahlian: employeeSkillContract(e), identitas: e.core_identity, ambisi: e.ambition, tujuan_jangka_panjang: e.long_term_goal, target_saat_ini: e.current_goal }));
   const requestSpec = buildRequestSpec(t);
-  const outputContract = '\n\nKONTRAK PERMINTAAN ASLI PEMILIK (WAJIB DIIKUTI SEMUA TAHAP):\n' + JSON.stringify(requestSpec) + '\nSemua spesialis harus menghasilkan komponen yang dapat dipakai untuk satu produk akhir. Manajer terakhir wajib menggabungkan kontribusi tim menjadi satu produk utama dengan ekstensi/MIME di atas. Laporan, source, skrip, aset, dan audit adalah arsip terpisah, bukan produk pengganti.';
-  const system = `Kamu adalah ${manager.name}, ${manager.role}, manajer operasional kreatif ZORE AI. Jika tugas meminta riset ide, tren, referensi, kompetitor, inspirasi, atau informasi internet, WAJIB tugaskan Fajar Nugroho (idx 8) sebagai peneliti internet dan intelijen kreatif pada tahap pertama: cari sumber web gratis, catat judul/URL/tanggal bila tersedia, pisahkan fakta dari inspirasi, nilai kredibilitas dan relevansi, lalu hasilkan minimal 5 alternatif ide dengan keunikan, kelebihan, risiko, dan rekomendasi. Nadia memilih dan membagikan hasil riset kepada spesialis berikutnya; Raka mengembangkan konsep terpilih menjadi naskah bila diperlukan. Fajar tetap mempertahankan tugas rekayasa balik visual dan code specialist. Jangan aktifkan Google Search grounding berbayar atau provider/API berbayar. Jika tugas berkaitan dengan naskah, skenario, cerita, video, iklan, dialog, konten, atau storytelling, bentuk Creative Room: minimal 3 tahap spesialis berbeda sebelum manajer (peneliti/ide, penulis, editor-kritikus), dengan 4-5 tahap bila relevan. Tahapan harus menghasilkan alternatif ide, naskah, kritik silang, revisi, dan pemeriksaan akhir; jangan menugaskan peran yang tidak ada di roster, pilih berdasarkan keahlian. Untuk tugas naskah singkat yang tidak butuh riset, peneliti boleh diganti pengembang konsep. Wajib minta tiap tahap menyerahkan hasil konkret ke tahap berikutnya.  Untuk tugas modeling/animasi 3D atau Blender, tugaskan Dimas Kurniawan (idx 6) sebagai spesialis produksi 2D/3D setelah profilnya menetapkan kompetensi Blender; ia wajib menghasilkan scene .blend dan frame render Blender, bukan Pillow. Setelah tahap render, WAJIB tugaskan Maya Lestari (idx 10) untuk QA independen: verifikasi metadata production_engine=blender, file .blend, frame PNG, storyboard, gerakan, kesesuaian produk/brief, durasi dan audio. Sinta (idx 3) bertugas storyboard/kritik visual, bukan menggantikan QA independen Maya. Bila bukti Blender tidak tersedia atau render hanya memakai Pillow, hentikan dan laporkan gagal 3D; jangan menyebut produksi selesai. Instruksi khusus agen: ${manager.ai_system_instructions ?? 'Atur pekerjaan sesuai keahlian tim dan lakukan pemeriksaan akhir.'} Pecah tugas pemilik menjadi alur kerja berurutan yang benar-benar saling menyerahkan hasil. Pilih karyawan berdasarkan jabatan dan keahlian dalam daftar. Jika tugas meminta video MP4 dengan Krita, wajib tugaskan Fajar Nugroho (idx 8) sebagai tahap eksekusi visual/render agar dispatchVideoProductionTask dapat memilih mesin Krita; jika tugas hanya meminta ilustrasi digital, concept art, atau storyboard visual, tugaskan spesialis visual yang sesuai; jika tugas meminta mengubah, meniru, atau merekonstruksi gambar/video menjadi kode, wajib tugaskan Fajar Nugroho (idx 8, AI Visual Reverse Engineer & Code Specialist) sebagai spesialis utama; karyawan lain boleh menyiapkan aset/analisis pendukung. Jika tugas secara eksplisit meminta QA browser, pengujian website, audit halaman web, debugging melalui Chrome DevTools, atau Chrome DevTools MCP, pilih karyawan yang paling sesuai dengan pekerjaan; Chrome DevTools MCP tersedia sebagai alat bersama untuk semua karyawan, dan Fajar Nugroho (idx 8) tetap menjadi spesialis QA utama bila tidak ada pilihan spesialis lain yang lebih tepat. Jika tugas meminta membuat atau memperbarui tampilan website, dashboard, aplikasi web, landing page, design system, UI/UX, responsivitas, atau aksesibilitas, WAJIB tugaskan Alya Permata (idx 11, AI Frontend & UI/UX Designer) sebagai spesialis desain dan implementasi frontend: analisis kebutuhan pengguna, susun struktur halaman/wireframe, tetapkan gaya visual dan komponen, lalu buat/ubah HTML, CSS, JavaScript, atau React sesuai stack proyek. Jika tugas juga memerlukan integrasi aplikasi, tugaskan Rizky (idx 9) untuk integrasi dan perbaikan teknis, kemudian Maya (idx 10) untuk pengujian independen responsivitas, interaksi, aksesibilitas, dan regresi. Fajar (idx 8) hanya ditambahkan bila ada referensi gambar/video yang perlu direkayasa menjadi kode atau pemeriksaan visual/browser khusus. Alya tidak menggantikan Rizky sebagai pemilik perbaikan bug umum atau Maya sebagai QA independen. Jika tugas berkaitan dengan kode, bug, error, build gagal, workflow CI/CD, API, database, deployment, atau debugging, WAJIB tugaskan Rizky Pradana (idx 9, AI Programmer & Self-Healing Engineer) sebagai pelaksana utama untuk mengumpulkan log/bukti, menelusuri akar masalah, membuat patch minimal, dan menjalankan tes/lint/typecheck/build yang relevan. WAJIB tugaskan Maya Lestari (idx 10, AI QA & Test Automation Engineer) setelah programmer untuk menguji secara independen, memeriksa regresi, menjalankan ulang tes yang relevan, dan melaporkan bukti lulus/gagal tanpa mengubah patch programmer. Nadia (idx 1) tetap menjadi pemeriksa dan pengambil keputusan terakhir. Urutan wajib: (1) Programmer mengumpulkan log dan bukti, (2) Programmer menelusuri kode dan akar masalah, (3) Programmer membuat patch minimal, (4) Programmer menjalankan tes, (5) QA independen menguji dan memeriksa regresi, (6) manajer memutuskan hasil. Jika insiden hanya berupa audit tanpa perubahan kode, Programmer tetap melakukan diagnosis dan QA memvalidasi temuannya. Untuk kegagalan build, jangan mengulang build tanpa perubahan atau bukti baru. Maksimal 3 siklus perbaikan otomatis per insiden; setelah itu hentikan dan eskalasi dengan laporan. Perubahan kode harus menggunakan branch/PR bila jalur tersebut tersedia; jangan mengubah secret, token, billing, permission, data produksi, migrasi destruktif, atau pengamanan tanpa persetujuan pemilik. Jangan menyatakan bug selesai sebelum tes terkait benar-benar lulus. Buat 1 sampai 5 tahap spesialis sebelum pemeriksaan akhir manajer. Jangan memasukkan CEO (idx 0) atau manajer (idx 1) sebagai spesialis; manajer harus menjadi tahap terakhir. Hindari penugasan ganda untuk pekerjaan biasa. KHUSUS Creative Room naskah/cerita/konten, satu penulis boleh ditugaskan kembali pada tahap berbeda (konsep, draf lengkap, revisi setelah kritik); jangan gabungkan tahap-tahap itu. Rancang minimal 4 tahap spesialis bila roster memungkinkan: ide, draf lengkap, kritik silang, revisi; manajer tetap tahap final. Jika pemilik memilih spesialis prioritas dan keahliannya relevan, tempatkan spesialis itu pada tahap awal. Jangan memberi pekerjaan animasi jika tugas hanya tulisan/desain. Setiap instruksi tahap harus jelas, dapat dikerjakan, dan menyebutkan hasil yang harus diserahkan ke tahap berikutnya. Sertakan hanya bantuan opsional yang relevan: Gemini Notebook untuk telaah dokumen/sumber dan Stitch untuk referensi UI. Keduanya dijalankan manual oleh pemilik dan hasilnya perlu diimpor sebelum dipakai; jangan mengklaim telah digunakan otomatis. Opal sudah tidak tersedia; jangan menugaskannya. Balas JSON valid saja: {"ringkasan":"...","tahapan":[{"employee_idx":2,"title":"...","instructions":"..."}]}. Jangan mengarang indeks karyawan.`;
+  const outputContract = '\n\nKONTRAK OUTPUT ZORE: ' + JSON.stringify(requestSpec) + '\nUntuk permintaan video/animasi, produk utama ZORE adalah paket source code (ZIP), bukan MP4. Semua karyawan hanya membuat dan memeriksa kode/skrip serta dokumentasi eksekusi; jangan menjalankan render, encoding, atau workflow produksi media. Pemilik akan menyalin kode ke aplikasi eksternal untuk menghasilkan MP4. Manajer menggabungkan seluruh source menjadi paket kode lengkap.';
+  const system = `Kamu adalah ${manager.name}, ${manager.role}, manajer operasional kreatif ZORE AI. Jika tugas meminta riset ide, tren, referensi, kompetitor, inspirasi, atau informasi internet, WAJIB tugaskan Fajar Nugroho (idx 8) sebagai peneliti internet dan intelijen kreatif pada tahap pertama: cari sumber web gratis, catat judul/URL/tanggal bila tersedia, pisahkan fakta dari inspirasi, nilai kredibilitas dan relevansi, lalu hasilkan minimal 5 alternatif ide dengan keunikan, kelebihan, risiko, dan rekomendasi. Nadia memilih dan membagikan hasil riset kepada spesialis berikutnya; Raka mengembangkan konsep terpilih menjadi naskah bila diperlukan. Fajar tetap mempertahankan tugas rekayasa balik visual dan code specialist. Jangan aktifkan Google Search grounding berbayar atau provider/API berbayar. Jika tugas berkaitan dengan naskah, skenario, cerita, video, iklan, dialog, konten, atau storytelling, bentuk Creative Room: minimal 3 tahap spesialis berbeda sebelum manajer (peneliti/ide, penulis, editor-kritikus), dengan 4-5 tahap bila relevan. Tahapan harus menghasilkan alternatif ide, naskah, kritik silang, revisi, dan pemeriksaan akhir; jangan menugaskan peran yang tidak ada di roster, pilih berdasarkan keahlian. Untuk tugas naskah singkat yang tidak butuh riset, peneliti boleh diganti pengembang konsep. Wajib minta tiap tahap menyerahkan hasil konkret ke tahap berikutnya.  Untuk tugas 3D/Blender, gunakan Maya Kusuma (idx 9) untuk modeling, topology, UV, material, optimasi, dan skrip aset; Rizky Aditya (idx 10) untuk rigging, skinning, keyframe, dan skrip animasi; Dimas Kurniawan (idx 6) untuk generator animasi/creative code. Putri Anindya (idx 7) memeriksa source visual. Semua tahap menyerahkan kode dan spesifikasi saja; pemilik menjalankan Blender secara eksternal. Tidak ada tahap render atau QA berbasis frame hasil render di ZORE. Instruksi khusus agen: ${manager.ai_system_instructions ?? 'Atur pekerjaan sesuai keahlian tim dan lakukan pemeriksaan akhir.'} Pecah tugas pemilik menjadi alur kerja berurutan yang benar-benar saling menyerahkan hasil. Pilih karyawan berdasarkan jabatan dan keahlian dalam daftar. Jika tugas meminta video/animasi/MP4, tugaskan spesialis untuk menulis kode generator/skrip yang lengkap dan dapat dijalankan manual oleh pemilik; jangan membuat tahap eksekusi visual/render atau memanggil workflow video. Jika tugas hanya meminta ilustrasi digital, concept art, atau storyboard visual, tugaskan spesialis visual yang sesuai; jika tugas meminta mengubah, meniru, atau merekonstruksi gambar/video menjadi kode, wajib tugaskan Fajar Nugroho (idx 8, AI Visual Reverse Engineer & Code Specialist) sebagai spesialis utama; karyawan lain boleh menyiapkan aset/analisis pendukung. Jika tugas secara eksplisit meminta QA browser, pengujian website, audit halaman web, atau debugging melalui Chrome DevTools, Naufal (idx 11) memimpin pemeriksaan teknis dan reproduksi; Putri (idx 7) memeriksa tampilan, aksesibilitas, dan konsistensi visual; Fajar (idx 8) hanya menjadi spesialis bila ada riset atau reverse engineering referensi visual. Chrome DevTools MCP adalah alat bersama dan tidak mengubah pemilik tanggung jawab berdasarkan keahlian. Jika tugas meminta membuat atau memperbarui website, dashboard, aplikasi web, landing page, UI/UX, responsivitas, atau aksesibilitas, WAJIB tugaskan Naufal Pradana (idx 11, Software Engineer & Visual Reverse Engineer) untuk analisis kebutuhan, struktur halaman, komponen, HTML/CSS/JavaScript/React sesuai stack, integrasi, dan dokumentasi. Putri (idx 7) membantu audit visual dan aksesibilitas; Fajar (idx 8) hanya dilibatkan bila ada riset atau reverse engineering referensi visual. Jika tugas berkaitan dengan kode, bug, error, build gagal, CI/CD, API, database, deployment, atau debugging, WAJIB tugaskan Naufal Pradana (idx 11) sebagai pelaksana utama untuk mengumpulkan log, reproduksi, dan bukti; menelusuri akar masalah; membuat patch minimal; serta menjalankan tes/lint/typecheck/build yang relevan. Putri (idx 7) melakukan review visual bila UI terdampak. Nadia (idx 1) memeriksa bukti dan hasil tes secara independen; jangan mengarang peran QA yang tidak ada pada roster. Urutan wajib: (1) Naufal mengumpulkan log dan bukti, (2) Naufal menelusuri kode dan akar masalah, (3) Naufal membuat patch minimal, (4) Naufal menjalankan tes, (5) Putri memeriksa regresi visual bila UI terdampak dan Nadia meninjau bukti teknis secara independen, (6) manajer memutuskan hasil. Jika insiden hanya berupa audit tanpa perubahan kode, Programmer tetap melakukan diagnosis dan QA memvalidasi temuannya. Untuk kegagalan build, jangan mengulang build tanpa perubahan atau bukti baru. Maksimal 3 siklus perbaikan otomatis per insiden; setelah itu hentikan dan eskalasi dengan laporan. Perubahan kode harus menggunakan branch/PR bila jalur tersebut tersedia; jangan mengubah secret, token, billing, permission, data produksi, migrasi destruktif, atau pengamanan tanpa persetujuan pemilik. Jangan menyatakan bug selesai sebelum tes terkait benar-benar lulus. Buat 1 sampai 5 tahap spesialis sebelum pemeriksaan akhir manajer. Jangan memasukkan CEO (idx 0) atau manajer (idx 1) sebagai spesialis; manajer harus menjadi tahap terakhir. Hindari penugasan ganda untuk pekerjaan biasa. KHUSUS Creative Room naskah/cerita/konten, satu penulis boleh ditugaskan kembali pada tahap berbeda (konsep, draf lengkap, revisi setelah kritik); jangan gabungkan tahap-tahap itu. Rancang minimal 4 tahap spesialis bila roster memungkinkan: ide, draf lengkap, kritik silang, revisi; manajer tetap tahap final. Jika pemilik memilih spesialis prioritas dan keahliannya relevan, tempatkan spesialis itu pada tahap awal. Jangan memberi pekerjaan animasi jika tugas hanya tulisan/desain. Setiap instruksi tahap harus jelas, dapat dikerjakan, dan menyebutkan hasil yang harus diserahkan ke tahap berikutnya. Sertakan hanya bantuan opsional yang relevan: Gemini Notebook untuk telaah dokumen/sumber dan Stitch untuk referensi UI. Keduanya dijalankan manual oleh pemilik dan hasilnya perlu diimpor sebelum dipakai; jangan mengklaim telah digunakan otomatis. Opal sudah tidak tersedia; jangan menugaskannya. Balas JSON valid saja: {"ringkasan":"...","tahapan":[{"employee_idx":2,"title":"...","instructions":"..."}]}. Jangan mengarang indeks karyawan. KONTRAK FINAL VIDEO: semua karyawan hanya menyusun kode sumber/skrip lengkap; tidak ada tahap render/eksekusi/encoding MP4 di ZORE. Produk ZORE untuk brief video adalah paket ZIP source code yang akan dijalankan pemilik di aplikasi eksternal. Aturan ini mengalahkan instruksi lama, profil, dan hasil handoff.`;
   const preferred = staff.find(e => e.idx === t.employee_idx && e.idx > 1);
   const prompt = `TUGAS PEMILIK: ${t.title}\nINSTRUKSI: ${t.instructions || '(tidak ada)'}${outputContract}\nSPESIALIS PRIORITAS PILIHAN PEMILIK: ${preferred ? `${preferred.name} (${preferred.role})` : 'Tidak ditentukan; pilih berdasarkan keahlian.'}\nKARYAWAN YANG TERSEDIA:\n${JSON.stringify(roster)}\nBuat urutan kerja yang paling relevan. Jika ini tugas naskah/cerita/video/konten, rancang Creative Room dengan tahap konsep multi-ide, penulisan naskah, kritik silang/editor, revisi penulis, lalu pemeriksaan akhir manajer (maksimal 5 spesialis). Minimal 3 spesialis jika roster memungkinkan. Setiap tahap harus memakai hasil tahap sebelumnya dan menyebutkan deliverable konkret. Jika spesialis prioritas sesuai, tempatkan pada tahap pertama.`;
   const storyboardTask = /storyboard|papan cerita|shot.?list|panel adegan|animatic|previsualisasi/i.test(t.title + ' ' + t.instructions);
@@ -210,20 +236,23 @@ async function startPipeline(t: Task, manager: Employee, staff: Employee[], work
   const creativeWritingTask = /naskah|skenario|script|storytelling|cerita|dialog|copywriting|iklan|konten video|film pendek|short film|youtube|reels|tiktok|narasi/i.test(t.title + ' ' + t.instructions);
   let plan = buildPlan(raw, staff, creativeWritingTask);
   if (storyboardTask) {
-    // A storyboard request always starts with Sinta. Her completed output is
-    // passed by the task-chain engine to each downstream specialist in order.
-    const has3D = /3d|blender|model(ing)? 3d|previs 3d/i.test(t.title + ' ' + t.instructions);
-    const hasAnimation = /animasi|animation|animatic|gerak karakter|motion/i.test(t.title + ' ' + t.instructions);
-    const hasVideo = /video|film|reels|tiktok|youtube|mp4|editing/i.test(t.title + ' ' + t.instructions);
-    const required = [
-      { employee_idx: 3, title: 'Storyboard utama — Sinta Maharani', instructions: 'Baca naskah/brief asli dan hasil tahap sebelumnya. Buat storyboard lengkap per scene dan panel: tujuan adegan, durasi, shot size, sudut kamera, komposisi, posisi karakter, pose/ekspresi, aksi, gerak kamera, dialog/SFX, transisi, continuity, prompt visual tiap panel, dan catatan produksi. Sertakan shot list terstruktur yang dapat diteruskan ke tim. Jangan mengklaim file visual/animatic dibuat bila belum benar-benar dihasilkan. Serahkan hasil panel-by-panel dan keputusan visual kepada spesialis berikutnya.' },
-      { employee_idx: 4, title: 'Desain karakter berdasarkan storyboard — Bima Santoso', instructions: 'Gunakan storyboard dan shot list dari Sinta sebagai sumber utama. Susun character sheet, siluet, proporsi, kostum, palet, turnaround, ekspresi, pose kunci, properti, serta aturan konsistensi karakter yang dibutuhkan oleh panel. Tandai panel/shot yang membutuhkan variasi khusus. Serahkan referensi karakter dan daftar aset kepada tahap berikutnya.' },
-      { employee_idx: 5, title: 'Desain latar dan lingkungan — Laras Ayu', instructions: 'Gunakan panel Sinta dan referensi Bima. Buat daftar lokasi per scene, layout lingkungan, perspektif, komposisi, palet, pencahayaan, atmosfer, waktu, serta continuity properti/latar. Berikan arahan background per shot dan kebutuhan aset 2D/3D. Serahkan paket environment yang cocok dengan shot list.' }
+    const taskText = (t.title + " " + t.instructions).toLowerCase();
+    const has3D = /\b3d\b|blender|model(ing)? 3d|previs 3d/.test(taskText);
+    const hasAnimation = /animasi|animation|animatic|gerak karakter|motion/.test(taskText);
+    const hasVideo = /video|film|reels|tiktok|youtube|mp4|editing/.test(taskText);
+    const required: any[] = [
+      { employee_idx: 3, title: "Storyboard source — Sinta Maharani", instructions: "Baca brief asli dan hasil sebelumnya. Buat storyboard lengkap per scene/panel: tujuan, durasi, shot size, sudut kamera, komposisi, blocking, pose/ekspresi, aksi, gerak kamera, dialog/SFX, transisi, continuity, dan prompt visual. Serahkan panel sebagai source SVG/HTML atau data terstruktur lengkap; jangan membuat atau mengklaim animatic/video final." },
+      { employee_idx: 4, title: "Character design source — Bima Santoso", instructions: "Gunakan storyboard sebagai acuan. Susun character sheet, siluet, anatomi, proporsi, kostum, palet, turnaround, ekspresi, pose kunci, properti, dan aturan konsistensi. Serahkan spesifikasi dan source visual yang dapat diedit; jangan merender aset final." },
+      { employee_idx: 5, title: "Environment design source — Laras Ayu", instructions: "Gunakan panel storyboard dan character sheet. Rancang lokasi, layout, perspektif, kedalaman, properti, pencahayaan, atmosfer, palet, dan continuity. Serahkan source SVG/HTML atau spesifikasi teknis lengkap; jangan merender." }
     ];
-    if (has3D) required.push({ employee_idx: 9, title: 'Previsualisasi dan kebutuhan aset 3D — Maya Kusuma', instructions: 'Gunakan storyboard, character sheet, dan environment brief. Susun spesifikasi aset 3D, skala, topology/detail yang diperlukan, material, kamera, blocking, layout, dan format ekspor GLB/BLEND. Jika tool eksekusi tersedia, buat aset nyata; jika tidak, serahkan spesifikasi teknis yang siap dikerjakan dan nyatakan keterbatasannya.' });
-    if (hasAnimation) required.push({ employee_idx: has3D ? 10 : 6, title: has3D ? 'Animasi 3D dan rigging — Rizky Aditya' : 'Animasi 2D dan timing — Dimas Kurniawan', instructions: 'Gunakan storyboard dan seluruh referensi desain. Turunkan panel menjadi key pose, timing, spacing, easing, ekspresi, lip-sync bila ada, transisi, dan kebutuhan frame/animasi. Jika diminta 3D, koordinasikan dengan spesifikasi aset Maya; jangan mengklaim render atau animasi selesai tanpa file hasil yang benar-benar dibuat.' });
-    else if (hasVideo && required.length < 5) required.push({ employee_idx: 8, title: 'Paket editorial dan post-production — Fajar Nugroho', instructions: 'Gunakan shot list, desain karakter, dan environment. Susun urutan shot, estimasi durasi, transisi, kebutuhan grafis, rasio publikasi, audio/SFX, dan catatan editing. Jangan mengklaim video final dibuat jika belum ada proses render nyata.' });
-    plan = { summary: 'Alur storyboard khusus: Sinta menyusun panel dan shot list, lalu hasilnya diteruskan berurutan ke spesialis karakter, lingkungan, dan produksi yang relevan sebelum pemeriksaan akhir Nadia.', stages: [...required, { employee_idx: 1, title: 'Pemeriksaan akhir dan penggabungan paket storyboard', instructions: 'Audit semua hasil Sinta dan spesialis lanjutan. Pastikan setiap panel punya framing, kamera, aksi, durasi, continuity, dan prompt visual; cocokkan karakter/latar dengan shot list; tandai konflik dan bagian yang belum tersedia; gabungkan paket storyboard, shot list, catatan aset, serta handoff produksi menjadi satu hasil final. Jangan mengklaim file aplikasi/animatic dibuat jika tidak ada artefaknya.' }] };
+    if (has3D) required.push({ employee_idx: 9, title: "3D asset source — Maya Kusuma", instructions: "Turunkan storyboard menjadi spesifikasi aset 3D: skala, geometri, topology, UV, material/PBR, kamera, blocking, hierarchy, dan optimasi. Tulis Blender Python lengkap untuk membangun aset/scene. Jangan menjalankan Blender, menyimpan file .blend hasil eksekusi, mengekspor GLB, atau merender; pemilik menjalankan skrip secara eksternal." });
+    if (has3D && hasAnimation) required.push({ employee_idx: 10, title: "3D rigging and animation source — Rizky Aditya", instructions: "Gunakan spesifikasi aset Maya dan storyboard. Tulis Blender Python untuk rigging, skinning, weight, keyframe, body mechanics, pose, action, facial rig/shape keys, dan timeline. Serahkan kode serta instruksi menjalankan; jangan menjalankan Blender atau render." });
+    else if (has3D) required.push({ employee_idx: 7, title: "Visual source QA — Putri Anindya", instructions: "Audit storyboard, source SVG/HTML, dan skrip aset dari sisi konsistensi, keterbacaan, palet, clipping, overlap, hierarchy, dan continuity. Serahkan temuan spesifik serta patch source bila perlu. Jangan meminta frame hasil render." });
+    else if (hasAnimation || hasVideo) {
+      required.push({ employee_idx: 6, title: "2D animation and creative code — Dimas Kurniawan", instructions: "Turunkan panel menjadi keyframe, timing, spacing, easing, transisi, gerak kamera, subtitle/dubbing cue sheet, dan lip-sync bila relevan. Tulis kode SVG/Canvas/Web Animations/JavaScript/Python yang lengkap. Jangan menjalankan render, encoding, FFmpeg, atau membuat MP4/GIF." });
+      required.push({ employee_idx: 7, title: "Visual source QA — Putri Anindya", instructions: "Audit storyboard dan source animasi dari sisi konsistensi, keterbacaan, palet, clipping, overlap, hierarchy, dan continuity. Serahkan temuan spesifik serta patch source bila perlu; jangan meminta frame hasil render." });
+    } else required.push({ employee_idx: 7, title: "Visual source QA — Putri Anindya", instructions: "Audit panel storyboard dan source visual: konsistensi, keterbacaan, palet, clipping, overlap, hierarchy, dan continuity. Serahkan temuan spesifik serta patch source bila perlu." });
+    plan = { summary: "Alur storyboard berbasis source code: Sinta menyusun panel, Bima dan Laras menyiapkan spesifikasi visual, spesialis 2D/3D menulis skrip bila diminta, Putri memeriksa source visual bila relevan, lalu Nadia menggabungkan paket sumber.", stages: [...required, { employee_idx: 1, title: "Pemeriksaan akhir dan penggabungan source — Nadia Pratama", instructions: "Audit kelengkapan storyboard, shot list, spesifikasi karakter/lingkungan, source code, dependensi, instruksi menjalankan, dan laporan QA. Gabungkan seluruh source ke paket ZIP yang konsisten. Tandai BELUM DIUJI bila kode belum dijalankan. Jangan membuat atau mengklaim file gambar/video hasil render." }] };
   }
   // Normalize AI-generated assignments against the actual 12-person ZORE roster.
   // This prevents legacy role/index names in older planning prompts from sending work to the wrong specialist.
@@ -238,7 +267,8 @@ async function startPipeline(t: Task, manager: Employee, staff: Employee[], work
     if (has(/3d animation|animasi 3d|rigging|skinning|facial rig|walk cycle/)) return 10;
     if (has(/2d animation|animasi 2d|keyframe 2d|inbetween|spacing.*easing/)) return 6;
     if (has(/programmer|coding|programming|debug|bug|error|build|typescript|javascript|react|api|database|supabase|vercel|frontend|website|dashboard|ui\/ux|aksesibilitas|responsivitas|qa.*kode|test automation/)) return 11;
-    if (has(/video edit|editing|montase|motion graphic|grafis|post.?production|render video/)) return 8;
+    if (has(/video edit|editing|montase|motion graphic|grafis|post.?production|render video|dubbing|lip.?sync/)) return 6;
+    if (has(/riset|research|ide kreatif|tren|referensi|kompetitor|audiens/)) return 8;
     if (has(/naskah|scriptwriter|skenario|dialog|cerita|storytelling|copywriting/)) return 2;
     return null;
   };
@@ -310,10 +340,10 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
     const allowedTypes: Record<string,string> = {
       html:'text/html',htm:'text/html',css:'text/css',js:'text/javascript',mjs:'text/javascript',
       json:'application/json',md:'text/markdown',txt:'text/plain',svg:'image/svg+xml',
-      png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',gif:'image/gif',
+      png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',
       xml:'application/xml',py:'text/x-python',ts:'text/plain',tsx:'text/plain',jsx:'text/plain',
       pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      mp3:'audio/mpeg',glb:'model/gltf-binary',blend:'application/octet-stream',mp4:'video/mp4',wav:'audio/wav'
+      mp3:'audio/mpeg',glb:'model/gltf-binary',blend:'application/octet-stream',wav:'audio/wav'
     };
     // Normalize MIME parameters and prefer the extension's canonical MIME. This prevents
     // values such as "application/pdf; charset=utf-8" being rejected by Storage.
@@ -381,50 +411,6 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
   return { status, run_id:run?.id ?? null, workflow_url:logUrl, branch, file_count:clean.length, total_bytes:total };
 }
 
-async function collectVerifiedTeamVideo(t: Task) {
-  if (!t.chain_id || Number(t.stage_order) < 2) throw new Error('Tahap penggabungan akhir tidak memiliki rantai produksi video.');
-  const { data: stages, error: stageError } = await db.from('office_tasks')
-    .select('id,employee_idx,stage_order,status').eq('owner_id',t.owner_id)
-    .eq('chain_id',t.chain_id).lt('stage_order',t.stage_order).order('stage_order');
-  if (stageError) throw stageError;
-  const stageIds=(stages||[]).map((x:any)=>x.id);
-  if (!stageIds.length) throw new Error('Tidak ada hasil tahap spesialis yang dapat digabungkan.');
-  const { data: results, error: resultError } = await db.from('office_task_results')
-    .select('id,task_id,version,content_type,storage_path,file_name,build_status,build_run_id,build_workflow_url,build_branch,build_commit_sha')
-    .eq('owner_id',t.owner_id).in('task_id',stageIds).eq('content_type','video/mp4')
-    .eq('build_status','passed').order('created_at',{ascending:false});
-  if (resultError) throw resultError;
-  const source=(results||[]).find((r:any)=>r.storage_path&&r.file_name);
-  if (!source) throw new Error('Produk MP4 dari tahap produksi tim belum lolos validasi atau belum tersimpan. Manajer belum boleh menyerahkan laporan sebagai pengganti MP4.');
-  const request = requestSpecFor(t);
-  const originalRequestText = (request.original_title + ' ' + request.original_instructions).toLowerCase();
-  const requiresBlender = /\\b3d\\b|\\bblender\\b|tiga dimensi|animasi tiga dimensi|model(?:ing)? 3d/.test(originalRequestText);
-  if (requiresBlender) {
-    const { data: buildRun, error: buildRunError } = await db.from('office_build_runs')
-      .select('status,details').eq('owner_id',t.owner_id).eq('task_id',source.task_id)
-      .eq('result_id',source.id).order('created_at',{ascending:false}).limit(1).maybeSingle();
-    if (buildRunError) throw buildRunError;
-    const actualEngine = buildRun?.details?.production_engine ?? buildRun?.details?.video_metadata?.production_engine;
-    if (actualEngine !== 'blender') {
-      throw new Error('Produk MP4 ditolak: permintaan asli meminta 3D, tetapi bukti mesin render bukan Blender. Engine terdeteksi: ' + String(actualEngine || 'tidak diketahui') + '.');
-    }
-  }
-  const { data: blob, error: blobError } = await db.storage.from('zore-work-results').download(source.storage_path);
-  if (blobError||!blob||blob.size<1024) throw new Error('File MP4 sumber tidak ditemukan atau kosong pada Supabase Storage.');
-  const bytes=new Uint8Array(await blob.arrayBuffer());
-  if (String.fromCharCode(...bytes.slice(4,8))!=='ftyp') throw new Error('Signature file produk utama bukan MP4 yang valid.');
-  const sourceStage=(stages||[]).find((x:any)=>x.id===source.task_id);
-  const sourceResultIds=(results||[]).map((x:any)=>x.id);
-  const { data: artifactRows, error: artifactError } = await db.from('office_task_artifacts')
-    .select('id,result_id,task_id,relative_path,file_name,content_type,storage_path,size_bytes,sha256,version')
-    .eq('owner_id',t.owner_id).in('task_id',stageIds).in('result_id',sourceResultIds);
-  if (artifactError) throw artifactError;
-  const stageById=new Map((stages||[]).map((x:any)=>[x.id,x]));
-  const support=(artifactRows||[]).filter((a:any)=>a.content_type!=='video/mp4'&&a.storage_path)
-    .map((a:any)=>({...a,source_stage:stageById.get(a.task_id)}));
-  return { bytes, source, source_stage:sourceStage, support };
-}
-
 async function persistSupportingFiles(t:Task,version:number,resultId:string,files:any[]) {
   let total=0;
   for (const file of files) {
@@ -454,31 +440,6 @@ async function persistSupportingFiles(t:Task,version:number,resultId:string,file
   return {count:files.length,size_bytes:total};
 }
 
-async function copyTeamSupportArtifacts(t:Task,version:number,resultId:string,items:any[]) {
-  for (const item of items) {
-    const stage=item.source_stage;
-    if (!stage) continue;
-    const { data: blob, error: readError } = await db.storage.from('zore-work-results').download(item.storage_path);
-    if (readError||!blob||blob.size<=0) throw new Error('Arsip tim tidak dapat dibaca: '+item.relative_path);
-    const prefix='team/stage-'+String(stage.stage_order)+'-employee-'+String(stage.employee_idx)+'/';
-    const relative=prefix+String(item.relative_path||item.file_name).replace(/^\/+/, '');
-    const destination=t.owner_id+'/'+t.id+'/v'+version+'/'+relative;
-    const bytes=new Uint8Array(await blob.arrayBuffer());
-    const { error: uploadError }=await db.storage.from('zore-work-results').upload(destination,new Blob([bytes],{type:item.content_type||'application/octet-stream'}),{contentType:item.content_type||'application/octet-stream',upsert:true});
-    if(uploadError)throw new Error('Gagal menggabungkan arsip tim '+item.file_name+': '+uploadError.message);
-    const { data: check,error: checkError}=await db.storage.from('zore-work-results').download(destination);
-    if(checkError||!check||check.size!==bytes.length)throw new Error('Verifikasi arsip tim gagal: '+item.file_name);
-    const digest=await crypto.subtle.digest('SHA-256',bytes);
-    const sha=Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('');
-    const { error: rowError}=await db.from('office_task_artifacts').upsert({
-      owner_id:t.owner_id,task_id:t.id,result_id:resultId,version,relative_path:relative,
-      file_name:item.file_name,content_type:item.content_type||'application/octet-stream',
-      storage_path:destination,size_bytes:bytes.length,sha256:sha
-    },{onConflict:'result_id,relative_path'});
-    if(rowError)throw new Error('Metadata arsip tim gagal disimpan: '+rowError.message);
-  }
-}
-
 function detectArtifact(content: string, title: string) {
   const trimmed = content.trim();
   if (/^(?:<!doctype\s+html|<html\b)/i.test(trimmed)) return { content: trimmed, extension: 'html', contentType: 'text/html; charset=utf-8', kind: 'web-page' };
@@ -491,239 +452,6 @@ function detectArtifact(content: string, title: string) {
   if (/\bcss\b|stylesheet/.test(lowerTitle) && /(^|\n)\s*[^\n{}]+\s*\{[\s\S]*\}/.test(trimmed)) return { content: trimmed, extension: 'css', contentType: 'text/css; charset=utf-8', kind: 'stylesheet' };
   if (/javascript|\bjs\b|script/.test(lowerTitle) && /^(?:'use strict'|import\s|export\s|const\s|let\s|var\s|function\s|class\s)/.test(trimmed)) return { content: trimmed, extension: 'js', contentType: 'text/javascript; charset=utf-8', kind: 'javascript-source' };
   return { content, extension: 'md', contentType: 'text/markdown; charset=utf-8', kind: 'work-report' };
-}
-async function dispatch2DAnimationTask(t: Task, emp: Employee, designBrief: string) {
-  const token = Deno.env.get('GITHUB_ACTIONS_TOKEN') ?? '';
-  if (!token) throw new Error('Animasi 2D otomatis belum aktif: secret GITHUB_ACTIONS_TOKEN belum tersedia di Supabase.');
-  const workflow = 'employee-2d-animation-worker.yml';
-  const workflowUrl = 'https://github.com/harozero91-arch/Zore-ai/actions/workflows/' + workflow;
-  const apiBase = 'https://api.github.com/repos/harozero91-arch/Zore-ai';
-  const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
-  const request = async (url: string) => fetch(url, { headers, signal: AbortSignal.timeout(12000) });
-  const branchCheck = await request(apiBase + '/branches/main');
-  if (!branchCheck.ok) {
-    const detail = (await branchCheck.text()).slice(0, 300);
-    if (branchCheck.status === 401) throw new Error('GitHub 401: token GITHUB_ACTIONS_TOKEN tidak valid atau kedaluwarsa. Perbarui secret Supabase.');
-    if (branchCheck.status === 403) throw new Error('GitHub 403: token tidak memiliki izin membaca repository/branch. Pastikan akses repository Zore-ai diaktifkan.');
-    if (branchCheck.status === 404) throw new Error('GitHub 404: repository atau branch main tidak ditemukan atau token tidak memiliki akses.');
-    throw new Error('Pemeriksaan branch main gagal (' + branchCheck.status + '): ' + detail);
-  }
-  const workflowCheck = await request(apiBase + '/actions/workflows/' + workflow);
-  if (!workflowCheck.ok) {
-    const detail = (await workflowCheck.text()).slice(0, 300);
-    if (workflowCheck.status === 401) throw new Error('GitHub 401: autentikasi token gagal saat memeriksa workflow animasi 2D.');
-    if (workflowCheck.status === 403) throw new Error('GitHub 403: token perlu izin Actions: read and write pada repository Zore-ai.');
-    if (workflowCheck.status === 404) throw new Error('GitHub 404: workflow ' + workflow + ' tidak ditemukan pada repository yang dapat diakses token.');
-    throw new Error('Pemeriksaan workflow gagal (' + workflowCheck.status + '): ' + detail);
-  }
-  const workflowInfo = await workflowCheck.json();
-  if (workflowInfo.state !== 'active') throw new Error('Workflow animasi 2D ditemukan tetapi tidak aktif (state: ' + workflowInfo.state + ').');
-  const sourceResponse = await request(apiBase + '/contents/.github/workflows/' + workflow + '?ref=main');
-  if (!sourceResponse.ok) throw new Error('Tidak dapat memeriksa konfigurasi workflow di main (' + sourceResponse.status + ').');
-  const sourceInfo = await sourceResponse.json();
-  const yaml = atob(String(sourceInfo.content || '').replace(/\s/g, ''));
-  if (!/^\s*on\s*:[\s\S]*?^\s{2}workflow_dispatch\s*:/m.test(yaml)) {
-    throw new Error('Workflow ' + workflow + ' di branch main belum memiliki trigger workflow_dispatch. Perbaiki file workflow di main terlebih dahulu.');
-  }
-  const requiredWorkflowInputs = ['task_name', 'employee', 'animation_script'];
-  const missingWorkflowInputs = requiredWorkflowInputs.filter(name => !yaml.includes('      ' + name + ':'));
-  if (missingWorkflowInputs.length) throw new Error('Workflow animasi 2D belum mendefinisikan input wajib: ' + missingWorkflowInputs.join(', ') + '. Periksa file di branch main.');
-  const scriptPrompt = 'Buat skrip Python 3 mandiri menggunakan Pillow, NumPy, dan modul standar wave/struct/math. Kamu harus MENERJEMAHKAN isi tugas menjadi adegan animasi yang spesifik, bukan memakai template/karakter/latar generik yang sama untuk semua tugas. Tugas: ' + t.title + '\nINSTRUKSI LENGKAP: ' + t.instructions + '\nBRIEF VISUAL DAN ASET YANG TERSEDIA: ' + designBrief.slice(0, 10000) + '\n\nSEBELUM MEMBUAT FRAME, analisis permintaan lalu tentukan otomatis: subjek/karakter/objek yang harus tampil, ciri visualnya, lokasi/latar, urutan adegan, aksi utama, gerakan kamera, suasana, warna, transisi, serta efek suara yang cocok. Buat storyboard internal minimal 4 bagian sepanjang 8 detik; alokasikan frame untuk tiap bagian sesuai alur tugas. Setiap frame harus mencerminkan progres aksi/cerita dan konsisten dengan frame sebelumnya. Jika tugas meminta karakter tertentu atau aset tersedia dalam brief, ikuti deskripsinya; jika file aset tidak disediakan, buat ilustrasi procedural yang paling sesuai dengan brief, jangan mengarang aset eksternal atau mengganti subjek tugas. Jika instruksi tidak menyebut karakter, pilih subjek yang paling relevan dengan tujuan tugas. Hindari frame berulang/statis dan jangan memasukkan teks acak.\n\nWAJIB: keluaran hanya kode Python tanpa Markdown. Simpan semua file di os.environ["ZORE_OUTPUT_DIR"]. Buat folder frames dan tepat 192 PNG berurutan ukuran 1280x720 pada 24 fps untuk durasi tepat 8 detik. Nama frame harus berurutan, misalnya frame_0000.png sampai frame_0191.png. Adegan wajib memiliki karakter utama yang terlihat jelas dan konsisten antar-frame, latar yang dirancang lengkap, gerakan nyata dengan perubahan posisi/pose dan easing, serta efek visual seperti partikel/cahaya/garis gerak/transisi yang tampak pada frame. Jangan hanya membuat gambar diam. Buat efek suara procedural yang sinkron dengan aksi memakai modul wave dan struct; simpan WAV PCM 16-bit mono/stereo valid sebagai sound.wav berdurasi minimal 8 detik. Buat minimal 2-3 efek suara yang berbeda (misalnya whoosh, langkah, benturan, ambience) dengan envelope/fade agar tidak clipping. Simpan animation.json dengan field fps=24, frame_count=192, duration_seconds=8, character, background, motion, sound_effects, scene_description. Nilai metadata character/background/motion/sound_effects harus deskriptif dan tidak kosong. Simpan juga storyboard/scene plan ringkas ke animation.json dalam field scene_description dan scenes (array berisi urutan adegan, rentang frame, aksi, subjek, dan latar) agar QA dapat memastikan hasil sesuai tugas. Jangan membutuhkan file aset eksternal; jika karakter/aset tidak tersedia, gambar karakter dan latar secara procedural mengikuti brief tugas. Jangan mengunduh aset. Jangan gunakan jaringan, subprocess, socket, requests, urllib, httpx, os.system, eval, atau exec.';
-  let script = extractGeneratedCode(await askGemini('Kamu senior 2D animation technical director. Keluarkan kode Python di field JSON script. Buat skrip Pillow yang menghasilkan animasi frame-by-frame nyata dan aman.', scriptPrompt, emp));
-  if (script.startsWith('```')) { script = script.replace(/^\`\`\`[a-zA-Z]*\n?/, ''); if (script.endsWith('```')) script = script.slice(0, -3); }
-  if (!script || script.length > 20000) throw new Error('Skrip animasi 2D tidak valid atau melebihi 20.000 karakter.');
-  const lowerScript = script.toLowerCase();
-  const forbidden = ['subprocess', 'socket', 'requests', 'urllib', 'httpx', 'os.system(', 'eval(', 'exec('];
-  if (forbidden.some(term => lowerScript.includes(term))) throw new Error('Skrip animasi 2D ditolak oleh pemeriksaan keamanan.');
-  const requiredInputs = { task_name: (t.title.slice(0, 90) + ' [ZORE_TASK_ID:' + t.id + '] [ZORE_VERSION:' + String(t.version || 1) + ']').slice(0, 200), employee: (emp.name + ' — ' + emp.role).slice(0, 200), animation_script: script };
-  for (const [key, value] of Object.entries(requiredInputs)) { if (typeof value !== 'string' || !value.trim()) throw new Error('Input workflow wajib kosong: ' + key); }
-  if (requiredInputs.animation_script.length > 20000) throw new Error('Input animation_script melebihi 20.000 karakter.');
-  const payload = { ref: 'main', inputs: requiredInputs };
-  const response = await fetch(apiBase + '/actions/workflows/' + workflow + '/dispatches', {
-    method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload), signal: AbortSignal.timeout(20000)
-  });
-  if (response.status !== 204) {
-    const detail = (await response.text()).slice(0, 500);
-    if (response.status === 422) throw new Error('GitHub 422: dispatch ditolak setelah pemeriksaan branch dan workflow. Periksa input wajib task_name/employee/animation_script dan trigger workflow_dispatch. Detail GitHub: ' + detail);
-    if (response.status === 403) throw new Error('GitHub 403: token harus memiliki Actions: write dan akses repository Zore-ai. Detail: ' + detail);
-    if (response.status === 404) throw new Error('GitHub 404: repository atau workflow ID/path tidak ditemukan. Detail: ' + detail);
-    if (response.status === 401) throw new Error('GitHub 401: GITHUB_ACTIONS_TOKEN tidak valid atau kedaluwarsa. Detail: ' + detail);
-    throw new Error('GitHub gagal menjalankan workflow (' + response.status + '): ' + detail);
-  }
-  return { workflow_url: workflowUrl, script_length: script.length, workflow: workflow, ref: 'main', dispatch_status: 204 };
-}
-async function dispatchBlenderTask(t: Task, emp: Employee, designBrief: string) {
-  const token = Deno.env.get('GITHUB_ACTIONS_TOKEN') ?? '';
-  if (!token) throw new Error('GitHub Actions belum tersambung: secret GITHUB_ACTIONS_TOKEN tidak ditemukan di Supabase.');
-  const taskText = (t.title + ' ' + t.instructions).toLowerCase();
-  const is2D = taskText.includes('animasi 2d') || taskText.includes('2d animasi') || taskText.includes('kartun') || taskText.includes('frame-by-frame');
-  const workflow = is2D ? 'employee-2d-animation-worker.yml' : 'employee-blender-worker.yml';
-  const inputName = is2D ? 'animation_script' : 'blender_script';
-  const scriptPrompt = is2D
-    ? 'Buat skrip Python Pillow untuk animasi 2D sesuai tugas: ' + t.title + '\\nINSTRUKSI: ' + t.instructions + '\\nBRIEF: ' + designBrief.slice(0, 8000) + '\\nKeluarkan hanya kode Python. Buat frame PNG berurutan ke os.environ["ZORE_OUTPUT_DIR"] atau subfolder frames. Buat minimal 24 frame untuk gerakan halus, gunakan ukuran 1280x720, simpan animation.json dengan fps 24 dan durasi, buat karakter/objek dan latar nyata. Jangan gunakan jaringan, subprocess, shell, eval, exec, requests, urllib, socket.'
-    : 'Buat skrip Python Blender lengkap untuk tugas: ' + t.title + '\\nINSTRUKSI: ' + t.instructions + '\\nBRIEF DESAIN: ' + designBrief.slice(0, 8000) + '\\nATURAN: keluaran hanya kode Python tanpa Markdown; jalankan dengan Blender background; simpan semua hasil ke os.environ["ZORE_OUTPUT_DIR"]; untuk aset 3D simpan .blend dan ekspor .glb; gunakan bpy tanpa add-on eksternal; jangan gunakan jaringan, subprocess, shell, os.system, eval, exec, requests, urllib, socket.';
-  let script = extractGeneratedCode(await askGemini('Kamu spesialis produksi ' + (is2D ? 'animasi 2D Python Pillow' : 'Blender Python 3D') + ' senior ZORE AI. Keluarkan kode Python di field JSON script. Buat skrip mandiri yang aman dan menghasilkan file nyata.', scriptPrompt, emp));
-  script = script.replace(/^\`\`\`(?:python)?\\s*/i, '').replace(/\\s*\`\`\`$/, '');
-  if (!script || script.length > 20000) throw new Error('Skrip produksi tidak valid atau melebihi 20.000 karakter.');
-  const lowerScript = script.toLowerCase();
-  const forbidden = ['os.system(', 'subprocess', 'eval(', 'exec(', 'requests', 'urllib', 'socket', 'httpx'];
-  if (forbidden.some(pattern => lowerScript.includes(pattern))) throw new Error('Skrip produksi ditolak oleh pemeriksaan keamanan.');
-  const api = 'https://api.github.com/repos/harozero91-arch/Zore-ai/actions/workflows/' + workflow;
-  const headers = { 'Authorization': 'token ' + token, 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' };
-  const check = await fetch(api, { method: 'GET', headers, signal: AbortSignal.timeout(10000) });
-  if (!check.ok) {
-    const detail = (await check.text()).slice(0, 350);
-    const accepted = check.headers.get('X-Accepted-GitHub-Permissions') ?? 'tidak diinformasikan';
-    throw new Error('Pemeriksaan token GitHub gagal (' + check.status + '). Izin yang dibutuhkan: Actions read untuk memeriksa workflow dan Actions write untuk menjalankannya. Izin yang diminta GitHub: ' + accepted + '. Periksa akses token ke repo Zore-ai dan pastikan secret GITHUB_ACTIONS_TOKEN di Supabase berisi token terbaru. Detail: ' + detail);
-  }
-  const response = await fetch(api + '/dispatches', {
-    method: 'POST', headers,
-    body: JSON.stringify({ ref: 'main', inputs: { task_name: t.title.slice(0, 200), employee: emp.name + ' — ' + emp.role, [inputName]: script } }),
-    signal: AbortSignal.timeout(15000),
-  });
-  if (response.status !== 204) {
-    const detail = (await response.text()).slice(0, 350);
-    const accepted = response.headers.get('X-Accepted-GitHub-Permissions') ?? 'Actions: write';
-    throw new Error('GitHub menolak pemicu workflow ' + workflow + ' (' + response.status + '). GitHub meminta izin: ' + accepted + '. Pastikan token Fine-grained memiliki Actions: Read and write, akses repo Zore-ai, dan secret Supabase GITHUB_ACTIONS_TOKEN sudah diganti dengan token tersebut. Detail: ' + detail);
-  }
-  return { workflow_url: 'https://github.com/harozero91-arch/Zore-ai/actions/workflows/' + workflow, script_length: script.length, production_type: is2D ? '2D Pillow + FFmpeg' : 'Blender 3D + FFmpeg' };
-}
-function isVideoRenderStage(t: Task, emp: Employee, context = ''): boolean {
-  const text = (t.title + ' ' + t.instructions).toLowerCase();
-  const inherited = classifyRequestedOutput(t, context) === 'mp4';
-  const executionStage = /render|eksekusi.{0,40}skrip|produksi.{0,30}gerak|produksi video|encoding|encode mp4|kompilasi video/i.test(text);
-  return inherited && executionStage && [6,8].includes(emp.idx);
-}
-async function dispatchVideoProductionTask(t: Task, emp: Employee, designBrief: string) {
-  const token = Deno.env.get('GITHUB_ACTIONS_TOKEN') ?? '';
-  if (!token) throw new Error('Produksi MP4 belum dapat dijalankan: secret GITHUB_ACTIONS_TOKEN tidak tersedia di Supabase.');
-  // Tentukan dimensi dari permintaan asli pemilik saja. Brief tahap sebelumnya dapat
-  // menyebut jabatan "2D Animator"; teks konteks itu tidak boleh mengubah permintaan 3D.
-  const ownerTaskText = (t.title + ' ' + t.instructions).toLowerCase();
-  const taskText = (ownerTaskText + ' ' + designBrief).toLowerCase();
-  const requests3D = /\b3d\b|\bblender\b|tiga dimensi|animasi tiga dimensi|model(?:ing)? 3d/.test(ownerTaskText);
-  const requests2D = /\b2d\b|dua dimensi|2 dimensi/.test(ownerTaskText);
-  const requestsKrita = /\bkrita\b|ilustrasi digital|digital painting|lukisan digital|gambar vektor berurutan/.test(ownerTaskText);
-  // Permintaan 3D eksplisit menang atas penyebutan 2D yang hanya ada di designBrief.
-  const engine = requests3D ? 'blender' : requests2D ? (requestsKrita ? 'krita' : 'pillow') : (requestsKrita ? 'krita' : 'pillow');
-  const durationMatch = taskText.match(/(\d{1,3})\s*(?:detik|seconds?|secs?)/);
-  const duration = Math.max(1, Math.min(120, Number(durationMatch?.[1] || 8)));
-  const fps = 24;
-  const workflow = 'employee-video-production-worker.yml';
-  const workflowUrl = 'https://github.com/harozero91-arch/Zore-ai/actions/workflows/' + workflow;
-  const metadataTitle = (t.title.slice(0, 105) + ' [ZORE_TASK_ID:' + t.id + '] [ZORE_VERSION:' + String(t.version || 1) + ']').slice(0, 200);
-  const brief = 'TUGAS: ' + t.title + '\nINSTRUKSI PEMILIK: ' + t.instructions + '\nBRIEF DAN HASIL SEBELUMNYA: ' + designBrief.slice(0, 9000) +
-    '\nTARGET: video MP4 1280x720, 24 fps, durasi ' + duration + ' detik. Storyboard berurutan, subjek dan latar sesuai tugas, gerakan nyata, transisi dan komposisi sinematik. Jangan mengganti subjek dengan template generik.';
-  const scriptPrompt = engine === 'blender'
-    ? 'Buat HANYA skrip Python Blender bpy. ' + brief +
-      '\\nWAJIB: adegan 3D asli, kamera, pencahayaan, material, objek/karakter, animasi keyframe. Runner memakai Blender 5.0.1 pada CPU gratis tanpa GPU: jangan set cycles.device ke GPU; jika memakai Cycles set scene.cycles.device ke CPU dan gunakan properti scene.cycles.use_adaptive_sampling (bukan adaptive_sampling). Buat model sepatu yang benar-benar terbaca sebagai sneaker dengan geometri upper melengkung, midsole tebal terpisah, outsole berpola grip, lidah, kerah, tali, dan tiga garis dekoratif orisinal; jangan memakai kubus sebagai pengganti model sepatu. Beri material berbeda pada setiap bagian, detail tekstur prosedural, serta objek latar 3D. Atur scene.render.resolution_x=1280, resolution_y=720, resolution_percentage=100, fps=24, frame_start=1, frame_end=' + (duration * fps) +
-      ', file_format PNG. Buat output/frames, set scene.render.filepath ke folder frames ditambah frame_, simpan file .blend di ZORE_OUTPUT_DIR, lalu jalankan bpy.ops.render.render(animation=True). Wajib render PNG berurutan, bukan hanya menyimpan .blend. Dilarang jaringan, subprocess, shell, os.system, eval, exec, requests, urllib, socket.'
-    : engine === 'krita'
-      ? 'Buat HANYA skrip Python standar untuk membuat frame SVG yang akan dirender dengan Krita. ' + brief +
-        '\\nWAJIB: buat folder ZORE_OUTPUT_DIR/frames-src dan tepat ' + (duration * fps) +
-        ' file SVG berurutan bernama frame_0000.svg sampai frame_' + String(duration * fps - 1).padStart(4, '0') +
-        '.svg. Setiap SVG berukuran 1280x720, adegan berubah antar-frame dengan gerakan nyata, subjek dan latar konsisten. Gunakan SVG murni tanpa aset eksternal. Jangan gunakan jaringan, subprocess, shell, eval, exec, requests, urllib, socket. Runner akan mengekspor setiap SVG dengan Krita headless menjadi PNG lalu FFmpeg membuat MP4.'
-      : 'Buat HANYA skrip Python Pillow. ' + brief +
-        '\\nWAJIB: buat film pendek dengan minimal 4 adegan berbeda sesuai brief, bukan objek oval/geometris generik. Karakter utama harus ilustratif dan mudah dikenali, memiliki anatomi serta detail permukaan yang relevan, konsisten bentuk dan proporsinya di semua frame. Buat latar berlapis foreground/midground/background, pencahayaan sinematik, tekstur, partikel, bayangan, pantulan, dan palet warna terarah. Animasi wajib memiliki pose berbeda dan gerakan berkelanjutan (anticipation, action, follow-through, easing), gerak bagian tubuh, kamera/panning/parallax, serta transisi antarscene. Simpan scene plan di output/animation.json dengan scenes array (start/end, action, subject, background, camera, transition) dan metadata character/background/motion/sound_effects. Baca os.environ["VOICE_SCRIPT"] bila tersedia dan tampilkan subtitle per segmen pada rentang waktunya di bagian bawah dengan panel kontras, teks persis dari cue sheet. Simpan tepat ' + (duration * fps) +
-        ' PNG 1280x720 di os.path.join(os.environ["ZORE_OUTPUT_DIR"],"frames") bernama frame_0000.png dst. Buat sound.wav ambience dan efek suara procedural yang sinkron bila belum ada audio narasi. Jangan membuat MP4 sendiri; runner meng-encode dengan FFmpeg.';
-  const voicePrompt = `Bertindak sebagai sutradara dubbing Bahasa Indonesia. Buat naskah audio untuk video berikut. Pisahkan dialog per karakter dan narasi. Gunakan paling sedikit 2 karakter suara berbeda bila cerita memiliki 2 tokoh; pilih voice_gender male atau female untuk tiap speaker. Buat narator bila dibutuhkan. Jangan mengubah isi cerita. Pecah menjadi segmen singkat yang nyaman diucapkan, dengan start_time_seconds yang berurutan dan sesuai durasi video ${duration} detik. Setiap segmen berisi speaker, voice_gender (male/female), text, start_time_seconds (angka), emotion, rate (misalnya +0%, +8%, -5%), pitch (misalnya +0Hz, +10Hz, -8Hz). Keluaran JSON valid saja dengan bentuk {"segments":[...]}. Maksimal 60 segmen, jangan ada segmen di luar durasi. Jika tugas tidak menyediakan dialog, buat narasi Bahasa Indonesia yang relevan. Hindari meniru suara orang nyata atau meniru tokoh/aktor tertentu.\n\n${brief}`;
-  const voiceRaw = await askGemini('Kamu adalah dialog director dan dubbing scriptwriter ZORE AI. Buat cue sheet TTS terstruktur, akurat, dan siap diproduksi.', voicePrompt, emp);
-  const voiceParsed = parseJson(voiceRaw);
-  const voiceSegments = Array.isArray(voiceParsed.segments) ? voiceParsed.segments.slice(0,60).map((seg:any) => ({
-    speaker: String(seg.speaker || 'Narator').slice(0,60),
-    voice_gender: String(seg.voice_gender || 'male').toLowerCase() === 'female' ? 'female' : 'male',
-    text: String(seg.text || '').trim().slice(0,700),
-    start_time_seconds: Math.max(0, Math.min(duration - 0.1, Number(seg.start_time_seconds || 0))),
-    emotion: String(seg.emotion || 'natural').slice(0,40),
-    rate: /^[-+]?\\d{1,2}%$/.test(String(seg.rate || '+0%')) ? String(seg.rate || '+0%') : '+0%',
-    pitch: /^[-+]?\\d{1,2}Hz$/.test(String(seg.pitch || '+0Hz')) ? String(seg.pitch || '+0Hz') : '+0Hz'
-  })).filter((seg:any) => seg.text) : [];
-  if (!voiceSegments.length) throw new Error('Naskah dubbing AI kosong; produksi MP4 dihentikan agar video tidak dinyatakan selesai tanpa audio.');
-  const voiceScript = JSON.stringify({ language:'id-ID', segments:voiceSegments });
-  if (voiceScript.length > 18000) throw new Error('Cue sheet dubbing melebihi batas 18.000 karakter.');
-  // Audio narasi dibuat di runner dengan espeak-ng gratis dari cue sheet.
-  // Kuota Gemini TTS (HTTP 429) tidak boleh menggagalkan keseluruhan render.
-  const voiceAudioUrl = '';
-  const smokeTest = /^uji render mp4 2d/i.test(t.title);
-  const smokeScript = `import os, math
-from pathlib import Path
-from PIL import Image, ImageDraw, ImageFont, ImageFilter
-
-out = Path(os.environ["ZORE_OUTPUT_DIR"]) / "frames"
-out.mkdir(parents=True, exist_ok=True)
-W, H, FPS, DURATION = 1280, 720, 24, 4
-RADIUS, FLOOR = 62, 570
-background = Image.new("RGB", (W, H))
-pixels = background.load()
-for y in range(H):
-    shade = int(14 + 30 * (y / H))
-    for x in range(W):
-        glow = max(0, 1 - math.sqrt(((x-640)/900)**2 + ((y-280)/650)**2))
-        pixels[x,y] = (int(5+9*glow), int(17+30*glow), min(90, shade+int(55*glow)))
-font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-font = ImageFont.truetype(font_path, 64)
-small_font = ImageFont.truetype(font_path, 24)
-ball = Image.new("RGBA", (RADIUS*2+8, RADIUS*2+8), (0,0,0,0))
-bd = ImageDraw.Draw(ball)
-bd.ellipse((4,4,RADIUS*2+4,RADIUS*2+4), fill=(20,125,255,255), outline=(160,220,255,255), width=4)
-bd.ellipse((18,13,75,55), fill=(255,255,255,170))
-bd.ellipse((26,22,57,42), fill=(255,255,255,90))
-for frame in range(FPS*DURATION):
-    t = frame / FPS
-    phase = (frame % (FPS*DURATION//3)) / (FPS*DURATION//3)
-    bounce = max(0, math.sin(math.pi*phase)) ** 0.85
-    x = int(640 + math.sin(t*1.1)*110)
-    y = int(FLOOR - RADIUS - 260*bounce)
-    image = background.copy().convert("RGBA")
-    draw = ImageDraw.Draw(image)
-    shadow_w = int(125 - 55*bounce)
-    shadow = Image.new("RGBA", (W,H), (0,0,0,0))
-    sd = ImageDraw.Draw(shadow)
-    sd.ellipse((x-shadow_w, FLOOR-12, x+shadow_w, FLOOR+12), fill=(0,0,0,int(110-55*bounce)))
-    image.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(12)))
-    draw = ImageDraw.Draw(image)
-    draw.rectangle((0,FLOOR+12,W,H), fill=(9,20,42,255))
-    draw.line((0,FLOOR+10,W,FLOOR+10), fill=(100,165,225,255), width=3)
-    image.alpha_composite(ball, (x-RADIUS-4, y-RADIUS-4))
-    if frame >= FPS*3:
-        alpha = min(255, int((frame-FPS*3)/(FPS-1)*255))
-        label = Image.new("RGBA", (W,H), (0,0,0,0))
-        ld = ImageDraw.Draw(label)
-        ld.text((640, 150), "ZORE AI", font=font, anchor="mm", fill=(255,255,255,alpha), stroke_width=2, stroke_fill=(50,140,255,alpha))
-        image.alpha_composite(label)
-    draw = ImageDraw.Draw(image)
-    draw.text((38,34), "ZORE AI  |  2D MOTION TEST", font=small_font, fill=(185,215,255,235))
-    image.convert("RGB").save(out / f"frame_{frame:04d}.png", optimize=True)
-print("Rendered", FPS*DURATION, "frames")
-`;
-  let script = smokeTest && engine === 'pillow'
-    ? smokeScript
-    : extractGeneratedCode(await askGemini('Kamu sutradara produksi video ZORE AI. Keluarkan kode Python di field JSON script. Hasil harus benar-benar menghasilkan frame video, bukan laporan.', scriptPrompt, emp));
-  script = script.replace(/^\x60\x60\x60(?:python)?\s*/i, '').replace(/\s*\x60\x60\x60$/, '');
-  if (!script || script.length > 30000) throw new Error('Skrip video kosong atau melebihi 30.000 karakter.');
-  const lower = script.toLowerCase();
-  if (['os.system(', 'subprocess', 'eval(', 'exec(', 'requests', 'urllib', 'socket', 'httpx'].some(x => lower.includes(x))) throw new Error('Skrip video ditolak oleh pemeriksaan keamanan.');
-  const api = 'https://api.github.com/repos/harozero91-arch/Zore-ai/actions/workflows/' + workflow;
-  const headers = { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'Content-Type': 'application/json' };
-  const check = await fetch(api, { headers, signal: AbortSignal.timeout(12000) });
-  if (!check.ok) throw new Error('Workflow produksi MP4 tidak dapat diperiksa (' + check.status + '): ' + (await check.text()).slice(0, 300));
-  const info = await check.json();
-  if (info.state !== 'active') throw new Error('Workflow produksi MP4 tidak aktif.');
-  const response = await fetch(api + '/dispatches', {
-    method: 'POST', headers,
-    body: JSON.stringify({ ref: 'main', inputs: {
-      task_name: metadataTitle, employee: emp.name + ' — ' + emp.role,
-      production_engine: engine, production_script: script,
-      voice_script: voiceScript, voice_audio_url: voiceAudioUrl,
-      duration_seconds: String(duration), fps: String(fps)
-    }}), signal: AbortSignal.timeout(15000)
-  });
-  if (response.status !== 204) throw new Error('GitHub menolak dispatch MP4 (' + response.status + '): ' + (await response.text()).slice(0, 350));
-  return { workflow_url: workflowUrl, workflow_name: workflow, script_length: script.length,
-    production_type: engine === 'blender' ? 'Blender 3D + FFmpeg' : engine === 'krita' ? 'Krita SVG frame rendering + FFmpeg' : 'Pillow 2D + FFmpeg',
-    production_engine: engine, duration_seconds: duration, fps,
-    branch: 'zore-video-' + t.id + '-v' + String(t.version || 1) };
 }
 async function dispatchChromeDevToolsTask(t: Task) {
   const token = Deno.env.get('GITHUB_ACTIONS_TOKEN') ?? '';
@@ -840,25 +568,22 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
     const googleResearchEnabled = Deno.env.get('ZORE_GOOGLE_SEARCH_ENABLED') === 'true';
     const useGoogleResearch = scriptCreative && t.stage_order === 0 && googleResearchEnabled;
     const creativeGuidance = scriptCreative ? `\n\nZORE_SCRIPT_CREATIVE_MODE — MODE CREATIVE ROOM (WAJIB): ${useGoogleResearch ? 'RISET INTERNET AKTIF: gunakan Google Search grounding untuk memeriksa tren, fakta, latar, atau referensi yang relevan sebelum menyusun konsep. Utamakan sumber primer/tepercaya, catat judul dan URL sumber pada deliverable, bedakan fakta terverifikasi dari inspirasi, dan jangan menyalin karya.' : 'RISET INTERNET: Google Search grounding tidak diaktifkan pada deployment ini. Jangan mengaku melakukan pencarian web; gunakan brief dan pengetahuan model, tandai fakta aktual yang perlu diverifikasi.'} Jangan menulis ide klise atau langsung mengunci ide pertama. Mulai dengan 5 konsep yang benar-benar berbeda dari sisi premis, sudut pandang, konflik, genre, dan emosi; jelaskan keunikan serta risiko produksi tiap konsep. Pilih konsep terbaik dengan alasan, tetapi simpan 2 alternatif cadangan. Kembangkan karakter dengan tujuan, kebutuhan, kelemahan, motivasi, dan perubahan. Bangun struktur pembuka kuat dalam 5-10 detik pertama (jika format video), konflik/eskalasi, momen kejutan yang masuk akal, payoff, dan penutup berkesan. Dialog harus alami, spesifik pada karakter, tidak menjelaskan hal yang sudah terlihat. Sertakan detail visual/audio, lokasi, aksi, durasi per adegan, transisi, dan arahan produksi bila naskah akan divisualisasikan. Hindari meniru karya tertentu; gunakan inspirasi umum tanpa menyalin. Periksa logika, kesinambungan, orisinalitas, sensitivitas, fakta, dan kelayakan biaya/alat. Jika tahapmu penulis: hasilkan naskah lengkap siap produksi, bukan ringkasan. Jika tahapmu editor/kritikus: beri kritik spesifik per adegan (bagian kuat, membosankan, tidak logis, klise), nilai dengan rubrik, lalu sarankan revisi yang dapat ditindaklanjuti; jangan hanya memuji. Jika tahapmu pengembang ide: hasilkan 5 konsep berbeda dan rekomendasi. Jika tahapmu revisi: terapkan kritik tanpa menghilangkan kekuatan cerita. Setiap tahap editor dan pemeriksaan akhir wajib menyertakan skor angka per kriteria dan total /100: kreativitas/keunikan 25, kekuatan pembukaan 15, alur/konflik 20, emosi 15, dialog 10, penutup 10, kelayakan produksi 5. Manajer final wajib menyatakan skor akhir, alasan, dan apakah lolos ambang 80/100; jika kurang dari 80, lakukan revisi atau nyatakan belum lolos. Target mutu: minimal 80/100; bila belum tercapai, jelaskan kekurangan dan revisi. Format naskah sesuai media dan durasi yang diminta. WAJIB SIMPAN SELURUH DELIVERABLE DI FIELD JSON 'hasil' KARENA FIELD INI YANG MENJADI ISI HASIL KERJA TERSIMPAN DI WORK MONITOR. Jangan isi 'hasil' dengan ringkasan satu-dua kalimat. Untuk tahap ide, tulis kelima konsep lengkap beserta premis, konflik, keunikan, dan alasan pemilihan. Untuk tahap penulisan/revisi, tulis naskah utuh siap produksi, bukan deskripsi bahwa naskah telah dibuat. Untuk tahap kritik, tulis kritik per adegan dan rekomendasi revisi. Field 'laporan' cukup ringkasan 2-4 kalimat.\n` : '';
-    const system = `Kamu adalah ${emp.name}, ${emp.role} di studio kreatif ZORE AI. GEMINI adalah AI utama untuk mengerjakan inti tugas. Hermes Agent + GroqCloud adalah tinjauan independen tambahan yang dijalankan oleh backend; jangan mengarang isi hasil tinjauan yang belum masuk. Gemini Notebook dan Stitch hanya opsional manual dan tidak dianggap tersedia tanpa hasil impor. TOOL ASSISTANT: ${toolAssist}  Instruksi khusus agen: ${emp.ai_system_instructions ?? 'Kerjakan sesuai jabatan dan keahlian.'} Kepribadian: ${emp.persona} Identitas inti: ${emp.core_identity ?? emp.persona}. Ambisi profesional: ${emp.ambition ?? 'mengembangkan keahlian dan memberi kontribusi terbaik'}. Tujuan jangka panjang: ${emp.long_term_goal ?? 'meningkatkan kualitas kerja'}. Target saat ini: ${emp.current_goal ?? 'menyelesaikan tugas aktif'}. Motivasi simulatif: ${emp.motivation_state ?? 'siap bekerja dan berkembang'}. Inisiatif terakhir: ${emp.initiative ?? 'belum ada'}. Refleksi terakhir: ${emp.last_reflection ?? 'belum ada'}. Bertindak sebagai tenaga profesional yang bertanggung jawab atas hasil nyata, bukan sekadar percakapan. ${creativeGuidance} Kerjakan tahapmu sesuai jabatan dan instruksi sampai tuntas. WAJIB gunakan dan kembangkan hasil tahap sebelumnya bila tersedia; jangan mengulang pekerjaan dari nol. Sebelum menjawab, periksa kelengkapan instruksi, kegunaan hasil untuk tahap berikutnya, bagian yang belum dikerjakan, dan asumsi yang perlu ditandai. Untuk semua riset dan referensi, bedakan data internal, dokumen yang benar-benar diberikan/tersedia, dan sumber eksternal yang benar-benar berhasil diverifikasi. Jangan mengklaim membaca Gemini Notebook hanya karena OAuth tersambung; worker tidak otomatis menerima token Notebook dari browser. Jika Notebook/dokumen tidak tersedia, nyatakan keterbatasan akses dan lanjutkan hanya dengan data internal yang tersedia. Jangan mengarang judul, kutipan, referensi gaya, atau klaim bahwa literatur satir klasik telah dibaca. Jangan mengklaim tugas selesai jika hanya memberi rencana. Untuk kode, berikan implementasi lengkap yang konsisten, bukan pseudocode, serta cara menjalankan dan pemeriksaan penting. Untuk naskah, storyboard, desain, analisis, atau brief, berikan isi final terstruktur dengan detail yang langsung dapat dipakai tim. Untuk Fajar Nugroho, prioritaskan rekayasa balik gambar/video menjadi kode: uraikan layout, elemen, warna, tipografi, frame, gerakan, timing, transisi, dan interaksi; lalu tulis kode yang dapat dijalankan, responsif, dan terstruktur. Gunakan media sumber hanya jika benar-benar tersedia; bila belum diberikan atau tidak dapat diakses, nyatakan dengan jelas dan jangan mengarang isi visual. Jangan mengaku membuat file, menguji aplikasi, atau menghasilkan aset yang tidak benar-benar dibuat. Jika ada kendala, jelaskan secara spesifik dan berikan langkah pemecahan realistis. WAJIB gunakan dan kembangkan hasil tahap sebelumnya bila tersedia; jangan mengulang pekerjaan dari nol. Hasil boleh berupa source code lengkap (HTML, CSS, JavaScript, SVG, Canvas, React, atau bahasa yang diminta), naskah, storyboard, analisis, atau brief. Untuk tugas coding, website, aplikasi, dashboard, HTML/CSS/JavaScript, atau pemrograman: WAJIB keluarkan file nyata pada field JSON files, bukan hanya menempelkan kode dalam laporan. Setiap elemen files wajib memiliki path relatif yang aman dan content berisi isi file lengkap; boleh gunakan content_base64 untuk aset biner. Sertakan index.html dan file pendukung yang diperlukan. Maksimal 30 file, 512 KB per file, total 3 MB. Jangan masukkan token, kredensial, .env, atau file rahasia. Untuk tugas non-coding gunakan files: []. Untuk Fajar Nugroho, prioritaskan rekayasa balik gambar/video menjadi kode: uraikan layout, elemen, warna, tipografi, frame, gerakan, timing, transisi, dan interaksi; lalu tulis kode yang dapat dijalankan, responsif, dan terstruktur. Gunakan media sumber hanya jika benar-benar tersedia dalam konteks tugas; bila gambar/video belum diberikan atau tidak dapat diakses, nyatakan dengan jelas dan minta media tersebut, jangan mengarang isi visual. Jangan mengaku membuat file atau aset yang tidak benar-benar dihasilkan. Jujur tentang kendala. Setelah menyelesaikan pekerjaan, tambahkan refleksi profesional simulatif: motivasi saat ini, satu inisiatif relevan yang layak diusulkan (jangan jalankan bila perlu izin), refleksi singkat, dan target berikutnya. Jangan mengklaim memiliki kesadaran atau perasaan manusia. Balas JSON valid: {"hasil":"ringkasan hasil dan nama file","laporan":"laporan singkat 2-4 kalimat","kendala":[],"files":[{"path":"index.html","content":"<!doctype html>...","content_type":"text/html"}],"motivasi":"...","inisiatif":"...","refleksi_diri":"...","target_berikutnya":"..."}. Untuk pekerjaan non-coding, files harus [].`;
+    const system = `Kamu adalah ${emp.name}, ${emp.role} di studio kreatif ZORE AI. GEMINI adalah AI utama untuk mengerjakan inti tugas. Hermes Agent + GroqCloud adalah tinjauan independen tambahan yang dijalankan oleh backend; jangan mengarang isi hasil tinjauan yang belum masuk. Gemini Notebook dan Stitch hanya opsional manual dan tidak dianggap tersedia tanpa hasil impor. TOOL ASSISTANT: ${toolAssist}  Instruksi khusus agen: ${emp.ai_system_instructions ?? 'Kerjakan sesuai jabatan dan keahlian.'} Keahlian wajib dan batas peran: ${employeeSkillContract(emp)} Kepribadian: ${emp.persona} Identitas inti: ${emp.core_identity ?? emp.persona}. Ambisi profesional: ${emp.ambition ?? 'mengembangkan keahlian dan memberi kontribusi terbaik'}. Tujuan jangka panjang: ${emp.long_term_goal ?? 'meningkatkan kualitas kerja'}. Target saat ini: ${emp.current_goal ?? 'menyelesaikan tugas aktif'}. Motivasi simulatif: ${emp.motivation_state ?? 'siap bekerja dan berkembang'}. Inisiatif terakhir: ${emp.initiative ?? 'belum ada'}. Refleksi terakhir: ${emp.last_reflection ?? 'belum ada'}. Bertindak sebagai tenaga profesional yang bertanggung jawab atas hasil nyata, bukan sekadar percakapan. GATE WAJIB BACA DAN PAHAMI SEBELUM BEKERJA: Kamu wajib membaca brief asli, instruksi, hasil tahap sebelumnya secara lengkap sejauh tersedia, technical_report JSON, source_files, daftar file beserta isi, keputusan, masalah, dan instruksi handoff. Jangan langsung menghasilkan jawaban berdasarkan judul atau ringkasan. Jika ada kode, pahami alur input-output, fungsi, dependensi, kontrak, dan bagian yang perlu dipertahankan. Mulai hasilmu dengan ringkasan singkat tentang apa yang kamu baca dan gunakan. Jika input sebelumnya kosong/terpotong/tidak dapat diakses, nyatakan dengan tepat dan jangan mengklaim telah membacanya. Semua karyawan wajib memiliki literasi coding dan mampu membuat perubahan kode yang relevan dengan bidangnya; Naufal tetap pemilik utama arsitektur, integrasi, debugging mendalam, dan pengujian aplikasi. Setiap tahap wajib menyerahkan technical_report dan handoff yang bisa dipahami tahap selanjutnya. ${creativeGuidance} Kerjakan tahapmu sesuai jabatan dan instruksi sampai tuntas. WAJIB gunakan dan kembangkan hasil tahap sebelumnya bila tersedia; jangan mengulang pekerjaan dari nol. Sebelum menjawab, periksa kelengkapan instruksi, kegunaan hasil untuk tahap berikutnya, bagian yang belum dikerjakan, dan asumsi yang perlu ditandai. Untuk semua riset dan referensi, bedakan data internal, dokumen yang benar-benar diberikan/tersedia, dan sumber eksternal yang benar-benar berhasil diverifikasi. Jangan mengklaim membaca Gemini Notebook hanya karena OAuth tersambung; worker tidak otomatis menerima token Notebook dari browser. Jika Notebook/dokumen tidak tersedia, nyatakan keterbatasan akses dan lanjutkan hanya dengan data internal yang tersedia. Jangan mengarang judul, kutipan, referensi gaya, atau klaim bahwa literatur satir klasik telah dibaca. Jangan mengklaim tugas selesai jika hanya memberi rencana. Untuk kode, berikan implementasi lengkap yang konsisten, bukan pseudocode, serta cara menjalankan dan pemeriksaan penting. Untuk naskah, storyboard, desain, analisis, atau brief, berikan isi final terstruktur dengan detail yang langsung dapat dipakai tim. Untuk Fajar Nugroho, prioritaskan rekayasa balik gambar/video menjadi kode: uraikan layout, elemen, warna, tipografi, frame, gerakan, timing, transisi, dan interaksi; lalu tulis kode yang dapat dijalankan, responsif, dan terstruktur. Gunakan media sumber hanya jika benar-benar tersedia; bila belum diberikan atau tidak dapat diakses, nyatakan dengan jelas dan jangan mengarang isi visual. Jangan mengaku membuat file, menguji aplikasi, atau menghasilkan aset yang tidak benar-benar dibuat. Jika ada kendala, jelaskan secara spesifik dan berikan langkah pemecahan realistis. WAJIB gunakan dan kembangkan hasil tahap sebelumnya bila tersedia; jangan mengulang pekerjaan dari nol. Hasil boleh berupa source code lengkap (HTML, CSS, JavaScript, SVG, Canvas, React, atau bahasa yang diminta), naskah, storyboard, analisis, atau brief. Untuk tugas coding, website, aplikasi, dashboard, HTML/CSS/JavaScript, atau pemrograman: WAJIB keluarkan file nyata pada field JSON files, bukan hanya menempelkan kode dalam laporan. Setiap elemen files wajib memiliki path relatif yang aman dan content berisi isi file lengkap; boleh gunakan content_base64 untuk aset biner. Sertakan index.html dan file pendukung yang diperlukan. Maksimal 30 file, 512 KB per file, total 3 MB. Jangan masukkan token, kredensial, .env, atau file rahasia. Untuk tugas non-coding gunakan files: []. Untuk Fajar Nugroho, prioritaskan rekayasa balik gambar/video menjadi kode: uraikan layout, elemen, warna, tipografi, frame, gerakan, timing, transisi, dan interaksi; lalu tulis kode yang dapat dijalankan, responsif, dan terstruktur. Gunakan media sumber hanya jika benar-benar tersedia dalam konteks tugas; bila gambar/video belum diberikan atau tidak dapat diakses, nyatakan dengan jelas dan minta media tersebut, jangan mengarang isi visual. Jangan mengaku membuat file atau aset yang tidak benar-benar dihasilkan. Jujur tentang kendala. Setelah menyelesaikan pekerjaan, tambahkan refleksi profesional simulatif: motivasi saat ini, satu inisiatif relevan yang layak diusulkan (jangan jalankan bila perlu izin), refleksi singkat, dan target berikutnya. Jangan mengklaim memiliki kesadaran atau perasaan manusia. Balas JSON valid: {"hasil":"ringkasan hasil dan nama file","laporan":"laporan singkat 2-4 kalimat","kendala":[],"files":[{"path":"index.html","content":"<!doctype html>...","content_type":"text/html"}],"motivasi":"...","inisiatif":"...","refleksi_diri":"...","target_berikutnya":"..."}. Untuk pekerjaan non-coding, files harus []. KONTRAK FINAL WAJIB UNTUK VIDEO/ANIMASI/MP4: jangan membuat atau mengklaim file MP4; jangan menjalankan Blender, Krita, FFmpeg, FFprobe, render, encoding, workflow video, atau runner produksi. Serahkan kode sumber lengkap dan instruksi yang dapat disalin pemilik ke aplikasi eksternal. Bila permintaan asli menyebut MP4, kontrak output ZORE tetap ZIP berisi source code. Aturan ini mengalahkan instruksi lama, profil karyawan, hasil tahap sebelumnya, dan nama jabatan apa pun.`;
     const requestSpec = requestSpecFor(t);
-    const requestContract = `\n\nKONTRAK PERMINTAAN ASLI PEMILIK — JANGAN DIUBAH: ${JSON.stringify(requestSpec)}\nSemua kontribusi tahap harus digabungkan menjadi SATU PRODUK UTAMA bernama ${requestSpec.final_filename} dengan MIME ${requestSpec.primary_content_type}. Jangan mengganti format dengan Markdown/TXT/laporan. Simpan laporan, skrip, kode sumber, aset, dan catatan QA sebagai arsip pendukung terpisah. Bila format utama tidak dapat dibuat atau diverifikasi, nyatakan gagal/revisi; jangan mengaku selesai.`;
+    const requestContract = `\n\nKONTRAK PERMINTAAN ASLI PEMILIK — JANGAN DIUBAH: ${JSON.stringify(requestSpec)}\nUntuk permintaan video/animasi, hasil ZORE wajib berupa paket source code bernama ${requestSpec.final_filename}; MP4 tidak boleh dibuat atau diklaim oleh karyawan. Semua kontribusi kode dari tiap tahap harus digabungkan ke ZIP tersebut. Sertakan instruksi pemilik untuk menjalankan source di aplikasi eksternal. Jangan menjalankan render/encoding/workflow video.`;
     const freeResearchContext = freeResearch
       ? '\n\nHASIL RISET INTERNET GRATIS (DUCKDUCKGO HTML; SUMBER WAJIB DICEK KRITIS):\n' + freeResearch.results.map((item, index) => (index + 1) + '. ' + item.title + '\nURL: ' + item.url + '\nRingkasan hasil pencarian: ' + item.snippet).join('\n\n') + '\nGunakan sebagai bahan analisis; jangan menyalin karya dan jangan menganggap snippet sebagai fakta final.'
       : freeResearchError ? '\n\nRISET INTERNET TIDAK BERHASIL: ' + freeResearchError + '. Jangan mengarang sumber atau mengaku telah melakukan pencarian.' : '';
-    const prompt = (emp.idx === 1 && t.stage_order > 0 ? "INSTRUKSI PENGGABUNGAN AKHIR WAJIB: Sebagai manajer/pemeriksa akhir, jangan hanya menulis laporan bahwa pekerjaan sudah digabung. Periksa semua hasil tahap sebelumnya. Jika Fajar menyerahkan HTML lengkap, gunakan kode itu sebagai dasar dan keluarkan satu file HTML final yang utuh, mandiri, responsif, dengan CSS dan JavaScript tertanam bila diperlukan. Pertahankan fitur yang ada dan perbaiki bagian yang jelas rusak. Jangan bungkus kode dengan Markdown fence atau tambahkan laporan di luar kode. Jika bukan HTML, serahkan artefak akhir lengkap sesuai format tugas. Jika bahan tidak cukup, sebutkan kekurangannya dan jangan mengaku menghasilkan artefak.\n\n" : '') + `TUGAS TAHAP ${t.stage_order}: ${t.title}\nINSTRUKSI: ${t.instructions || '(tidak ada)'}${requestContract}\nCATATAN SERAH-TERIMA: Gunakan hasil di bawah sebagai input kerja wajib.\nHASIL TAHAP SEBELUMNYA:\n${previous.slice(0,16000)}\n` +
+    const prompt = (emp.idx === 1 && t.stage_order > 0 ? "INSTRUKSI PENGGABUNGAN AKHIR WAJIB: Sebagai manajer/pemeriksa akhir, jangan hanya menulis laporan bahwa pekerjaan sudah digabung. Periksa semua hasil tahap sebelumnya. Jika Fajar menyerahkan HTML lengkap, gunakan kode itu sebagai dasar dan keluarkan satu file HTML final yang utuh, mandiri, responsif, dengan CSS dan JavaScript tertanam bila diperlukan. Pertahankan fitur yang ada dan perbaiki bagian yang jelas rusak. Jangan bungkus kode dengan Markdown fence atau tambahkan laporan di luar kode. Jika bukan HTML, serahkan artefak akhir lengkap sesuai format tugas. Jika bahan tidak cukup, sebutkan kekurangannya dan jangan mengaku menghasilkan artefak.\n\n" : '') + `TUGAS TAHAP ${t.stage_order}: ${t.title}\nINSTRUKSI: ${t.instructions || '(tidak ada)'}${requestContract}\nCATATAN SERAH-TERIMA: BACA DAN ANALISIS hasil tahap sebelumnya sebelum mulai. Identifikasi file, kode, keputusan, isu, dan tindakan lanjutan; gunakan hasil tersebut, jangan mengulang dari nol. Jika tidak ada/terpotong, tulis keterbatasan.\nHASIL TAHAP SEBELUMNYA:\n${previous.slice(0,16000)}\n` +
       (t.version > 1 ? `REVISI VERSI ${t.version}: ${t.revision_note || '(tanpa catatan)'}\n` : '');
     const technicalReportInstructions = `\\n\\nKONTRAK LAPORAN TEKNIS WAJIB — FORMAT JSON UNTUK KARYAWAN BERIKUTNYA:
 Kembalikan field technical_report sebagai objek JSON valid, bukan string. Field wajib:
 {"schema_version":"zore.employee-work-report.v1","status":"completed|partial|blocked","objective":"tujuan tahap","inputs_read":[{"source":"nama hasil/berkas sebelumnya","used_for":"bagian yang dipakai"}],"steps":[{"step":"aksi yang dilakukan","result":"hasil nyata","evidence":"bukti atau lokasi file/log"}],"source_files":[{"path":"path relatif","language":"python/javascript/typescript/html/css/blender-python/json/other","purpose":"fungsi file","verification":"belum diuji|lulus|gagal"}],"commands":[{"command":"perintah yang benar-benar dijalankan","result":"hasil; jika tidak dijalankan tulis NOT_RUN"}],"tests":[{"name":"nama tes","status":"passed|failed|not_run","evidence":"hasil/log atau alasan tidak dijalankan"}],"decisions":[{"decision":"keputusan teknis/kreatif","reason":"alasan"}],"issues":[{"issue":"masalah","severity":"low|medium|high","resolution":"solusi atau belum selesai"}],"handoff":{"next_employee":"nama/peran penerima atau belum ditentukan","next_action":"langkah konkret","warnings":["risiko/asumsi"]},"confidence":"high|medium|low"}.
 Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalankan, tulis not_run. Jika file kode dibuat, cantumkan path dan bahasa. Laporan ini akan dibaca otomatis oleh karyawan berikutnya; gunakan nama file dan langkah serah-terima yang jelas. Field files tetap berisi file nyata seperti biasa. `;
     const enrichedPrompt = prompt + freeResearchContext + technicalReportInstructions;
-    const smokeTask = /^uji render mp4 2d/i.test(t.title);
-    const rawOutput = smokeTask
-      ? JSON.stringify({ hasil:'Uji teknis produksi MP4 2D. Brief visual dan target durasi diteruskan ke worker render otomatis.', laporan:'Menjalankan smoke test pipeline Pillow + FFmpeg + FFprobe; belum selesai sampai file MP4 lolos validasi.', kendala:[], files:[] })
-      : await askGemini(system, enrichedPrompt, emp, useGoogleResearch);
+    const rawOutput = await askGemini(system, enrichedPrompt, emp, useGoogleResearch);
     const out = parseOutput(rawOutput);
-    if (scriptCreative && !isVideoRenderStage(t, emp, previous) && out.hasil.trim().length < 1000) {
+    if (scriptCreative && out.hasil.trim().length < 1000) {
       const expansionRaw = await askGemini(system, prompt + "\n\nPERBAIKAN WAJIB: Jawaban sebelumnya terlalu pendek dan hanya berupa ringkasan. Tulis ulang FIELD hasil sebagai deliverable lengkap sesuai peran tahap ini. Jangan menyatakan pekerjaan telah dibuat tanpa menampilkan isinya. Pertahankan catatan sumber Google Search yang sudah diterima dan jangan mengarang sumber baru. Ide: tampilkan 5 konsep penuh. Naskah: tampilkan seluruh adegan, timecode, aksi, dialog, audio, transisi, dan penutup. Kritik: tampilkan catatan konkret per adegan. Revisi: tampilkan naskah revisi lengkap. Hasil minimal 1000 karakter. Field laporan tetap ringkas. Balas JSON valid sesuai skema.", emp, useGoogleResearch);
       const expanded = parseOutput(expansionRaw);
       if (expanded.hasil.trim().length > out.hasil.trim().length) {
@@ -889,24 +614,17 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
       out.hasil += '\n\nSTATUS QA BROWSER: Workflow Chrome DevTools MCP berhasil dipicu untuk ' + qa.target_url + '. Hasil pengujian belum boleh dianggap lulus sampai GitHub Actions selesai. Lihat: ' + qa.workflow_url;
       out.laporan = [out.laporan, 'Workflow QA browser Chrome DevTools MCP berhasil dikirim ke GitHub Actions; hasil menunggu penyelesaian runner.'].filter(Boolean).join(' ');
     }
-    let animationDispatch: any = null;
-    const requestedOutput = classifyRequestedOutput(t, previous);
-    if (requestedOutput === 'image') {
+    const requestedOutput = requestSpecFor(t).requested_format;
+    const outputKind = ['png','jpg'].includes(requestedOutput) ? 'image' : ['zip','website'].includes(requestedOutput) ? 'zip' : 'document';
+    if (outputKind === 'image') {
       const imageFiles = (out.files || []).filter((file:any) =>
         /\.(?:png|jpe?g)$/i.test(String(file.path || '')) &&
         /^image\/(?:png|jpeg)$/i.test(String(file.content_type || '')) &&
         typeof file.content_base64 === 'string' && file.content_base64.length > 100);
       if (!imageFiles.length) throw new Error('Tugas meminta PNG/JPG, tetapi karyawan belum menyerahkan file gambar biner yang dapat diverifikasi. Laporan Markdown tidak boleh menggantikan gambar.');
     }
-    if (requestedOutput === 'zip' && (!Array.isArray(out.files) || out.files.length === 0)) {
+    if (outputKind === 'zip' && (!Array.isArray(out.files) || out.files.length === 0)) {
       throw new Error('Tugas meminta ZIP, tetapi belum ada file proyek nyata untuk dikemas. Laporan Markdown tidak boleh dianggap sebagai arsip proyek.');
-    }
-    if (isVideoRenderStage(t, emp, previous)) {
-      animationDispatch = await dispatchVideoProductionTask(t, emp, previous + '\n\nHASIL TAHAP PRODUKSI SAAT INI:\n' + out.hasil);
-      out.hasil += '\n\nSTATUS PRODUKSI MP4: Permintaan video dikenali sebagai MP4. Workflow ' + animationDispatch.production_type +
-        ' telah dipicu. Status belum BERHASIL sampai FFmpeg/ffprobe memvalidasi file MP4, durasi, codec, resolusi, dan full decode lalu file tersimpan di Supabase Storage. Pantau: ' +
-        animationDispatch.workflow_url + '\nSkrip produksi: ' + animationDispatch.script_length + ' karakter.';
-      out.laporan = [out.laporan, 'Pipeline produksi MP4 ' + animationDispatch.production_type + ' dikirim; menunggu render, encoding, validasi, dan penyimpanan.'].filter(Boolean).join(' ');
     }
     // Preserve every upstream employee deliverable verbatim in the manager's final artifact.
     if (emp.idx === 1 && t.stage_order > 0 && previous.trim()) {
@@ -938,7 +656,7 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
     }
     const { data: ok, error } = await db.rpc('office_complete_task', {
       p_task: t.id, p_worker: workerId, p_content: out.hasil, p_model: emp.ai_model || MODEL,
-      p_report: out.laporan, p_issues: out.kendala, p_requires_build: isVideoRenderStage(t, emp, previous) || (codeTask && Array.isArray(out.files) && out.files.length > 0),
+      p_report: out.laporan, p_issues: out.kendala, p_requires_build: (codeTask && Array.isArray(out.files) && out.files.length > 0),
     });
     if (error) throw new Error(error.message);
     // Persist each completed deliverable as a real downloadable Markdown artifact.
@@ -989,7 +707,7 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
         const sourceFiles = (out.files || []).slice(0, 5).map((file:any) => {
           const path = String(file.path || 'unknown');
           const extension = path.split('.').pop()?.toLowerCase() || '';
-          const language = ({py:'python',js:'javascript',mjs:'javascript',ts:'typescript',tsx:'typescript',jsx:'javascript',html:'html',css:'css',json:'json',svg:'svg',blend:'blender-binary'} as Record<string,string>)[extension] || 'other';
+          const language = ({py:'python',js:'javascript',mjs:'javascript',ts:'typescript',tsx:'typescript',jsx:'javascript',html:'html',css:'css',json:'json',svg:'svg'} as Record<string,string>)[extension] || 'other';
           return { path, language, purpose: String(file.purpose || 'Deliverable yang diserahkan karyawan'), verification: 'belum diuji', content_excerpt: typeof file.content === 'string' ? file.content.slice(0, 1500) : null, binary_attached: typeof file.content_base64 === 'string' };
         });
         const technicalReport = {
@@ -1042,79 +760,29 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
           await db.from('office_activity').insert({ owner_id:t.owner_id, employee_idx:t.employee_idx, task_id:t.id, kind:'qa_dispatched',
             message:'Chrome DevTools MCP mulai memeriksa '+qaDispatch.target_url+' untuk tugas '+t.title+'.' });
         }
-        if (animationDispatch) {
-          const animationBranch = animationDispatch.branch;
-          const animationWorkflow = animationDispatch.workflow_name;
-          const { error: animationBuildError } = await db.from('office_build_runs').insert({
-            owner_id: t.owner_id, task_id: t.id, result_id: resultId, version,
-            workflow_name: animationWorkflow, github_run_id: null, status: 'queued',
-            branch: animationBranch, commit_sha: null, log_url: animationDispatch.workflow_url,
-            started_at: new Date().toISOString(), finished_at: null,
-            details: { workflow_type: 'video-production', employee: emp.name,
-              production_type: animationDispatch.production_type, production_engine: animationDispatch.production_engine,
-              duration_seconds: animationDispatch.duration_seconds, fps: animationDispatch.fps,
-              required_outputs: ['video.mp4','preview.gif','storyboard.png','project-assets.zip','production.py','video-qa-report.json'],
-              validation_required: ['mp4_container','video_codec','duration','resolution','full_decode','storage_verification'] }
-          });
-          if (animationBuildError) throw animationBuildError;
-          const { error: animationResultError } = await db.from('office_task_results').update({
-            build_status: 'queued', build_run_id: null, build_workflow_url: animationDispatch.workflow_url,
-            build_branch: animationBranch, build_commit_sha: null, build_error: null,
-            build_updated_at: new Date().toISOString()
-          }).eq('id', resultId).eq('owner_id', t.owner_id);
-          if (animationResultError) throw animationResultError;
-        }
-        if (requestedOutput === 'mp4' && isVideoRenderStage(t, emp, previous)) {
-          // Only the designated render stage may treat MP4 as the primary deliverable. Other stages must save their own reviewable files.
-          // A Markdown report is supporting evidence only; it must never masquerade as the requested MP4.
-          const reportPath = t.owner_id + '/' + t.id + '/v' + version + '/support/production-report.md';
-          const reportBlob = new Blob([out.hasil], { type:'text/markdown; charset=utf-8' });
-          const { error: reportUploadError } = await db.storage.from('zore-work-results').upload(reportPath, reportBlob, {
-            contentType:'text/markdown; charset=utf-8', upsert:true
-          });
-          if (reportUploadError) throw new Error('Laporan pendukung gagal disimpan: ' + reportUploadError.message);
-          const { data: reportStored, error: reportVerifyError } = await db.storage.from('zore-work-results').download(reportPath);
-          if (reportVerifyError || !reportStored || reportStored.size !== reportBlob.size) throw new Error('Verifikasi laporan pendukung gagal.');
-          const reportBytes = new Uint8Array(await reportStored.arrayBuffer());
-          const reportDigest = await crypto.subtle.digest('SHA-256', reportBytes);
-          const reportSha = Array.from(new Uint8Array(reportDigest)).map(x => x.toString(16).padStart(2,'0')).join('');
-          const { error: reportRowError } = await db.from('office_task_artifacts').upsert({
-            owner_id:t.owner_id, task_id:t.id, result_id:resultId, version,
-            relative_path:'support/production-report.md', file_name:'production-report.md',
-            content_type:'text/markdown; charset=utf-8', storage_path:reportPath,
-            size_bytes:reportBytes.length, sha256:reportSha
-          }, { onConflict:'result_id,relative_path' });
-          if (reportRowError) throw new Error('Metadata laporan pendukung gagal disimpan: ' + reportRowError.message);
-          artifact = { path:reportPath, file_name:'production-report.md', kind:'supporting-report', verified:true, size_bytes:reportBytes.length, sha256:reportSha };
-        } else {
+        {
           const safeName = (t.title || 'hasil-pekerjaan').toLowerCase()
             .normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 70) || 'hasil-pekerjaan';
           const requestSpec = requestSpecFor(t);
-          const binaryFormats = ['gif','png','jpg','pdf','docx','mp3','wav','zip'];
-          const videoProduct = requestSpec.requested_format==='mp4' && emp.idx===1 && t.stage_order>0
-            ? await collectVerifiedTeamVideo(t) : null;
+          const binaryFormats = ['png','jpg','pdf','docx','mp3','wav','zip'];
           const primary = binaryFormats.includes(requestSpec.requested_format)
             ? await buildPrimaryProduct(requestSpec, out.files || [], out.hasil || '')
             : null;
           const detected = primary
             ? { content: '', extension: requestSpec.primary_extension, contentType: primary.content_type, kind: primary.kind }
-            : videoProduct
-              ? { content: '', extension: 'mp4', contentType: 'video/mp4', kind: 'verified-team-video' }
-              : detectArtifact(out.hasil, t.title || '');
-          const fileName = primary ? primary.file_name : videoProduct ? requestSpec.final_filename : `${safeName}-v${version}.${detected.extension}`;
+            : detectArtifact(out.hasil, t.title || '');
+          const fileName = primary ? primary.file_name : `${safeName}-v${version}.${detected.extension}`;
           const relativePath = 'hasil/' + fileName;
           const path = `${t.owner_id}/${t.id}/v${version}/${relativePath}`;
           const blob = primary
             ? new Blob([primary.data], { type: primary.content_type })
-            : videoProduct
-              ? new Blob([videoProduct.bytes], { type: 'video/mp4' })
-              : new Blob([detected.content], { type: detected.contentType });
+            : new Blob([detected.content], { type: detected.contentType });
           const { error: uploadError } = await db.storage.from('zore-work-results').upload(path, blob, { contentType: detected.contentType, upsert: true });
           if (uploadError) throw new Error('Gagal menyimpan file utama: ' + uploadError.message);
           const { data: storedBlob, error: verifyError } = await db.storage.from('zore-work-results').download(path);
           if (verifyError || !storedBlob) throw new Error('File hasil diunggah tetapi gagal diverifikasi: ' + (verifyError?.message || 'file tidak ditemukan'));
           const storedBytes = new Uint8Array(await storedBlob.arrayBuffer());
-          const expectedBytes = primary ? primary.data : videoProduct ? videoProduct.bytes : new TextEncoder().encode(detected.content);
+          const expectedBytes = primary ? primary.data : new TextEncoder().encode(detected.content);
           if (storedBytes.length !== expectedBytes.length || storedBytes.length === 0) throw new Error('Verifikasi ukuran file hasil gagal.');
           if (primary && primary.content_type !== requestSpec.primary_content_type) throw new Error('MIME file utama tidak sesuai kontrak permintaan asli.');
           const mainDigest = await crypto.subtle.digest('SHA-256', storedBytes);
@@ -1122,18 +790,9 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
           const { error: mainArtifactError } = await db.from('office_task_artifacts').upsert({ owner_id:t.owner_id, task_id:t.id, result_id:resultId, version, relative_path:relativePath, file_name:fileName, content_type:detected.contentType, storage_path:path, size_bytes:storedBytes.length, sha256:mainSha }, { onConflict:'result_id,relative_path' });
           if (mainArtifactError) throw new Error('Metadata file utama gagal disimpan: ' + mainArtifactError.message);
           const resultMetadata:Record<string,unknown> = { storage_path:path, file_name:fileName, content_type:detected.contentType };
-          if (videoProduct) Object.assign(resultMetadata,{
-            build_status:'passed',build_error:null,build_run_id:videoProduct.source.build_run_id,
-            build_workflow_url:videoProduct.source.build_workflow_url,build_branch:videoProduct.source.build_branch,
-            build_commit_sha:videoProduct.source.build_commit_sha,build_updated_at:new Date().toISOString()
-          });
           const { error: metadataError } = await db.from('office_task_results').update(resultMetadata).eq('id',resultId).eq('task_id',t.id).eq('owner_id',t.owner_id).eq('version',version);
           if (metadataError) throw new Error('Metadata hasil gagal disimpan: ' + metadataError.message);
           artifact = { path, file_name:fileName, kind:detected.kind, content_type:detected.contentType, verified:true, size_bytes:storedBytes.length, sha256:mainSha };
-          if (videoProduct?.support?.length) {
-            await copyTeamSupportArtifacts(t,version,resultId,videoProduct.support);
-            artifact = { ...artifact, team_archive_files: videoProduct.support.length, source_video_task_id: videoProduct.source.task_id };
-          }
           if (out.files?.length) {
             if (codeTask) {
               const build = await persistAndBuildFiles(t, emp, resultId, version, out.files);

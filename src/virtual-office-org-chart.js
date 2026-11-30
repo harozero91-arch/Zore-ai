@@ -51,25 +51,42 @@ if (!topbar || !supabase) {
   const tree = panel.querySelector(".zore-org-tree");
   const detail = panel.querySelector(".zore-org-detail");
   const close = panel.querySelector(".zore-org-head button");
+  const ROLE_BY_IDX = {
+    0:"CEO / Direktur Utama",
+    1:"AI Creative Manager / Kepala Operasional",
+    2:"AI Scriptwriter",
+    3:"AI Storyboard Artist",
+    4:"AI Character Designer",
+    5:"AI Environment & Background Designer",
+    6:"AI 2D Animator & Creative Coding Specialist",
+    7:"AI Visual Cleanup, SVG Artist & Visual QA",
+    8:"AI Research & Creative Intelligence",
+    9:"AI 3D Modeler & Technical Artist",
+    10:"AI 3D Character Animator & Rigging Technical Artist",
+    11:"AI Software Engineer & Visual Reverse Engineer"
+  };
+  const displayRole = employee => ROLE_BY_IDX[Number(employee.idx)] || employee.role || "Karyawan AI";
   const statusLabels = {queued:"Menunggu tugas",in_progress:"Sedang bekerja",submitted:"Menunggu pemeriksaan",revision:"Perlu revisi",approved:"Disetujui",failed:"Terhambat"};
   const escape = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const teamFor = role => {
-    const r = String(role || "").toLowerCase();
-    if (/research|riset|intelligence/.test(r)) return "Riset & Intelijen Kreatif";
-    if (/script|story|naskah/.test(r)) return "Naskah & Storyboard";
-    if (/storyboard/.test(r)) return "Naskah & Storyboard";
-    if (/character|background|visual design|desain/.test(r)) return "Desain Visual";
-    if (/animat|blender|3d/.test(r)) return "Produksi & Animasi";
-    if (/cleanup|color|qa|quality|test/.test(r)) return "Kualitas & Finishing";
-    if (/program|engineer|frontend|ui|developer|technical/.test(r)) return "Teknologi";
-    return "Operasional & Pendukung";
+  const UNIT_BY_IDX = {
+    2:"Riset & Pra-produksi",
+    3:"Riset & Pra-produksi",
+    8:"Riset & Pra-produksi",
+    4:"Desain Visual",
+    5:"Desain Visual",
+    6:"Animasi & Creative Coding",
+    7:"Kualitas Visual & Finishing Source",
+    9:"Rekayasa Aset & Animasi 3D",
+    10:"Rekayasa Aset & Animasi 3D",
+    11:"Rekayasa Perangkat Lunak"
   };
+  const teamFor = employee => UNIT_BY_IDX[Number(employee?.idx)] || "Operasional & Pendukung";
   let employees = [];
   let tasksByIdx = new Map();
   function personButton(employee) {
     const task = tasksByIdx.get(Number(employee.idx));
     const status = task ? (statusLabels[task.status] || task.status) : "Siap bekerja";
-    return `<button class="zore-org-person" type="button" data-employee-idx="${Number(employee.idx)}" aria-pressed="false"><strong>${escape(employee.name)}</strong><small>${escape(employee.role || "Karyawan AI")} · ${escape(status)}</small></button>`;
+    return `<button class="zore-org-person" type="button" data-employee-idx="${Number(employee.idx)}" aria-pressed="false"><strong>${escape(employee.name)}</strong><small>${escape(displayRole(employee))} · ${escape(status)}</small></button>`;
   }
   function render() {
     if (!employees.length) { tree.textContent = "Belum ada data karyawan pada akun ini."; return; }
@@ -78,7 +95,7 @@ if (!topbar || !supabase) {
     const others = employees.filter(e => ![0,1].includes(Number(e.idx)));
     const groups = new Map();
     for (const employee of others) {
-      const key = teamFor(employee.role);
+      const key = teamFor(employee);
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(employee);
     }
@@ -91,11 +108,11 @@ if (!topbar || !supabase) {
       const employee = employees.find(e => Number(e.idx) === Number(button.dataset.employeeIdx));
       const task = tasksByIdx.get(Number(employee.idx));
       detail.hidden = false;
-      detail.innerHTML = `<h3>${escape(employee.name)}</h3><p><strong>Jabatan:</strong> ${escape(employee.role || "Belum ditentukan")}</p><p><strong>Unit:</strong> ${escape(Number(employee.idx)===0?"Direksi":Number(employee.idx)===1?"Manajemen Operasional":teamFor(employee.role))}</p><p><strong>Status:</strong> ${escape(task ? statusLabels[task.status] || task.status : "Siap bekerja")}</p><p><strong>Tugas:</strong> ${escape(task?.title || "Belum ada tugas aktif")}</p><p class="zore-org-note">Klik nama lain untuk melihat detail karyawan tersebut.</p>`;
+      detail.innerHTML = `<h3>${escape(employee.name)}</h3><p><strong>Jabatan:</strong> ${escape(displayRole(employee))}</p><p><strong>Unit:</strong> ${escape(Number(employee.idx)===0?"Direksi":Number(employee.idx)===1?"Manajemen Operasional":teamFor(employee))}</p><p><strong>Status:</strong> ${escape(task ? statusLabels[task.status] || task.status : "Siap bekerja")}</p><p><strong>Tugas:</strong> ${escape(task?.title || "Belum ada tugas aktif")}</p><p class="zore-org-note">Klik nama lain untuk melihat detail karyawan tersebut.</p>`;
     }));
     const total = employees.length;
     const active = [...tasksByIdx.values()].filter(t => t.status === "in_progress").length;
-    panel.querySelector(".zore-org-note").textContent = `Bagan operasional ${total} karyawan · ${active} sedang bekerja. Pilih nama untuk melihat jabatan, status, dan tugas aktif. Susunan tim dikelompokkan menurut jabatan yang tersimpan di database.`;
+    panel.querySelector(".zore-org-note").textContent = `Bagan operasional ${total} karyawan · ${active} sedang bekerja. Pilih nama untuk melihat jabatan, status, dan tugas aktif. Susunan tim memakai unit kerja baru berdasarkan indeks roster resmi.`;
   }
   async function load() {
     tree.textContent = "Memuat data karyawan dari Supabase…";
