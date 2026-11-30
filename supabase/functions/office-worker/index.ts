@@ -434,6 +434,23 @@ async function startPipeline(t: Task, manager: Employee, staff: Employee[], work
     if (existingFajar) fajarStage.instructions += '\\n\\nCatatan peran: gabungkan riset dan ideasi yang sudah direncanakan; jangan menghilangkan kebutuhan teknis spesialis lain.';
     plan.stages = [fajarStage, ...specialists].slice(0, 5).concat(managerStage);
   }
+  // Putri is an independent visual QA gate for visual/UI deliverables.
+  // Keep her out of unrelated backend-only work; never create a fake QA stage.
+  const taskNeedsVisualQa = /storyboard|papan cerita|ilustrasi|illustration|desain|design|karakter|character|visual|svg|css|html|website|web app|dashboard|frontend|front-end|ui\\/ux|antarmuka|layout|responsiv|aksesibilitas|animasi|animation|motion graphic|landing page|prototipe|prototype/i.test(t.title + ' ' + t.instructions);
+  if (taskNeedsVisualQa) {
+    const qaInstructions = 'QA INDEPENDEN — Putri Anindya (Visual Cleanup, SVG Artist & Visual QA). Jangan menganggap laporan spesialis sebelumnya sebagai bukti. Baca brief pemilik dan periksa langsung seluruh source_files/artefak yang benar-benar diserahkan (terutama SVG, HTML, CSS, komponen UI, storyboard, dan spesifikasi visual). Periksa: (1) kelengkapan file dan isi, (2) sintaks/struktur source yang dapat diperiksa tanpa mengaku menjalankan kode, (3) clipping, overlap, elemen hilang/terpotong, alignment, hierarchy, tipografi, kontras, palet dan konsistensi gaya, (4) proporsi/continuity karakter dan lingkungan bila relevan, (5) responsivitas dan aksesibilitas dasar bila UI/web terdampak, (6) kecocokan dengan acceptance criteria. Untuk setiap temuan tulis severity, file/path dan bagian spesifik, alasan, serta patch/perbaikan konkret. Jika memungkinkan serahkan file source yang sudah diperbaiki secara utuh; jangan hanya memberi saran umum. Pisahkan PASS, FAIL, dan NOT_VERIFIED. Jangan mengaku melakukan browser test, render, atau menjalankan aplikasi jika tidak ada bukti eksekusi. Jika source tidak tersedia atau tidak lengkap, tandai BLOCKED/PARTIAL dan sebutkan file yang hilang. Hasil QA wajib menjadi handoff kepada Nadia; Nadia tidak boleh menandai hasil final lulus bila temuan blocker/major belum diselesaikan atau belum diberi pengecualian eksplisit.';
+    const existingQa = plan.stages.findIndex((stage: any, index: number) => index < plan.stages.length - 1 && Number(stage.employee_idx) === 7);
+    if (existingQa >= 0) {
+      plan.stages[existingQa] = { ...plan.stages[existingQa], title: 'QA visual independen — Putri Anindya', instructions: qaInstructions + '\\n\\nKonteks tahap: ' + String(plan.stages[existingQa].instructions ?? '') };
+    } else {
+      const managerStage = plan.stages[plan.stages.length - 1];
+      plan.stages = [...plan.stages.slice(0, -1), {
+        employee_idx: 7,
+        title: 'QA visual independen — Putri Anindya',
+        instructions: qaInstructions
+      }, managerStage];
+    }
+  }
   // Rebuild the handoff chain with an explicit deliverable contract at every stage.
   plan.stages = plan.stages.map((stage: any, index: number) => index === plan.stages.length - 1 ? stage : ({
     ...stage,
