@@ -25,11 +25,11 @@ export function buildRequestSpec(t: RequestTask): RequestSpec {
     zip:['zip','application/zip'],pdf:['pdf','application/pdf'],docx:['docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
     mp3:['mp3','audio/mpeg'],wav:['wav','audio/wav'],website:['zip','application/zip'],auto:['md','text/markdown']
   };
-  const [extension,mime] = types[format] || types.auto;
+  // MP4 is a legacy request format only: ZORE employees now deliver source code, never rendered video.\n  if (format === 'mp4') format = 'zip';\n  const [extension,mime] = types[format] || types.auto;
   const safe = (t.title || 'hasil-akhir').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60) || 'hasil-akhir';
   return {
     schema_version:1, original_title:t.title, original_instructions:t.instructions || '', archive_separate:true,
-    goal:raw.slice(0,1200), product_type:format==='mp4'||format==='gif'?'video/animasi':format==='png'||format==='jpg'?'gambar':format==='zip'||format==='website'?'aplikasi/source code':format==='mp3'||format==='wav'?'audio':'dokumen',
+    goal:raw.slice(0,1200), product_type:format==='zip'||format==='website'?'paket source code':format==='gif'?'animasi sumber':format==='png'||format==='jpg'?'gambar':format==='mp3'||format==='wav'?'audio':'dokumen',
     requested_format:format, format_explicit:!!ext || format!=='auto',
     primary_extension:extension, primary_content_type:mime, final_filename:safe+'.'+extension,
     success_criteria:['Produk akhir benar-benar tersedia dan tidak kosong','Format dan MIME sesuai instruksi asli','File dapat dibuka atau didekode dengan alat yang sesuai','Isi produk sesuai tujuan dan instruksi asli','Komponen penting dari seluruh tahap tim telah digabungkan','Produk akhir terpisah dari arsip pendukung']
