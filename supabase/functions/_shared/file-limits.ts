@@ -7,15 +7,18 @@ export const STORAGE_OBJECT_MAX_BYTES = 18 * MIB;
 export const TASK_ARTIFACT_BATCH_MAX_BYTES = 80 * MIB;
 export const BUILD_MANIFEST_BATCH_MAX_BYTES = 13 * MIB;
 
+// Do not impose arbitrary lower per-format caps that degrade employee deliverables.
+// Every artifact may use the full verified per-object Storage allowance; the
+// Storage ceiling remains a transport constraint, not a render-quality setting.
 const LIMITS: Record<string, { max: number; label: string }> = {
-  image: { max: 10 * MIB, label: 'gambar' },
-  document: { max: 10 * MIB, label: 'dokumen' },
-  audio: { max: 15 * MIB, label: 'audio' },
-  model: { max: 18 * MIB, label: 'model 3D' },
-  video: { max: 18 * MIB, label: 'video' },
-  archive: { max: 18 * MIB, label: 'arsip proyek' },
-  code: { max: 5 * MIB, label: 'kode/sumber' },
-  other: { max: 5 * MIB, label: 'file' },
+  image: { max: STORAGE_OBJECT_MAX_BYTES, label: 'gambar' },
+  document: { max: STORAGE_OBJECT_MAX_BYTES, label: 'dokumen' },
+  audio: { max: STORAGE_OBJECT_MAX_BYTES, label: 'audio' },
+  model: { max: STORAGE_OBJECT_MAX_BYTES, label: 'model 3D' },
+  video: { max: STORAGE_OBJECT_MAX_BYTES, label: 'video' },
+  archive: { max: STORAGE_OBJECT_MAX_BYTES, label: 'arsip proyek' },
+  code: { max: STORAGE_OBJECT_MAX_BYTES, label: 'kode/sumber' },
+  other: { max: STORAGE_OBJECT_MAX_BYTES, label: 'file' },
 };
 
 function category(fileName: string, contentType = '') {

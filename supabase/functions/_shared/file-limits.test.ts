@@ -1,24 +1,18 @@
 import { assertArtifactBatchSize, assertArtifactSize, assertBuildManifestBatchSize, artifactLimitBytes, estimateBase64Bytes, MIB, assertStorageObjectSize } from './file-limits.ts';
 
-Deno.test('gambar dibatasi 10 MiB', () => {
-  assertArtifactSize('storyboard.png', 'image/png', 10 * MIB);
-  let rejected = false;
-  try { assertArtifactSize('storyboard.png', 'image/png', 10 * MIB + 1); } catch { rejected = true; }
-  if (!rejected) throw new Error('Gambar di atas 10 MiB harus ditolak.');
-});
-
-Deno.test('video dibatasi sesuai bucket aktif (18 MiB) dan model 3D 18 MiB', () => {
-  assertArtifactSize('hasil.mp4', 'video/mp4', 18 * MIB);
-  assertArtifactSize('scene.glb', 'model/gltf-binary', 18 * MIB);
-  if (artifactLimitBytes('hasil.mp4', 'video/mp4') !== 18 * MIB) throw new Error('Batas video salah.');
+Deno.test('semua jenis artefak mendapat seluruh kuota objek Storage yang tersedia', () => {
+  for (const [name, mime] of [
+    ['storyboard.png', 'image/png'], ['laporan.pdf', 'application/pdf'],
+    ['narasi.wav', 'audio/wav'], ['scene.glb', 'model/gltf-binary'],
+    ['hasil.mp4', 'video/mp4'], ['project.zip', 'application/zip'],
+    ['source.py', 'text/x-python'],
+  ]) {
+    assertArtifactSize(name, mime, 18 * MIB);
+    if (artifactLimitBytes(name, mime) !== 18 * MIB) throw new Error('Batas kategori tidak memakai seluruh kuota: ' + name);
+  }
   let rejected = false;
   try { assertArtifactSize('hasil.mp4', 'video/mp4', 18 * MIB + 1); } catch { rejected = true; }
-  if (!rejected) throw new Error('Video di atas 18 MiB harus ditolak.');
-});
-
-Deno.test('dokumen 10 MiB dan audio 15 MiB', () => {
-  assertArtifactSize('laporan.pdf', 'application/pdf', 10 * MIB);
-  assertArtifactSize('narasi.wav', 'audio/wav', 15 * MIB);
+  if (!rejected) throw new Error('Objek di atas batas bucket harus ditolak sebelum upload.');
 });
 
 Deno.test('batas objek Storage global tidak dapat dilewati', () => {

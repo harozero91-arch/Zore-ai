@@ -19,7 +19,7 @@ Deno.test('TUS sends chunks of 6 MiB to the direct Storage hostname',async()=>{
  const result=await uploadResumableObject({supabaseUrl:'https://test-project.supabase.co',serviceRoleKey:'server-key',bucket:'zore-work-results',path:'owner/task/video.mp4',bytes,contentType:'video/mp4',fetcher});
  if(patches!==2||result.sizeBytes!==bytes.length||!result.resumable)throw new Error('Chunked upload result incorrect.');
 });
-Deno.test('TUS rejects video above 18 MiB before network access',async()=>{
+Deno.test('TUS rejects any object above the verified 18 MiB Storage ceiling before network access',async()=>{
  let called=false;const fetcher:typeof fetch=async()=>{called=true;return new Response(null,{status:500});};let rejected=false;
  try{await uploadResumableObject({supabaseUrl:'https://test-project.supabase.co',serviceRoleKey:'server-key',bucket:'zore-work-results',path:'owner/task/video.mp4',bytes:new Uint8Array(18*MIB+1),contentType:'video/mp4',fetcher});}catch{rejected=true;}
  if(!rejected||called)throw new Error('Oversized video must be rejected before network access.');

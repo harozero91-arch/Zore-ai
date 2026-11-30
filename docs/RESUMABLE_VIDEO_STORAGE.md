@@ -1,38 +1,34 @@
-# Upload Resumable untuk Video Besar ZORE AI
+# Penyimpanan Artefak Besar ZORE AI
 
-## Batas aplikasi
+## Prinsip kualitas
 
-| Jenis | Maksimum |
-|---|---:|
-| Gambar | 10 MiB |
-| Dokumen | 10 MiB |
-| Audio | 15 MiB |
-| Model 3D | 18 MiB |
-| Video MP4 | 18 MiB (sesuai bucket aktif) |
-| Arsip proyek | 18 MiB |
-| Kode dan file sumber | 5 MiB |
-| Total satu kelompok artefak | 80 MiB |
+- Tidak ada kompresi paksa, pengurangan resolusi, pemotongan durasi, pengurangan FPS, atau pengurangan detail render untuk mengejar batas unggahan.
+- Semua jenis artefak memakai seluruh kuota objek Storage yang tersedia; tidak ada lagi batas kategori buatan yang lebih kecil untuk gambar, audio, dokumen, kode, model 3D, atau video.
+- File asli tetap menjadi master. File teroptimasi, jika dibuat, hanya salinan tambahan dan tidak boleh menggantikan master.
+- Kegagalan penyimpanan tidak boleh dilaporkan sebagai keberhasilan penyerahan tugas.
+
+## Batas infrastruktur yang masih berlaku
+
+Bucket produksi zore-work-results terakhir diverifikasi memiliki batas 20 MiB per objek. Kode menggunakan batas aman 18 MiB untuk margin 2 MiB. Ini bukan batas kualitas render; ini batas teknis satu objek pada Storage yang sedang aktif.
+
+Artinya, file di atas 18 MiB masih dapat dibuat oleh proses produksi, tetapi belum dapat disimpan sebagai satu objek di bucket saat ini. Jangan mengubah limit kode menjadi 45 MiB sebelum batas bucket dan batas global proyek benar-benar dinaikkan dan diverifikasi. Tidak ada perubahan konfigurasi produksi atau billing yang dilakukan oleh patch ini.
 
 ## Upload TUS
 
 - Upload memakai TUS Supabase Storage dengan potongan 6 MiB.
-- Batas video yang aman saat ini 18 MiB karena bucket produksi yang terakhir diverifikasi masih 20 MiB; jangan menaikkan limit kode sebelum batas bucket dan global Storage benar-benar dinaikkan.
-- Hostname Storage langsung digunakan untuk project Supabase standar.
+- TUS memungkinkan transfer satu objek dilanjutkan setelah koneksi terputus.
+- TUS tidak menghilangkan batas maksimum ukuran satu objek pada bucket.
 - Kredensial service-role hanya dipakai di Edge Function; tidak pernah dikirim ke browser atau ditulis ke log.
 - Path, host sesi, ukuran, offset, dan status tiap potongan divalidasi.
-- Jika koneksi terputus, uploader memeriksa offset dan melanjutkan dari byte terakhir yang dikonfirmasi.
-- Jalur MP4, artefak karyawan, file pendukung, manifest, dan ZIP menggunakan uploader resumable.
 
-## Perubahan dashboard yang masih diperlukan
+## Batas batch dan manifest
 
-Audit sebelumnya menemukan bucket `zore-work-results` dibatasi 20 MiB. Dokumentasi Supabase menyebut batas global paket Free maksimal 50 MB. Agar file 20–45 MiB dapat disimpan tanpa paket berbayar, pemilik proyek perlu memastikan Global file size limit = 50 MB dan mengubah batas bucket `zore-work-results` dari 20 MiB menjadi 50 MB di Supabase Dashboard > Storage > Buckets > zore-work-results > Edit bucket. Setelah perubahan tersebut diverifikasi, batas kode dapat dinaikkan menjadi 45 MiB dengan margin aman.
+Batas batch 80 MiB dan payload manifest 13 MiB adalah batas payload workflow/manifest, bukan instruksi untuk menurunkan kualitas aset. Keduanya perlu diganti dengan alur penyimpanan multi-objek/manifest untuk deliverable besar yang terdiri dari banyak file.
 
-**Perubahan dashboard tersebut belum dilakukan.** TUS tidak dapat melewati batas bucket/global. Tidak ada perubahan produksi, schema, database, billing, secrets, atau layanan eksternal dalam commit ini.
+## Langkah berikutnya untuk video besar
 
-## Batas TUS
-
-TUS membuat transfer dapat dilanjutkan setelah koneksi terputus dan mengirim data per potongan. TUS tidak menghilangkan batas ukuran objek, menambah kuota Storage, atau membuat file 500 MiB bisa disimpan pada limit Free 50 MB.
+Agar MP4 yang lebih besar dari 18 MiB tetap tersimpan utuh tanpa kompresi paksa, diperlukan jalur artefak tersegmentasi: pecah transfer menjadi beberapa objek Storage di bawah batas objek, simpan manifest berurutan dengan ukuran dan SHA-256 tiap bagian, lalu sediakan endpoint unduh yang memverifikasi dan menyusun kembali byte asli. Ini harus diuji end-to-end pada jalur penyerahan, unduh, ZIP, dan QA sebelum diaktifkan. Jangan mengubah schema atau data produksi sebelum rencana migrasi dan uji kompatibilitas disetujui.
 
 ## Verifikasi
 
-Tes Deno memeriksa hostname Storage langsung, sesi TUS, dua potongan 6 MiB, dan penolakan file di atas 18 MiB sebelum jaringan dipanggil.
+Tes Deno memeriksa bahwa semua tipe file memakai seluruh kuota objek 18 MiB, objek yang melebihi batas ditolak sebelum jaringan, dan TUS tetap mengirim potongan 6 MiB.
