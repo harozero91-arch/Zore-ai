@@ -434,6 +434,42 @@ async function startPipeline(t: Task, manager: Employee, staff: Employee[], work
     if (existingFajar) fajarStage.instructions += '\\n\\nCatatan peran: gabungkan riset dan ideasi yang sudah direncanakan; jangan menghilangkan kebutuhan teknis spesialis lain.';
     plan.stages = [fajarStage, ...specialists].slice(0, 5).concat(managerStage);
   }
+  // Putri is an independent visual QA gate for visual/UI deliverables.
+  // Keep her out of unrelated backend-only work; never create a fake QA stage.
+  const taskNeedsVisualQa = /storyboard|papan cerita|ilustrasi|illustration|desain|design|karakter|character|visual|svg|css|html|website|web app|dashboard|frontend|front-end|ui\/ux|antarmuka|layout|responsiv|aksesibilitas|animasi|animation|motion graphic|landing page|prototipe|prototype/i.test(t.title + ' ' + t.instructions);
+  if (taskNeedsVisualQa) {
+    const qaInstructions = 'QA INDEPENDEN — Putri Anindya (Visual Cleanup, SVG Artist & Visual QA). Jangan menganggap laporan spesialis sebelumnya sebagai bukti. Baca brief pemilik dan periksa langsung seluruh source_files/artefak yang benar-benar diserahkan (terutama SVG, HTML, CSS, komponen UI, storyboard, dan spesifikasi visual). Periksa: (1) kelengkapan file dan isi, (2) sintaks/struktur source yang dapat diperiksa tanpa mengaku menjalankan kode, (3) clipping, overlap, elemen hilang/terpotong, alignment, hierarchy, tipografi, kontras, palet dan konsistensi gaya, (4) proporsi/continuity karakter dan lingkungan bila relevan, (5) responsivitas dan aksesibilitas dasar bila UI/web terdampak, (6) kecocokan dengan acceptance criteria. Untuk setiap temuan tulis severity, file/path dan bagian spesifik, alasan, serta patch/perbaikan konkret. Jika memungkinkan serahkan file source yang sudah diperbaiki secara utuh; jangan hanya memberi saran umum. Pisahkan PASS, FAIL, dan NOT_VERIFIED. Jangan mengaku melakukan browser test, render, atau menjalankan aplikasi jika tidak ada bukti eksekusi. Jika source tidak tersedia atau tidak lengkap, tandai BLOCKED/PARTIAL dan sebutkan file yang hilang. Hasil QA wajib menjadi handoff kepada Nadia; Nadia tidak boleh menandai hasil final lulus bila temuan blocker/major belum diselesaikan atau belum diberi pengecualian eksplisit.';
+    const existingQa = plan.stages.findIndex((stage: any, index: number) => index < plan.stages.length - 1 && Number(stage.employee_idx) === 7);
+    if (existingQa >= 0) {
+      plan.stages[existingQa] = { ...plan.stages[existingQa], title: 'QA visual independen — Putri Anindya', instructions: qaInstructions + '\\n\\nKonteks tahap: ' + String(plan.stages[existingQa].instructions ?? '') };
+    } else {
+      const managerStage = plan.stages[plan.stages.length - 1];
+      plan.stages = [...plan.stages.slice(0, -1), {
+        employee_idx: 7,
+        title: 'QA visual independen — Putri Anindya',
+        instructions: qaInstructions
+      }, managerStage];
+    }
+  }
+  // Naufal is a cross-team coding support specialist, invoked when the owner asks for code/source or the task requires runnable code.
+  // He complements the domain specialist rather than replacing their ownership of the task.
+  const taskNeedsCodingSupport = /coding|programming|pemrogram|pemrograman|kode sumber|source code|source files|skrip|script|html|css|javascript|typescript|react|svg|canvas|blender python|api|database|supabase|vercel|website|web app|dashboard|frontend|front-end|backend|debug|bug fix|perbaikan kode|file kode/i.test(t.title + ' ' + t.instructions);
+  if (taskNeedsCodingSupport) {
+    const codingInstructions = 'DUKUNGAN CODING LINTAS TIM — Naufal Pradana (AI Software Engineer & Visual Reverse Engineer). Kamu adalah pendukung teknis bagi spesialis utama, bukan pengambil alih tanggung jawab bidangnya. Baca brief asli, hasil tahap sebelumnya, acceptance criteria, technical_report, dan semua source_files yang tersedia. Identifikasi kebutuhan kode yang benar-benar diperlukan untuk mewujudkan hasil spesialis. Bantu spesialis dengan menulis, melengkapi, mengintegrasikan, atau memperbaiki kode sumber yang relevan (HTML/CSS/JavaScript/TypeScript/React/SVG/Canvas/Python/Blender Python/API/database sesuai kebutuhan). Pertahankan keputusan kreatif dan spesifikasi domain dari pemilik tahap sebelumnya; jangan mengganti konsep atau mengulang pekerjaan yang sudah benar. Serahkan file source lengkap dengan path yang aman, dependensi, cara menjalankan, dan catatan pengujian. Periksa konsistensi antarfail, input-output, sintaks yang dapat ditinjau, error handling, keamanan dasar, dan responsivitas bila relevan. Bila menemukan masalah, berikan patch konkret atau file revisi utuh. Jangan mengaku menjalankan/test/build/render aplikasi tanpa bukti. Jika tugas tidak membutuhkan kode, jelaskan singkat mengapa dan jangan membuat kode tempelan yang tidak berguna. Hasilmu wajib menjadi kontribusi teknis yang bisa dipakai spesialis utama dan diteruskan ke Putri/Nadia untuk QA dan finalisasi.';
+    const existingNaufal = plan.stages.findIndex((stage: any, index: number) => index < plan.stages.length - 1 && Number(stage.employee_idx) === 11);
+    if (existingNaufal >= 0) {
+      plan.stages[existingNaufal] = { ...plan.stages[existingNaufal], title: 'Dukungan coding lintas tim — Naufal Pradana', instructions: codingInstructions + '\n\nKonteks tahap yang sudah direncanakan: ' + String(plan.stages[existingNaufal].instructions ?? '') };
+    } else {
+      const managerStage = plan.stages[plan.stages.length - 1];
+      const putriIndex = plan.stages.findIndex((stage: any, index: number) => index < plan.stages.length - 1 && Number(stage.employee_idx) === 7);
+      const insertAt = putriIndex >= 0 ? putriIndex : plan.stages.length - 1;
+      plan.stages = [...plan.stages.slice(0, insertAt), {
+        employee_idx: 11,
+        title: 'Dukungan coding lintas tim — Naufal Pradana',
+        instructions: codingInstructions
+      }, ...plan.stages.slice(insertAt)];
+    }
+  }
   // Rebuild the handoff chain with an explicit deliverable contract at every stage.
   plan.stages = plan.stages.map((stage: any, index: number) => index === plan.stages.length - 1 ? stage : ({
     ...stage,
