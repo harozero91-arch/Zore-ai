@@ -168,6 +168,20 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p output/frames
+          # Blender 5.x renamed CyclesRenderSettings.adaptive_sampling.
+          # Normalize AI-generated scripts for the installed Blender 5.x API
+          # and force CPU rendering because hosted free runners do not expose a CUDA/OptiX GPU.
+          .venv/bin/python - <<'PY'
+          from pathlib import Path
+          import re
+          path = Path("output/production.py")
+          source = path.read_text(encoding="utf-8")
+          source, renamed = re.subn(r"(\\.cycles)\\.adaptive_sampling\\b", r"\\1.use_adaptive_sampling", source)
+          source, cpu = re.subn(r"((?:scene|bpy\\.context\\.scene)\\.cycles\\.device\\s*=\\s*)['\"]GPU['\"]", r"\\1'CPU'", source, flags=re.I)
+          compile(source, str(path), "exec")
+          path.write_text(source, encoding="utf-8")
+          print(f"Blender compatibility: adaptive_sampling renamed={renamed}; GPU-to-CPU overrides={cpu}")
+          PY
           blender --background --python output/production.py 2>&1 | tee output/render.log
           test -n "$(find output/frames -type f -name '*.png' -print -quit)" || {
             echo "Blender tidak menghasilkan frame PNG. MP4 tidak akan dibuat." | tee -a output/render.log
