@@ -6,8 +6,6 @@ import Lenis from "lenis";
 import { supabase } from "./supabase.js";
 import { EMPLOYEE_PROFILES, ORG_DEPARTMENTS, getCharacterState, getCollaborators } from "./employee-character-system.js";
 import { buildEmployeeTaskBrief } from "./ai-agent-policy.js";
-import { createTaskMp4 } from "./task-video.js";
-import { createPiperFallbackAudio } from "./piper-fallback.js";
 import { renderFreeCreativeTools } from "./free-creative-policy.js";
 
 const app=document.querySelector("#app");
@@ -108,8 +106,6 @@ const statusLabel={queued:"Dalam antrean",in_progress:"Sedang dikerjakan",submit
 function taskStatusLabel(task){
   const status=task.status||"queued";
   const latest=resultRows.filter(r=>String(r.task_id)===String(task.id)).sort((a,b)=>Number(b.version)-Number(a.version))[0];
-  if(status==="submitted"&&latest?.build_status==="queued")return String(latest.build_workflow_url||"").includes("employee-video-production-worker")?"MENUNGGU PRODUKSI MP4":"Menunggu build";
-  if(status==="submitted"&&latest?.build_status==="in_progress")return String(latest.build_workflow_url||"").includes("employee-video-production-worker")?(latest.build_progress?.current_stage||"PRODUKSI VIDEO BERJALAN"):"Build sedang berjalan";
   if(latest?.build_status==="failed"&&["revision","failed"].includes(status))return "Build gagal · perlu perbaikan";
   if(status!=="submitted")return statusLabel[status]||status;
   if(!task.chain_id||Number(task.stage_order||0)===0)return "Menunggu persetujuan awal";
@@ -223,24 +219,20 @@ function renderResultToolbar(result, approved=false, finalProduct=false){
   const preview=canDownload&&previewHtmlFor(result)!==null&&["passed","not_required"].includes(result.build_status||"not_required")
     ?'<button type="button" class="secondary" data-preview-result="'+esc(result.id)+'">Lihat Pratinjau</button>':'';
   const buildStatus=result.build_status||"not_required";
-  const isVideoProduction=String(result.build_workflow_url||"").includes("employee-video-production-worker.yml")||result.content_type==="video/mp4";
-  const videoPlay=canDownload&&isVideoProduction&&buildStatus==="passed"
-    ?'<button type="button" class="secondary" data-open-artifacts="'+esc(result.task_id)+'" data-artifact-version="'+esc(result.version)+'">Putar Video</button>':'';
   const isBrowserQA=String(result.build_workflow_url||"").includes("chrome-devtools-mcp.yml");
-  const buildLabels=isBrowserQA?{queued:"MENUNGGU QA BROWSER",in_progress:"QA BROWSER BERJALAN",passed:"QA BROWSER LULUS",failed:"QA BROWSER GAGAL",cancelled:"QA BROWSER DIBATALKAN",not_required:"QA BROWSER TIDAK DIPERLUKAN"}:isVideoProduction?{queued:"MENUNGGU PRODUKSI",in_progress:"RENDER / EKSPOR MP4",passed:"VIDEO MP4 BERHASIL",failed:"PRODUKSI VIDEO GAGAL",cancelled:"PRODUKSI VIDEO DIBATALKAN",not_required:"VIDEO BELUM DIMINTA"}:{queued:"MENUNGGU BUILD",in_progress:"BUILD BERJALAN",passed:"BUILD BERHASIL",failed:"BUILD GAGAL",cancelled:"BUILD DIBATALKAN",not_required:"BUILD TIDAK DIPERLUKAN"};
+  const buildLabels=isBrowserQA?{queued:"MENUNGGU QA BROWSER",in_progress:"QA BROWSER BERJALAN",passed:"QA BROWSER LULUS",failed:"QA BROWSER GAGAL",cancelled:"QA BROWSER DIBATALKAN",not_required:"QA BROWSER TIDAK DIPERLUKAN"}:{queued:"MENUNGGU BUILD",in_progress:"BUILD BERJALAN",passed:"BUILD BERHASIL",failed:"BUILD GAGAL",cancelled:"BUILD DIBATALKAN",not_required:"BUILD TIDAK DIPERLUKAN"};
   const buildClass=buildStatus==="passed"?"passed":buildStatus==="failed"||buildStatus==="cancelled"?"failed":["queued","in_progress"].includes(buildStatus)?"pending":"neutral";
   const badge='<span class="build-status '+buildClass+'">'+(buildLabels[buildStatus]||esc(buildStatus))+'</span>';
   const fileCount=Array.isArray(result.files_manifest)?result.files_manifest.length:0;
   const files=canDownload?'<button type="button" class="secondary" data-open-artifacts="'+esc(result.task_id)+'" data-artifact-version="'+esc(result.version)+'">Lihat File ('+(fileCount+1)+')</button>':'';
-  const download='<button type="button" class="'+(finalProduct?'primary':'secondary')+' download-result" data-download-result="'+esc(result.id)+'" '+(canDownload?'':'disabled title="Aktif setelah file tersimpan dan hasil diserahkan"')+'>'+(finalProduct?'UNDUH HASIL AKHIR':isVideoProduction?"Unduh MP4":"Unduh File")+'</button>';
+  const download='<button type="button" class="'+(finalProduct?'primary':'secondary')+' download-result" data-download-result="'+esc(result.id)+'" '+(canDownload?'':'disabled title="Aktif setelah file tersimpan dan hasil diserahkan"')+'>'+(finalProduct?'UNDUH HASIL AKHIR':"Unduh File")+'</button>';
   const zip=finalProduct?'':'<button type="button" class="secondary download-all-results" data-download-zip="'+esc(result.task_id)+'" data-zip-version="'+esc(result.version)+'" '+(canDownload?'':'disabled title="Aktif setelah file tersimpan dan hasil diserahkan"')+'>Unduh Semua Hasil (ZIP)</button>';
   const logs=result.build_workflow_url?'<a class="secondary build-log-link" href="'+esc(result.build_workflow_url)+'" target="_blank" rel="noopener noreferrer">'+(isBrowserQA?"Lihat laporan QA":"Lihat laporan build")+'</a>':'';
-  const progressStage=isVideoProduction&&result.build_progress?.current_stage?'<small class="build-stage-inline">'+esc(result.build_progress.current_stage)+'</small>':"";
   const error=result.build_error?'<small class="build-error-inline">'+esc(result.build_error)+'</small>':'';
   const bytes=Number(result.main_file_size_bytes||0);
   const sizeLabel=fileReady&&bytes>0?'<small class="result-file-meta">Ukuran: '+(bytes>=1048576?(bytes/1048576).toFixed(2)+' MB':Math.max(1,Math.round(bytes/1024))+' KB')+'</small>':'';
   const verification=!fileReady?'<small class="build-error-inline">Produk utama belum tersimpan sebagai file nyata.</small>':buildStatus==='passed'?'<small class="build-stage-inline">VERIFIKASI BUILD LULUS · file utama tersedia.</small>':buildStatus==='failed'?'<small class="build-error-inline">VERIFIKASI GAGAL · perlu revisi.</small>':buildStatus==='not_required'?'<small class="build-stage-inline">FILE TERSIMPAN · pemeriksaan khusus belum tercatat.</small>':'<small class="build-stage-inline">MENUNGGU VERIFIKASI PRODUK.</small>';
-  return '<div class="result-toolbar"><small>Versi '+esc(result.version)+' · '+fmt(result.created_at)+'</small>'+sizeLabel+badge+'<button type="button" class="secondary copy-report" data-copy-text="'+encodeURIComponent(result.content||"")+'">Salin Hasil</button>'+download+zip+videoPlay+preview+files+logs+verification+progressStage+error+'</div>';
+  return '<div class="result-toolbar"><small>Versi '+esc(result.version)+' · '+fmt(result.created_at)+'</small>'+sizeLabel+badge+'<button type="button" class="secondary copy-report" data-copy-text="'+encodeURIComponent(result.content||"")+'">Salin Hasil</button>'+download+zip+preview+files+logs+verification+error+'</div>';
 }
 async function openTaskArtifacts(taskId,version,button){
   const original=button.textContent;button.disabled=true;button.textContent="Memuat file…";
@@ -290,11 +282,7 @@ async function openTaskArtifacts(taskId,version,button){
         const preview=document.createElement("button");preview.type="button";preview.className="secondary";preview.textContent="Preview";
         preview.addEventListener("click",()=>{
           previewHost.replaceChildren();
-          if(file.content_type==="video/mp4"){
-            const player=document.createElement("video");player.className="result-preview-frame";player.controls=true;player.playsInline=true;player.preload="metadata";player.src=file.preview_url;player.setAttribute("aria-label","Putar video MP4 hasil produksi");previewHost.append(player);
-          }else{
-            const frame=document.createElement("iframe");frame.className="result-preview-frame";frame.title="Preview "+file.path;frame.setAttribute("sandbox","");frame.src=file.preview_url;previewHost.append(frame);
-          }
+          const frame=document.createElement("iframe");frame.className="result-preview-frame";frame.title="Preview "+file.path;frame.setAttribute("sandbox","");frame.src=file.preview_url;previewHost.append(frame);
         });
         actions.append(preview);
       }
@@ -388,11 +376,9 @@ function taskCard(task){
   const e=task.chain_id&&Number(task.stage_order||0)===0?employeeByIdx(1):employeeByIdx(task.employee_idx); const status=task.status||"queued"; const progress=Number(task.progress||0); const isAi=task.progress_kind==="ai_generated";
   const results=resultRows.filter(r=>String(r.task_id)===String(task.id)).sort((a,b)=>Number(b.version)-Number(a.version));
   const reports=officeData.reports.filter(r=>String(r.task_id)===String(task.id));
-  const isFinalMerge=!!task.chain_id&&Number(task.employee_idx)===1&&/pemeriksaan akhir dan penggabungan hasil tim/i.test(task.title||"")&&["submitted","approved"].includes(status);
-  const videoAction=isFinalMerge&&results.length>0?'<div class="task-video-actions"><button type="button" class="secondary make-task-video" data-make-video="'+esc(task.id)+'">Buat MP4 + dubbing hasil gabungan</button><small>MP4 dibuat hanya dari keluaran final manajer setelah pemeriksaan dan penggabungan. Narasi suara Bahasa Indonesia disertakan.</small></div>':"";
   const isMarketing=/pemasaran|marketing|kampanye|brand|promosi|iklan|caption|konten sosial/i.test((task.title||"")+" "+(task.instructions||""));
   const pomelliAction=isMarketing?'<div class="task-video-actions pomelli-handoff"><button type="button" class="secondary" data-pomelli-task="'+esc(task.id)+'">Siapkan brief karyawan untuk Pomelli</button><small>Nadia: strategi & brief. Fajar: arahan visual & kebutuhan aset. Brief dilengkapi hasil kerja tim yang sudah tersimpan; setelah membuat aset di Pomelli, unggah hasilnya kembali pada tugas ini untuk pemeriksaan Nadia.</small></div>':"";
-  return `<article class="work-card"><div class="work-card-head"><div><span class="work-employee">${esc(e?.name||"Tim ZORE AI")} · Tahap ${Number(task.stage_order||0)+1}</span><h3>${esc(task.title)}</h3></div><span class="task-status ${esc(status)}">${esc(taskStatusLabel(task))}</span></div><p class="work-card-summary">${esc((task.instructions||"").replace(/\\s+/g," ").trim().slice(0,180))}${(task.instructions||"").length>180?"…":""}</p><details class="task-instructions-detail"><summary>Lihat instruksi lengkap</summary><p>${esc(task.instructions||"Instruksi tidak tersedia.")}</p></details><div class="task-meta"><span>Prioritas: ${esc(task.priority||"normal")}</span><span>Dibuat: ${fmt(task.created_at)}</span><span>${isAi?"Progres dari proses AI":"Status antrean"}</span></div><div class="progress-track"><i style="width:${Math.max(0,Math.min(100,progress*100))}%"></i></div><div class="progress-caption">${isAi?Math.round(progress*100)+"%":"Progres belum diverifikasi sebagai hasil AI"}</div>${task.last_error?'<p class="task-error">'+esc(task.last_error)+'</p>':""}${reports.length?'<details class="result-details"><summary>Laporan tahap ini ('+reports.length+')</summary>'+reports.map(r=>'<div class="manager-report-wrap"><p class="manager-report"><strong>'+esc(r.kind==="technical"?"Laporan teknis · JSON":r.kind==="final"?"Laporan hasil":r.kind==="issue"?"Kendala":r.kind==="revision"?"Revisi":"Catatan sistem")+' · '+fmt(r.created_at)+'</strong></p>'+(r.kind==="technical"?'<pre class="employee-technical-report">'+esc(r.body)+'</pre>':'<p>'+esc(r.body)+'</p>')+'<button type="button" class="secondary copy-report" data-copy-text="'+encodeURIComponent(r.body)+'">'+(r.kind==="technical"?"Salin JSON":"Salin laporan")+'</button></div>').join("")+'</details>':""}${results.length?'<details class="result-details"><summary>Hasil kerja AI ('+results.length+')</summary>'+results.map(r=>'<div class="result-body">'+renderResultToolbar(r,["approved","submitted"].includes(status))+'<pre>'+esc(r.content)+'</pre></div>').join("")+'</details>':""}${videoAction}${pomelliAction}${renderTeamReport(task)}${status==="submitted"&&(!task.chain_id||Number(task.stage_order||0)===0)?'<div class="review-actions"><button data-approve="'+esc(task.id)+'" class="approve">Setujui rencana kerja awal</button><button data-revise="'+esc(task.id)+'" class="secondary">Ubah rencana</button></div>':""}<div class="task-management"><button type="button" class="delete-task" data-delete-task="${esc(task.id)}" aria-label="Hapus tugas">Hapus tugas</button></div></article>`;
+  return `<article class="work-card"><div class="work-card-head"><div><span class="work-employee">${esc(e?.name||"Tim ZORE AI")} · Tahap ${Number(task.stage_order||0)+1}</span><h3>${esc(task.title)}</h3></div><span class="task-status ${esc(status)}">${esc(taskStatusLabel(task))}</span></div><p class="work-card-summary">${esc((task.instructions||"").replace(/\\s+/g," ").trim().slice(0,180))}${(task.instructions||"").length>180?"…":""}</p><details class="task-instructions-detail"><summary>Lihat instruksi lengkap</summary><p>${esc(task.instructions||"Instruksi tidak tersedia.")}</p></details><div class="task-meta"><span>Prioritas: ${esc(task.priority||"normal")}</span><span>Dibuat: ${fmt(task.created_at)}</span><span>${isAi?"Progres dari proses AI":"Status antrean"}</span></div><div class="progress-track"><i style="width:${Math.max(0,Math.min(100,progress*100))}%"></i></div><div class="progress-caption">${isAi?Math.round(progress*100)+"%":"Progres belum diverifikasi sebagai hasil AI"}</div>${task.last_error?'<p class="task-error">'+esc(task.last_error)+'</p>':""}${reports.length?'<details class="result-details"><summary>Laporan tahap ini ('+reports.length+')</summary>'+reports.map(r=>'<div class="manager-report-wrap"><p class="manager-report"><strong>'+esc(r.kind==="technical"?"Laporan teknis · JSON":r.kind==="final"?"Laporan hasil":r.kind==="issue"?"Kendala":r.kind==="revision"?"Revisi":"Catatan sistem")+' · '+fmt(r.created_at)+'</strong></p>'+(r.kind==="technical"?'<pre class="employee-technical-report">'+esc(r.body)+'</pre>':'<p>'+esc(r.body)+'</p>')+'<button type="button" class="secondary copy-report" data-copy-text="'+encodeURIComponent(r.body)+'">'+(r.kind==="technical"?"Salin JSON":"Salin laporan")+'</button></div>').join("")+'</details>':""}${results.length?'<details class="result-details"><summary>Hasil kerja AI ('+results.length+')</summary>'+results.map(r=>'<div class="result-body">'+renderResultToolbar(r,["approved","submitted"].includes(status))+'<pre>'+esc(r.content)+'</pre></div>').join("")+'</details>':""}${pomelliAction}${renderTeamReport(task)}${status==="submitted"&&(!task.chain_id||Number(task.stage_order||0)===0)?'<div class="review-actions"><button data-approve="'+esc(task.id)+'" class="approve">Setujui rencana kerja awal</button><button data-revise="'+esc(task.id)+'" class="secondary">Ubah rencana</button></div>':""}<div class="task-management"><button type="button" class="delete-task" data-delete-task="${esc(task.id)}" aria-label="Hapus tugas">Hapus tugas</button></div></article>`;
 }
 async function googleNotebookApi(path,options={}){
   if(!googleNotebookAccessToken)throw new Error("Akun Google Notebook belum dihubungkan. Tekan Hubungkan Google terlebih dahulu.");
@@ -869,8 +855,6 @@ async function handleWorkListClick(event){
     }
     return;
   }
-  const videoButton=target.closest("[data-make-video]");
-  if(videoButton){await exportTaskMp4(videoButton.dataset.makeVideo,videoButton);return;}
   const cancelButton=target.closest("[data-cancel-delete]");
   if(cancelButton){cancelButton.closest(".delete-confirmation")?.remove();return;}
   const confirmButton=target.closest("[data-confirm-delete]");
@@ -963,78 +947,6 @@ async function performTaskDeletion(taskId,deleteButton){
     updated.querySelector("#refresh-work")?.addEventListener("click",()=>syncOffice(true));
   }
   showNotice("Tugas berhasil dihapus dan langsung dihilangkan dari layar.","success");
-}
-async function exportTaskMp4(taskId,button){
-  const task=officeData.tasks.find(item=>String(item.id)===String(taskId));
-  const isFinalMerge=!!task?.chain_id&&Number(task.employee_idx)===1&&/pemeriksaan akhir dan penggabungan hasil tim/i.test(task.title||"")&&["submitted","approved"].includes(task.status);
-  const results=resultRows.filter(item=>String(item.task_id)===String(taskId)).sort((a,b)=>Number(b.version)-Number(a.version)).slice(0,1);
-  if(!isFinalMerge||results.length!==1||!results[0]?.content?.trim()){
-    showNotice("MP4 hanya tersedia untuk hasil akhir gabungan yang sudah diperiksa manajer.","error");return;
-  }
-  const original=button.textContent;
-  button.disabled=true;button.textContent="Membuat dubbing dan MP4…";
-  try{
-    const employee=employeeByIdx(task.employee_idx);
-    let cleanText=String(results[0].content||"").trim();
-    if(/^\s*<(!doctype\s+html|html\b)/i.test(cleanText)){
-      const parsed=new DOMParser().parseFromString(cleanText,"text/html");
-      parsed.querySelectorAll("script,style,noscript,template,svg,canvas").forEach(node=>node.remove());
-      cleanText=String(parsed.body?.innerText||parsed.body?.textContent||"");
-    }else{
-      cleanText=cleanText.replace(/```[a-zA-Z0-9_-]*\n?[\s\S]*?```/g,"Bagian kode program disertakan dalam hasil akhir.")
-        .replace(/`([^`]+)`/g,"$1").replace(/^\s*#{1,6}\s*/gm,"")
-        .replace(/^\s*[-*+]\s+/gm,"").replace(/^\s*\d+[.)]\s+/gm,"")
-        .replace(/https?:\/\/\S+/g,"tautan").replace(/<[^>]*>/g," ")
-        .replace(/[{}<>_=|#*~]/g," ").replace(/[ \t]+/g," ").trim();
-    }
-    if(!cleanText)throw new Error("Tidak ditemukan teks narasi yang dapat dibacakan dari hasil akhir.");
-    const narration="Hasil penggabungan akhir ZORE AI. Judul pekerjaan: "+task.title+". Pemeriksaan dan penggabungan dilakukan oleh "+(employee?.name||"Manajer ZORE AI")+". Berikut ringkasan isi hasil akhir. "+cleanText;
-    if(narration.length>14000)throw new Error("Hasil gabungan terlalu panjang untuk dubbing otomatis. Ringkas hasil final terlebih dahulu, lalu coba lagi.");
-    let voiceData=null, voiceProvider="Gemini TTS";
-    try {
-      const {data,error}=await supabase.functions.invoke("office-voice",{body:{text:narration}});
-      if(error)throw error;
-      if(!data?.ok||!data.audio_base64)throw new Error(data?.message||data?.error||"Gemini TTS tidak menghasilkan audio.");
-      voiceData=data;
-    } catch(geminiError) {
-      // Supabase FunctionsHttpError often hides the upstream Gemini response in error.context.
-      let detail=[geminiError?.message,geminiError?.details,geminiError?.status,geminiError?.context?.status].filter(Boolean).join(" ");
-      let upstreamBody="";
-      try {
-        const response=geminiError?.context;
-        if(response && typeof response.clone==="function") {
-          const body=await response.clone().json();
-          upstreamBody=JSON.stringify(body||{});
-        }
-      } catch {}
-      detail+=" "+upstreamBody;
-      const quotaExceeded=/429|quota|kuota|resource_exhausted|generate_content_free_tier_requests|KUOTA_TTS_HABIS/i.test(detail);
-      if(!quotaExceeded)throw geminiError;
-      button.textContent="Kuota Gemini habis · menyiapkan Piper...";
-      showNotice("Kuota Gemini TTS habis. ZORE AI otomatis memakai Piper Bahasa Indonesia secara lokal tanpa API key.","info");
-      voiceData=await createPiperFallbackAudio(narration,message=>{button.textContent=message;});
-      voiceProvider="Piper TTS lokal";
-    }
-    button.textContent="Menyusun video dan audio…";
-    const blob=await createTaskMp4({
-      title:task.title,
-      employeeName:employee?.name||"Manajer ZORE AI",
-      results,
-      audioBase64:voiceData.audio_base64,
-      sampleRate:Number(voiceData.sample_rate)||24000
-    });
-    if(!blob||blob.type!=="video/mp4"||blob.size<1000)throw new Error("File MP4 dengan dubbing tidak berhasil dibuat.");
-    const url=URL.createObjectURL(blob);
-    const link=document.createElement("a");
-    const safeName=String(task.title||"hasil-gabungan-zore-ai").normalize("NFKD").replace(/[^a-zA-Z0-9-_]+/g,"-").replace(/^-+|-+$/g,"").slice(0,70)||"hasil-gabungan-zore-ai";
-    link.href=url;link.download=safeName+"-dubbing.mp4";document.body.appendChild(link);link.click();link.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),30000);
-    button.textContent="MP4 + dubbing berhasil dibuat";
-    showNotice("MP4 hasil penggabungan beserta dubbing Bahasa Indonesia berhasil dibuat menggunakan "+voiceProvider+".","success");
-  }catch(error){
-    button.disabled=false;button.textContent=original;
-    showNotice("MP4 belum dapat dibuat: "+(error?.message||"Kesalahan tidak diketahui."),"error");
-  }
 }
 async function handleReview(event){
   const approve=event.target.closest("[data-approve]"),revise=event.target.closest("[data-revise]");if(!approve&&!revise)return;
