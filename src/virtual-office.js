@@ -25,7 +25,9 @@ const key = new DirectionalLight("key", new Vector3(-0.5, -1, -1), scene);
 key.position = new Vector3(12, 18, 24);
 key.intensity = 1.15;
 const glow = new GlowLayer("cyan-glow", scene);
-glow.intensity = 0.45;
+glow.intensity = 0.24;
+// Keep architectural neon readable without blooming tiny avatar details into stray light specks.
+glow.blurKernelSize = 24;
 
 function material(name, hex, emissive = false, alpha = 1) {
   const m = new StandardMaterial(name, scene);
@@ -309,7 +311,7 @@ function addEmployeeVisualAccent(actor,index,meshes,modelRoot){
   const centerX=(min.x+max.x)/2;
   const accent=EMPLOYEE_VISUAL_ACCENTS[index%EMPLOYEE_VISUAL_ACCENTS.length];
   const material=lifeMat("glb-accent-"+index,accent.color,true);
-  const make=mesh=>{mesh.parent=modelRoot;mesh.material=material;mesh.isPickable=false;return mesh;};
+  const make=mesh=>{mesh.parent=modelRoot;mesh.material=material;mesh.isPickable=false;glow.addExcludedMesh(mesh);return mesh;};
   const chestY=min.y+height*0.57,frontZ=min.z-depth*0.025;
   const badge=make(MeshBuilder.CreateBox("glb-role-badge-"+index,{
     width:Math.max(0.07,width*0.10),height:height*0.075,depth:Math.max(0.025,depth*0.025)
@@ -357,6 +359,9 @@ async function loadBlenderEmployeeModels(){
     actor.glbForwardCorrection="180deg";
     const renderableMeshes=importedMeshes.filter(mesh=>mesh.getTotalVertices?.()>0);
     if(!renderableMeshes.length) throw new Error(file+" berhasil dibaca tetapi tidak memiliki mesh render.");
+    // Character geometry and embedded emissive details are not navigation/activity effects.
+    // Exclude the complete avatar from bloom so tiny GLB accents cannot look like floating particles.
+    for(const mesh of renderableMeshes)glow.addExcludedMesh(mesh);
     // GLB is the single source of truth for the complete head/face. Disable every
      // procedural fallback face layer so eyes, pupils, hair and neck cannot overlap it.
      for(const part of actor.proceduralParts||[]) {
