@@ -141,10 +141,10 @@ function isPublicResearchUrl(value: string): boolean {
   try {
     const url = new URL(value);
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return false;
-    const host = url.hostname.toLowerCase().replace(/^\\[|\\]$/g, '');
+    const host = url.hostname.toLowerCase().replace(/^\[|\]$/g, '');
     if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return false;
-    if (/^(127\\.|10\\.|192\\.168\\.|169\\.254\\.)/.test(host)) return false;
-    const octets = host.match(/^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$/);
+    if (/^(127\.|10\.|192\.168\.|169\.254\.)/.test(host)) return false;
+    const octets = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
     if (octets) {
       const [a,b] = octets.slice(1).map(Number);
       if ([0,10,127].includes(a) || (a===172 && b>=16 && b<=31) || (a===192 && b===168) || (a===169 && b===254) || a>=224) return false;
@@ -192,7 +192,7 @@ async function freeWebResearch(query: string) {
   }
   if (!html) throw new Error('Pencarian internet gratis gagal setelah 3 percobaan: '+lastError);
   const results: Array<{title:string;url:string;snippet:string;verified?:boolean;verified_url?:string;verification_error?:string}> = [];
-  const pattern = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>/gi;
+  const pattern = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
   for (const match of html.matchAll(pattern)) {
     try {
       const rawHref = match[1].replace(/&amp;/g, '&');
@@ -204,7 +204,7 @@ async function freeWebResearch(query: string) {
       if (!title || results.some(item => item.url === targetUrl.href)) continue;
       const start = Math.max(0, (match.index ?? 0) - 100);
       const snippetMatch = html.slice(start, Math.min(html.length, (match.index ?? 0) + 1800))
-        .match(/class="[^"]*result__snippet[^"]*"[^>]*>([\\s\\S]*?)<\\/(?:a|div)>/i);
+        .match(/class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/(?:a|div)>/i);
       results.push({ title, url: targetUrl.href, snippet: snippetMatch ? stripSearchMarkup(snippetMatch[1]) : '' });
       if (results.length >= 5) break;
     } catch {}
@@ -235,7 +235,7 @@ function extractGeneratedCode(raw: string): string {
 }
 async function saveProgressCheckpoint(t: Task, employeeIdx: number, label: string, content: string) {
   try {
-    const body = 'ZORE CHECKPOINT — '+label+'\\nDisimpan: '+new Date().toISOString()+'\\n\\n'+content.slice(0,50000);
+    const body = 'ZORE CHECKPOINT — '+label+'\nDisimpan: '+new Date().toISOString()+'\n\n'+content.slice(0,50000);
     const { error } = await db.from('office_reports').insert({ owner_id:t.owner_id, task_id:t.id, employee_idx:employeeIdx, kind:'progress', body });
     if (error) throw error;
     return true;
@@ -643,8 +643,8 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
       await saveProgressCheckpoint(t,emp.idx,'STATUS RISET', 'Riset gratis gagal; ideasi tetap lanjut tanpa sumber palsu. '+freeResearchError);
     }
     const freeResearchContext = freeResearch
-      ? '\\n\\nHASIL RISET INTERNET GRATIS (DUCKDUCKGO; URL DICEK):\\n' + freeResearch.results.map((item,index) => (index+1)+'. '+item.title+'\\nURL: '+item.url+'\\nStatus buka URL: '+(item.verified?'TERVERIFIKASI — '+(item.verified_url||item.url):'BELUM TERVERIFIKASI — '+(item.verification_error||'tidak diketahui'))+'\\nSnippet pencarian (petunjuk, bukan fakta): '+item.snippet).join('\\n\\n') + '\\nPisahkan fakta yang didukung halaman yang berhasil dibuka dari inspirasi. Jangan klaim URL belum terverifikasi sebagai sumber yang berhasil dibuka.'
-      : freeResearchError ? '\\n\\nRISET INTERNET GAGAL: '+freeResearchError+'. Jangan mengarang sumber; lanjutkan ideasi berdasarkan brief dan tandai fakta yang perlu diverifikasi.' : '';
+      ? '\n\nHASIL RISET INTERNET GRATIS (DUCKDUCKGO; URL DICEK):\n' + freeResearch.results.map((item,index) => (index+1)+'. '+item.title+'\nURL: '+item.url+'\nStatus buka URL: '+(item.verified?'TERVERIFIKASI — '+(item.verified_url||item.url):'BELUM TERVERIFIKASI — '+(item.verification_error||'tidak diketahui'))+'\nSnippet pencarian (petunjuk, bukan fakta): '+item.snippet).join('\n\n') + '\nPisahkan fakta yang didukung halaman yang berhasil dibuka dari inspirasi. Jangan klaim URL belum terverifikasi sebagai sumber yang berhasil dibuka.'
+      : freeResearchError ? '\n\nRISET INTERNET GAGAL: '+freeResearchError+'. Jangan mengarang sumber; lanjutkan ideasi berdasarkan brief dan tandai fakta yang perlu diverifikasi.' : '';
     const prompt = (emp.idx === 1 && t.stage_order > 0 ? "INSTRUKSI PENGGABUNGAN AKHIR WAJIB: Sebagai manajer/pemeriksa akhir, jangan hanya menulis laporan bahwa pekerjaan sudah digabung. Periksa semua hasil tahap sebelumnya. Jika Fajar menyerahkan HTML lengkap, gunakan kode itu sebagai dasar dan keluarkan satu file HTML final yang utuh, mandiri, responsif, dengan CSS dan JavaScript tertanam bila diperlukan. Pertahankan fitur yang ada dan perbaiki bagian yang jelas rusak. Jangan bungkus kode dengan Markdown fence atau tambahkan laporan di luar kode. Jika bukan HTML, serahkan artefak akhir lengkap sesuai format tugas. Jika bahan tidak cukup, sebutkan kekurangannya dan jangan mengaku menghasilkan artefak.\n\n" : '') + `TUGAS TAHAP ${t.stage_order}: ${t.title}\nINSTRUKSI: ${t.instructions || '(tidak ada)'}${requestContract}\nCATATAN SERAH-TERIMA: BACA DAN ANALISIS hasil tahap sebelumnya sebelum mulai. Identifikasi file, kode, keputusan, isu, dan tindakan lanjutan; gunakan hasil tersebut, jangan mengulang dari nol. Jika tidak ada/terpotong, tulis keterbatasan.\nHASIL TAHAP SEBELUMNYA:\n${previous.slice(0,16000)}\n` +
       (t.version > 1 ? `REVISI VERSI ${t.version}: ${t.revision_note || '(tanpa catatan)'}\n` : '');
     const technicalReportInstructions = `\\n\\nKONTRAK LAPORAN TEKNIS WAJIB — FORMAT JSON UNTUK KARYAWAN BERIKUTNYA:
