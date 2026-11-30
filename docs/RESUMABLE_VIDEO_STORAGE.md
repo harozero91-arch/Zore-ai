@@ -35,4 +35,4 @@ TUS membuat transfer dapat dilanjutkan setelah koneksi terputus dan mengirim dat
 
 ## Verifikasi
 
-Tes Deno memeriksa hostname Storage langsung, sesi TUS, dua potongan 6 MiB, dan penolakan file di atas 45 MiB sebelum jaringan dipanggil.
+Tes Deno memeriksa hostname Storage langsung, sesi TUS, dua potongan 6 MiB, dan penolakan file di atas 18 MiB sebelum jaringan dipanggil.
