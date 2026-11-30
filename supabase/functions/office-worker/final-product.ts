@@ -18,7 +18,6 @@ function signature(ext:string,data:Uint8Array){
   const starts=(...bytes:number[])=>bytes.every((b,i)=>data[i]===b);
   if(ext==='png'&&!starts(137,80,78,71,13,10,26,10))throw new Error('File PNG tidak memiliki signature PNG yang valid.');
   if(ext==='jpg'&&!(starts(255,216,255)))throw new Error('File JPG tidak memiliki signature JPEG yang valid.');
-  if(ext==='gif'&&!(new TextDecoder().decode(data.slice(0,6))==='GIF87a'||new TextDecoder().decode(data.slice(0,6))==='GIF89a'))throw new Error('File GIF tidak memiliki signature GIF yang valid.');
   if(ext==='pdf'&&new TextDecoder().decode(data.slice(0,5))!=='%PDF-')throw new Error('File PDF tidak memiliki header PDF yang valid.');
   if(ext==='wav'&&!(new TextDecoder().decode(data.slice(0,4))==='RIFF'&&new TextDecoder().decode(data.slice(8,12))==='WAVE'))throw new Error('File WAV tidak memiliki header RIFF/WAVE.');
   if(ext==='mp3'&&!(new TextDecoder().decode(data.slice(0,3))==='ID3'||(data[0]===255&&(data[1]&224)===224)))throw new Error('File MP3 tidak memiliki header audio yang dikenali.');
