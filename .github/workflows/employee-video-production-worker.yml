@@ -21,8 +21,14 @@ on:
           - pillow
           - krita
       production_script:
-        description: "Skrip produksi Python Blender atau Pillow"
-        required: true
+        description: "Skrip produksi tunggal (mode kompatibilitas)"
+        required: false
+        default: ""
+        type: string
+      production_bundle_base64:
+        description: "ZIP Base64 berisi manifest, kode Python, dan aset produksi"
+        required: false
+        default: ""
         type: string
       voice_script:
         description: "Opsional: cue sheet dubbing AI multi-speaker Bahasa Indonesia (JSON)"
@@ -91,6 +97,7 @@ jobs:
           EMPLOYEE: ${{ inputs.employee }}
           ENGINE: ${{ inputs.production_engine }}
           SCRIPT: ${{ inputs.production_script }}
+          PRODUCTION_BUNDLE: ${{ inputs.production_bundle_base64 }}
           VOICE_SCRIPT: ${{ inputs.voice_script }}
           VOICE_AUDIO_URL: ${{ inputs.voice_audio_url }}
           DURATION: ${{ inputs.duration_seconds }}
@@ -105,6 +112,14 @@ jobs:
           if not task or not version:
               raise SystemExit("task_id/version ZORE tidak ditemukan.")
           script = os.environ.get("SCRIPT", "").strip()
+          bundle = os.environ.get("PRODUCTION_BUNDLE", "").strip()
+          if bundle:
+              from scripts.video_bundle import extract_video_bundle
+              entrypoint = extract_video_bundle(bundle, pathlib.Path("output"))
+              script = entrypoint.read_text(encoding="utf-8")
+              print(f"Code-to-MP4 bundle extracted: {entrypoint}")
+          elif not script:
+              raise SystemExit("Skrip produksi atau bundle Code-to-MP4 wajib diisi.")
           # Kompatibilitas: Gemini kadang mengembalikan JSON { "script": "..." }.
           if script.startswith("{"):
               try:
@@ -155,6 +170,8 @@ jobs:
               raise SystemExit("Durasi/FPS di luar batas yang didukung (1-120 detik, 12-60 fps).")
           pathlib.Path("output").mkdir(exist_ok=True)
           pathlib.Path("output/production.py").write_text(script, encoding="utf-8")
+          pathlib.Path("output/video-production-mode.txt").write_text(
+              "code_bundle" if bundle else "single_script_compatibility", encoding="utf-8")
           voice_raw = os.environ.get("VOICE_SCRIPT", "").strip()
           if voice_raw:
               voice_data = json.loads(voice_raw)
@@ -181,6 +198,7 @@ jobs:
         if: inputs.production_engine == 'blender'
         env:
           ZORE_OUTPUT_DIR: ${{ github.workspace }}/output
+          ZORE_BUNDLE_DIR: ${{ github.workspace }}/output/video-source
         run: |
           set -euo pipefail
           mkdir -p output/frames
