@@ -108,8 +108,8 @@ function parseJson(raw: string) {
 function stripSearchMarkup(value: string): string {
   return value.replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"')
     .replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&#(\\d+);/g, (_m, n) => String.fromCharCode(Number(n)))
-    .replace(/\\s+/g, ' ').trim();
+    .replace(/&#(\d+);/g, (_m, n) => String.fromCharCode(Number(n)))
+    .replace(/\s+/g, ' ').trim();
 }
 async function freeWebResearch(query: string) {
   const endpoint = 'https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query.slice(0, 350));
@@ -120,7 +120,7 @@ async function freeWebResearch(query: string) {
   if (!response.ok) throw new Error('Pencarian internet gratis gagal: HTTP ' + response.status);
   const html = await response.text();
   const results: Array<{title:string;url:string;snippet:string}> = [];
-  const pattern = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\\s\\S]*?)<\\/a>/gi;
+  const pattern = /<a[^>]*class="[^"]*result__a[^"]*"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>/gi;
   for (const match of html.matchAll(pattern)) {
     try {
       const rawHref = match[1].replace(/&amp;/g, '&');
@@ -132,7 +132,7 @@ async function freeWebResearch(query: string) {
       if (!title || results.some(item => item.url === targetUrl.href)) continue;
       const start = Math.max(0, (match.index ?? 0) - 100);
       const snippetMatch = html.slice(start, Math.min(html.length, (match.index ?? 0) + 1800))
-        .match(/class="[^"]*result__snippet[^"]*"[^>]*>([\\s\\S]*?)<\\/(?:a|div)>/i);
+        .match(/class="[^"]*result__snippet[^"]*"[^>]*>([\s\S]*?)<\/(?:a|div)>/i);
       results.push({ title, url: targetUrl.href, snippet: snippetMatch ? stripSearchMarkup(snippetMatch[1]) : '' });
       if (results.length >= 5) break;
     } catch {}
@@ -140,7 +140,8 @@ async function freeWebResearch(query: string) {
   if (!results.length) throw new Error('Pencarian internet gratis tidak mengembalikan sumber yang dapat diverifikasi.');
   return { query, results };
 }
-\nfunction extractGeneratedCode(raw: string): string {
+
+function extractGeneratedCode(raw: string): string {
   let value = String(raw ?? '').trim();
   try {
     const parsed = parseJson(value);
