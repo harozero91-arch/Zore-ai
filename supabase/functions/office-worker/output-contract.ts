@@ -25,7 +25,9 @@ export function buildRequestSpec(t: RequestTask): RequestSpec {
     zip:['zip','application/zip'],pdf:['pdf','application/pdf'],docx:['docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
     mp3:['mp3','audio/mpeg'],wav:['wav','audio/wav'],website:['zip','application/zip'],auto:['md','text/markdown']
   };
-  // MP4 is a legacy request format only: ZORE employees now deliver source code, never rendered video.\n  if (format === 'mp4') format = 'zip';\n  const [extension,mime] = types[format] || types.auto;
+  // MP4 is a legacy request format only: ZORE employees deliver source code, never rendered video.
+  if (format === 'mp4') format = 'zip';
+  const [extension,mime] = types[format] || types.auto;
   const safe = (t.title || 'hasil-akhir').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60) || 'hasil-akhir';
   return {
     schema_version:1, original_title:t.title, original_instructions:t.instructions || '', archive_separate:true,
@@ -36,7 +38,14 @@ export function buildRequestSpec(t: RequestTask): RequestSpec {
   };
 }
 export function requestSpecFor(t: RequestTask): RequestSpec {
-  try { const value=JSON.parse(String(t.handoff_context||'')); if(value?.schema_version===1 && value?.requested_format) return value as RequestSpec; } catch {}
+  try {
+    const value=JSON.parse(String(t.handoff_context||''));
+    if(value?.schema_version===1 && value?.requested_format) {
+      const spec=value as RequestSpec;
+      if(spec.requested_format==='mp4') return { ...spec, requested_format:'zip', product_type:'paket source code', primary_extension:'zip', primary_content_type:'application/zip', final_filename:String(spec.final_filename||'video-source.mp4').replace(/\.mp4$/i,'.zip') };
+      return spec;
+    }
+  } catch {}
   return buildRequestSpec(t);
 }
 export function classifyRequestedOutput(t: RequestTask, context = ''): 'mp4' | 'image' | 'zip' | 'document' {
