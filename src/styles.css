@@ -987,3 +987,67 @@ body::before{
 
 /* Machine-readable employee handoff reports */
 .employee-technical-report{max-height:420px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#071522;border:1px solid #28536a;border-radius:10px;padding:12px;color:#cdeeff;font:11px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;margin:10px 0}
+
+
+/* Mobile dashboard cleanup: compact hero, readable navigation, and innovation cards. */
+@media (max-width: 760px) {
+  .quick-nav {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 7px;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  .quick-nav a { flex: 0 0 auto; white-space: nowrap; }
+  .office-intro {
+    margin: 14px 0 16px;
+    padding: 25px 16px 22px;
+    border-radius: 17px;
+  }
+  .office-intro h2 {
+    max-width: 100%;
+    margin: 11px auto 9px;
+    font-size: clamp(23px, 5.5vw, 34px);
+    line-height: 1.16;
+    letter-spacing: -.035em;
+    text-wrap: balance;
+  }
+  .office-intro p {
+    max-width: 34rem;
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .quick-actions { gap: 7px; margin-top: 14px; }
+  .quick-actions a {
+    flex: 1 1 auto;
+    min-height: 40px;
+    padding: 9px 11px;
+    font-size: 11px;
+  }
+  .quick-task-helper { margin-bottom: 16px; }
+  .innovation-lab {
+    margin: 14px 0 18px;
+    padding: 15px;
+    border-radius: 16px;
+  }
+  .innovation-intro { margin: 9px 0 12px; font-size: 13px; line-height: 1.55; }
+  .innovation-form { margin: 12px 0; padding: 12px; gap: 9px; }
+  .innovation-ideas { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .innovation-idea { padding: 13px; }
+  .innovation-idea h3 { font-size: 15px; line-height: 1.35; }
+  .innovation-idea p { font-size: 12px; line-height: 1.5; }
+  .innovation-idea-actions { gap: 6px; }
+  .innovation-idea-actions button,
+  .innovation-idea-actions a { min-height: 36px; }
+  .google-tools-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 420px) {
+  .topbar { align-items: flex-start; gap: 10px; }
+  .top-actions { gap: 6px; }
+  .signed-in { max-width: 125px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .office-intro { padding: 22px 13px 19px; }
+  .office-intro h2 { font-size: clamp(22px, 6vw, 28px); }
+  .quick-actions a { flex-basis: 100%; }
+}
