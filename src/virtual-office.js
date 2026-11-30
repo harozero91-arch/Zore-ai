@@ -535,6 +535,7 @@ function showEmployee(actor){
 function chooseWalkTarget(actor){
   let next=(actor.walkNode+(Math.random()<0.5?1:safeWalkNodes.length-1))%safeWalkNodes.length;
   actor.walkNode=next; actor.target=safeWalkNodes[next].clone();
+  actor.nextAutonomyAt=performance.now()+5200+Math.random()*7200;
   actor.activity="walking";
 }
 const socialLines=[
