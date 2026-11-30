@@ -766,11 +766,48 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
         ? `\n\nKONTRAK SOURCE CODE WAJIB: Field files harus berisi SEMUA file source yang diminta, masing-masing dengan path relatif, content penuh dari baris pertama sampai terakhir, dan content_type yang benar. DILARANG excerpt, potongan, placeholder, TODO pengganti implementasi, pseudocode, ringkasan, atau tautan. Cocokkan seluruh nama file yang diminta di brief. Isi files adalah file nyata yang akan disimpan/diunduh; field hasil dan laporan tidak menggantikan files. Jika tidak mampu menyelesaikan semua file, status technical_report wajib partial/blocked dan sebutkan kekurangan. Jangan mengaku file lengkap bila isi tidak lengkap. Balas JSON valid dengan files:[{path,content,content_type}].`
         : "";
     const bimaDesignGuidance = characterDesignTask
-      ? '\\n\\nINSTRUKSI KHUSUS BIMA: serahkan dua file lengkap pada files[]: bima_character_sheet.svg dan bima_character_spec.json. SVG harus benar-benar berisi gambar vektor editable, bukan placeholder teks; JSON harus valid. Baca storyboard source dari tahap dependensi langsung dan pertahankan kontinuitas karakter. Cantumkan Putri Anindya sebagai penerima audit visual berikutnya.'
+      ? '\\n\\nINSTRUKSI KHUSUS BIMA: serahkan dua file lengkap pada files[]: bima_character_sheet.svg dan bima_character_spec.json. SVG harus benar-benar berisi gambar vektor editable, bukan placeholder teks. JSON wajib valid dan memakai nama field PERSIS: character_name (string), identity (object), proportions (object), color_palette (object minimal 3 entri), costume (object minimal 2 entri), properties (array minimal 1), consistency_rules (array minimal 3), expressions (array), key_poses (array), turnaround_views (array). Sertakan nilai konkret, bukan null/string kosong/placeholder. Contoh struktur: {"character_name":"...","identity":{"role":"..."},"proportions":{"height":"...","head_to_body_ratio":"...","body_build":"..."},"color_palette":{"primary":"#112233","secondary":"#223344","accent":"#334455"},"costume":{"main_outfit":"...","footwear":"..."},"properties":["..."],"consistency_rules":["...","...","..."],"expressions":["..."],"key_poses":["..."],"turnaround_views":["front","profile","three-quarter"]}. Baca storyboard source dari tahap dependensi langsung dan pertahankan kontinuitas karakter. Cantumkan Putri Anindya sebagai penerima audit visual berikutnya. Jika JSON tidak memenuhi skema, sistem akan meminta satu kali perbaikan otomatis sebelum tahap ditolak.'
       : '';
     const enrichedPrompt = prompt + freeResearchContext + technicalReportInstructions + sourceFileContract + bimaDesignGuidance;
     const rawOutput = await askGemini(system, enrichedPrompt, emp, useGoogleResearch, t);
     const out = parseOutput(rawOutput);
+    // Bima JSON self-repair: normalize common model omissions before the strict validator.
+    if (characterDesignTask) {
+      const findSpec = (files:any[]) => files.find((file:any) => /\\.json$/i.test(String(file?.path || "")) && typeof file?.content === "string");
+      const specLooksValid = (file:any) => {
+        if (!file) return false;
+        try {
+          const spec = JSON.parse(file.content);
+          return typeof spec.character_name === "string" && spec.character_name.trim().length > 0 &&
+            spec.proportions && typeof spec.proportions === "object" &&
+            spec.color_palette && typeof spec.color_palette === "object" && Object.keys(spec.color_palette).length >= 3 &&
+            spec.costume && typeof spec.costume === "object" && Object.keys(spec.costume).length >= 2 &&
+            Array.isArray(spec.properties) && spec.properties.length > 0 &&
+            Array.isArray(spec.consistency_rules) && spec.consistency_rules.length >= 3;
+        } catch { return false; }
+      };
+      const currentSpec = findSpec(out.files);
+      if (!specLooksValid(currentSpec)) {
+        const repairPrompt = [
+          "PERBAIKAN OTOMATIS JSON DESAIN KARAKTER BIMA — SATU KALI.",
+          "File SVG yang sudah ada harus dipertahankan. Perbaiki atau buat ulang hanya file JSON spesifikasi karakter.",
+          "Kembalikan JSON valid dengan field WAJIB dan nama field PERSIS:",
+          '{"character_name":"Nama karakter","identity":{"role":"...","age_range":"...","personality":["..."]},"proportions":{"height":"...","head_to_body_ratio":"...","body_build":"...","distinctive_features":["..."]},"color_palette":{"primary":"#112233","secondary":"#223344","accent":"#334455"},"costume":{"main_outfit":"...","footwear":"...","materials":"...","silhouette":"..."},"properties":["..."],"consistency_rules":["...","...","..."],"expressions":["..."],"key_poses":["..."],"turnaround_views":["front","profile","three-quarter"]}',
+          "Pastikan color_palette minimal 3 entri, costume minimal 2 entri, properties minimal 1, consistency_rules minimal 3.",
+          "Jangan gunakan null, string kosong, placeholder, atau nama field alternatif. character_name wajib string.",
+          "Balas JSON envelope: {hasil, laporan, kendala, files:[{path:'bima_character_spec.json',content:'...'}]}. Isi content adalah JSON spesifikasi mentah yang valid, bukan Markdown fence.",
+          "Konteks tugas dan keluaran awal:",
+          JSON.stringify({title:t.title,instructions:t.instructions,previous:previous.slice(0,5000),files:out.files.map((file:any)=>({path:file.path,content:String(file.content||"").slice(0,7000)}))}).slice(0,18000)
+        ].join("\\n");
+        const repairRaw = await askGemini(system, repairPrompt, emp, false, t);
+        const repaired = parseOutput(repairRaw);
+        const repairedSpec = findSpec(repaired.files);
+        if (specLooksValid(repairedSpec)) {
+          out.files = [...out.files.filter((file:any)=>! /\\.json$/i.test(String(file?.path||""))), repairedSpec];
+          out.laporan = [out.laporan, "JSON desain karakter diperbaiki otomatis dan lolos pemeriksaan field wajib."].filter(Boolean).join(" ");
+        }
+      }
+    }
     if (scriptCreative && out.hasil.trim().length < 1000) {
       const expansionRaw = await askGemini(system, prompt + "\n\nPERBAIKAN WAJIB: Jawaban sebelumnya terlalu pendek dan hanya berupa ringkasan. Tulis ulang FIELD hasil sebagai deliverable lengkap sesuai peran tahap ini. Jangan menyatakan pekerjaan telah dibuat tanpa menampilkan isinya. Pertahankan catatan sumber Google Search yang sudah diterima dan jangan mengarang sumber baru. Ide: tampilkan 5 konsep penuh. Naskah: tampilkan seluruh adegan, timecode, aksi, dialog, audio, transisi, dan penutup. Kritik: tampilkan catatan konkret per adegan. Revisi: tampilkan naskah revisi lengkap. Hasil minimal 1000 karakter. Field laporan tetap ringkas. Balas JSON valid sesuai skema.", emp, useGoogleResearch, t);
       const expanded = parseOutput(expansionRaw);
