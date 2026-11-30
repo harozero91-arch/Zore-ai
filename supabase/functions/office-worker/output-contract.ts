@@ -8,7 +8,7 @@ export function buildRequestSpec(t: RequestTask): RequestSpec {
   const ext = text.match(/\.(mp4|gif|png|jpe?g|zip|pdf|docx|mp3|wav)\b/i)?.[1]?.toLowerCase();
   let format: OutputFormat = 'auto';
   if (ext) format = ext === 'jpeg' ? 'jpg' : ['mp4','gif'].includes(ext) ? 'zip' : ext as OutputFormat;
-  else if (/\bmp4\b|\bgif\b|video|film|movie|animasi/.test(text)) format = 'zip';
+  else if (/\\bmp4\\b|\\bgif\\b|\\b3d\\b|\\b2d\\b|video|film|movie|animasi|bergerak|motion/.test(text)) format = 'zip';
   else if (/\bpng\b/.test(text)) format = 'png';
   else if (/\bjpg\b|\bjpeg\b/.test(text)) format = 'jpg';
   else if (/\bzip\b|arsip proyek|source code|aplikasi|website|web app/.test(text)) format = 'zip';
