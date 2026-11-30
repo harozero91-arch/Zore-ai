@@ -60,9 +60,8 @@ function sizeCanvas(canvas){
   return {w,h,dpr};
 }
 function drawFallback(ctx,w,h,t){
-  const sx=w/1000,sy=h/700,scale=Math.min(sx,sy);
-  ctx.save();ctx.scale(scale,scale);
-  const ox=(w/scale-1000)/2,oy=(h/scale-700)/2;ctx.translate(ox,oy);
+  const scaleX=w/1000,scaleY=h/700;
+  ctx.save();ctx.scale(scaleX,scaleY);
   const grad=ctx.createLinearGradient(0,0,1000,700);
   grad.addColorStop(0,"#183449");grad.addColorStop(1,"#071522");
   ctx.fillStyle=grad;ctx.fillRect(0,0,1000,700);
