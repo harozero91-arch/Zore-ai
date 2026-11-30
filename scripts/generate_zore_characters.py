@@ -76,6 +76,10 @@ def create_character(idx):
         add_bone(arm,"forearm."+side,(sign*.48,0,.83),(sign*.52,0,.56),"upper_arm."+side)
         add_bone(arm,"thigh."+side,(sign*.14,0,.62),(sign*.15,0,.32),"root")
         add_bone(arm,"shin."+side,(sign*.15,0,.32),(sign*.15,0,.08),"thigh."+side)
+    # Give the head bone a deterministic local frame: its local Z axis points
+    # toward the face (-Y). This avoids Blender's default bone roll differing
+    # from the face/animation axes when the rig is exported to glTF.
+    eb["head"].align_roll(Vector((0,-1,0)))
     bpy.ops.object.mode_set(mode="OBJECT")
     # front of face is -Y; all shapes are weighted to their corresponding bones.
     make_mesh("Torso","UV",(0,0,.96),(.34,.23,.48),cloth,arm,"spine")
