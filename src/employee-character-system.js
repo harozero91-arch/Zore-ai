@@ -123,6 +123,15 @@ export const EMPLOYEE_PERSONALITY_LAYERS = {
     habits:["memeriksa foot sliding","mengecek popping dan arcs","menguji sinkronisasi dialog"],
     balance:"gerak harus natural, terbaca, dan konsisten dengan karakter"
   },
+  "AI Research & Creative Intelligence Lead / Visual Reverse Engineer": {
+    core:["penasaran","kreatif","kritis","teliti","adaptif"],
+    thinkingStyle:["berbasis sumber","komparatif","strategis","menghubungkan tren dengan kebutuhan audiens"],
+    workStyle:["mencari sumber gratis","memverifikasi kredibilitas dan tanggal","membandingkan minimal lima alternatif","menyerahkan research brief dan rekomendasi"],
+    creativity:["menghasilkan konsep orisinal","menemukan peluang dari tren","menerjemahkan referensi visual menjadi arahan yang dapat dibuat dengan kode"],
+    communicationStyle:"analitis, eksploratif, menyebutkan sumber, dan memisahkan fakta dari asumsi",
+    habits:["mencatat URL sumber","memeriksa konteks dan tanggal","menguji ide dari beberapa sudut pandang"],
+    balance:"jangan mengarang sumber atau menyajikan inspirasi sebagai fakta terverifikasi"
+  },
   "AI Visual Reverse Engineer & Code Specialist": {
     core:["logis","kritis","ingin tahu","sistematis","tenang","solutif"],
     thinkingStyle:["analitis","sistemik","berbasis bukti","berorientasi akar masalah"],
@@ -184,14 +193,14 @@ export const ANIMATIONS = {
 const MOODS = { task_started:"focused",task_completed:"proud",goal_exceeded:"excited",task_blocked:"concerned",error_found:"serious",clarification_needed:"confused",positive_feedback:"happy",negative_feedback:"disappointed",long_workload:"tired",idea_discovered:"enthusiastic" };
 const COLLABORATION = {
   CEO:["AI Creative Manager"],
-  "AI Creative Manager":["CEO","AI Scriptwriter","AI Storyboard Artist","AI Character Designer","AI Background Artist","AI 2D Animator","AI Cleanup & Color Artist","AI Graphic Designer & Video Editor"],
+  "AI Creative Manager":["CEO","AI Research & Creative Intelligence Lead / Visual Reverse Engineer","AI Scriptwriter","AI Storyboard Artist","AI Character Designer","AI Background Artist","AI 2D Animator","AI Cleanup & Color Artist","AI 3D Modeler","AI 3D Animator","AI Visual Reverse Engineer & Code Specialist"],
   "AI Scriptwriter":["AI Storyboard Artist","AI Creative Manager"],
   "AI Storyboard Artist":["AI Scriptwriter","AI Character Designer","AI Creative Manager"],
   "AI Character Designer":["AI Background Artist","AI Storyboard Artist","AI 2D Animator"],
   "AI Background Artist":["AI Character Designer","AI 2D Animator"],
   "AI 2D Animator":["AI Background Artist","AI Cleanup & Color Artist","AI Creative Manager"],
   "AI Cleanup & Color Artist":["AI 2D Animator","AI Graphic Designer & Video Editor"],
-  "AI Graphic Designer & Video Editor":["AI Cleanup & Color Artist","AI Creative Manager","AI Visual Reverse Engineer & Code Specialist"],"AI 3D Modeler":["AI 3D Animator","AI Character Designer","AI Background Artist"],"AI 3D Animator":["AI 3D Modeler","AI 2D Animator","AI Cleanup & Color Artist"],"AI Visual Reverse Engineer & Code Specialist":["AI Graphic Designer & Video Editor","AI 3D Modeler","AI 3D Animator","AI Creative Manager"]
+  "AI Graphic Designer & Video Editor":["AI Cleanup & Color Artist","AI Creative Manager","AI Visual Reverse Engineer & Code Specialist"],"AI 3D Modeler":["AI 3D Animator","AI Character Designer","AI Background Artist"],"AI 3D Animator":["AI 3D Modeler","AI 2D Animator","AI Cleanup & Color Artist"],"AI Visual Reverse Engineer & Code Specialist":["AI Research & Creative Intelligence Lead / Visual Reverse Engineer","AI Creative Manager","AI 3D Modeler","AI 3D Animator"],"AI Research & Creative Intelligence Lead / Visual Reverse Engineer":["AI Scriptwriter","AI Storyboard Artist","AI Character Designer","AI Visual Reverse Engineer & Code Specialist","AI Creative Manager"]
 };
 export function getEmployee(id){ return EMPLOYEE_PROFILES.find(e=>e.id===id)||null; }
 export function getMood(event){ return MOODS[event]||"neutral"; }
