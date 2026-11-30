@@ -2,6 +2,14 @@
 
 Dokumen ini adalah acuan organisasi, pembagian keahlian, dan alur kerja karyawan ZORE AI. Roster tetap memakai 12 identitas dan indeks 0–11 karena indeks tersebut dipakai oleh routing tugas dan data Supabase.
 
+## Sistem tugas aktif dan penghapusan sistem lama
+
+- Satu-satunya jalur penugasan karyawan adalah rantai tugas terkoordinasi melalui Supabase Edge Function `office-worker`, dengan pembagian tahap berdasarkan indeks roster dan kontrak keahlian.
+- Jalur lama produksi MP4/GIF, tombol ekspor video di Work Monitor, runner 2D Pillow/FFmpeg, runner Blender/FFmpeg, dan penggabung MP4 lama telah dihapus dari source.
+- Untuk tugas video/animasi, kontrak hasil selalu ZIP berisi source code, skrip, konfigurasi, dan petunjuk menjalankan di aplikasi eksternal.
+- Build/QA kode aplikasi tetap dapat memakai pemeriksaan yang relevan; ini bukan jalur render media.
+- Riwayat tugas dan artefak lama di Supabase tidak dihapus. Data historis dipertahankan agar tidak merusak laporan dan jejak kerja; tidak ada migrasi destruktif pada tabel produksi dalam perubahan ini.
+
 ## Prinsip kerja wajib
 
 1. Karyawan menghasilkan **source code, konfigurasi, spesifikasi teknis, dokumentasi terstruktur, dan paket proyek sumber**.
