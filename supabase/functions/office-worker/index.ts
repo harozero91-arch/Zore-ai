@@ -902,11 +902,7 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
       throw new Error('Tugas meminta ZIP, tetapi belum ada file proyek nyata untuk dikemas. Laporan Markdown tidak boleh dianggap sebagai arsip proyek.');
     }
     if (isVideoRenderStage(t, emp, previous)) {
-      animationDispatch = await dispatchVideoProductionTask(t, emp, previous + '\n\nHASIL TAHAP PRODUKSI SAAT INI:\n' + out.hasil);
-      out.hasil += '\n\nSTATUS PRODUKSI MP4: Permintaan video dikenali sebagai MP4. Workflow ' + animationDispatch.production_type +
-        ' telah dipicu. Status belum BERHASIL sampai FFmpeg/ffprobe memvalidasi file MP4, durasi, codec, resolusi, dan full decode lalu file tersimpan di Supabase Storage. Pantau: ' +
-        animationDispatch.workflow_url + '\nSkrip produksi: ' + animationDispatch.script_length + ' karakter.';
-      out.laporan = [out.laporan, 'Pipeline produksi MP4 ' + animationDispatch.production_type + ' dikirim; menunggu render, encoding, validasi, dan penyimpanan.'].filter(Boolean).join(' ');
+      throw new Error('Eksekusi/render video dinonaktifkan. Karyawan hanya boleh menyerahkan kode sumber untuk dijalankan pemilik di aplikasi eksternal.');
     }
     // Preserve every upstream employee deliverable verbatim in the manager's final artifact.
     if (emp.idx === 1 && t.stage_order > 0 && previous.trim()) {
