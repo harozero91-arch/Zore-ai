@@ -187,12 +187,12 @@ function makeEmployeeCharacter(idx, name) {
     const crest=attach(MeshBuilder.CreateBox("hair-crest-"+idx,{width:0.48,height:0.16,depth:0.32},scene));
     crest.position.set(0,1.99,0.04);crest.rotation.z=0.12;crest.material=hair;
   }
-  const eyes=[], brows=[];
+  const eyes=[], brows=[], pupils=[];
   for(const side of [-1,1]){
     const eye=MeshBuilder.CreateSphere("employee-eye-"+idx+"-"+side,{diameter:0.105,segments:12},scene);
     eye.parent=root;eye.position.set(side*0.145,1.66,-0.285);eye.scaling.set(1,1.18,0.48);eye.material=white;eyes.push(eye);
     const pupil=MeshBuilder.CreateSphere("employee-pupil-"+idx+"-"+side,{diameter:0.052,segments:10},scene);
-    pupil.parent=root;pupil.position.set(side*0.145,1.655,-0.315);pupil.material=iris;
+    pupil.parent=root;pupil.position.set(side*0.145,1.655,-0.315);pupil.material=iris;pupils.push(pupil);
     const brow=MeshBuilder.CreateCapsule("employee-brow-"+idx+"-"+side,{height:0.17,radius:0.022},scene);
     brow.parent=root;brow.position.set(side*0.145,1.77,-0.29);brow.rotation.z=side*0.12;brow.material=hair;brows.push(brow);
   }
@@ -258,7 +258,7 @@ function makeEmployeeCharacter(idx, name) {
   const bubble=MeshBuilder.CreatePlane("employee-speech-bubble-"+idx,{width:2.9,height:0.82},scene);
   bubble.parent=root;bubble.position.set(0,2.65,0);bubble.billboardMode=Mesh.BILLBOARDMODE_ALL;
   bubble.material=bubbleMat;bubble.isPickable=false;bubble.setEnabled(false);
-  const actor={index:idx,employeeIdx:idx,name:name||("Karyawan "+(idx+1)),root,body,head,mouth,eyes,brows,arms,legs,accessories,bubble,bubbleTexture,
+  const actor={index:idx,employeeIdx:idx,name:name||("Karyawan "+(idx+1)),root,body,neck,head,hairCap,mouth,eyes,pupils,brows,arms,legs,accessories,bubble,bubbleTexture,
     phase:idx*0.83,status:"available",taskTitle:"",emotion:"senang",moodSince:performance.now(),activity:"idle",
     profile:getEmployee("office-employee-"+idx),personality:getEmployeePersonality("office-employee-"+idx),
     target:null,walkNode:(idx*2)%safeWalkNodes.length,conversation:null,conversationUntil:0,
@@ -352,7 +352,9 @@ async function loadBlenderEmployeeModels(){
     modelRoot.position.set(0,0,0);
     const renderableMeshes=importedMeshes.filter(mesh=>mesh.getTotalVertices?.()>0);
     if(!renderableMeshes.length) throw new Error(file+" berhasil dibaca tetapi tidak memiliki mesh render.");
-    for(const part of [actor.body,actor.head,actor.mouth,...actor.eyes,...actor.brows,...actor.arms,...actor.legs,...(actor.accessories||[])]) {
+    // GLB is the single source of truth for the complete head/face. Disable every
+     // procedural fallback face layer so eyes, pupils, hair and neck cannot overlap it.
+     for(const part of [actor.body,actor.neck,actor.head,actor.hairCap,actor.mouth,...actor.eyes,...(actor.pupils||[]),...actor.brows,...actor.arms,...actor.legs,...(actor.accessories||[])]) {
       if(part)part.setEnabled(false);
     }
     actor.modelRoot=modelRoot;
