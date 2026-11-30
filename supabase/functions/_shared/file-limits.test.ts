@@ -7,10 +7,13 @@ Deno.test('gambar dibatasi 10 MiB', () => {
   if (!rejected) throw new Error('Gambar di atas 10 MiB harus ditolak.');
 });
 
-Deno.test('video dan model 3D dibatasi 18 MiB agar di bawah bucket 20 MiB', () => {
-  assertArtifactSize('hasil.mp4', 'video/mp4', 18 * MIB);
+Deno.test('video dibatasi 45 MiB dan model 3D 18 MiB', () => {
+  assertArtifactSize('hasil.mp4', 'video/mp4', 45 * MIB);
   assertArtifactSize('scene.glb', 'model/gltf-binary', 18 * MIB);
-  if (artifactLimitBytes('hasil.mp4', 'video/mp4') !== 18 * MIB) throw new Error('Batas video salah.');
+  if (artifactLimitBytes('hasil.mp4', 'video/mp4') !== 45 * MIB) throw new Error('Batas video salah.');
+  let rejected = false;
+  try { assertArtifactSize('hasil.mp4', 'video/mp4', 45 * MIB + 1); } catch { rejected = true; }
+  if (!rejected) throw new Error('Video di atas 45 MiB harus ditolak.');
 });
 
 Deno.test('dokumen 10 MiB dan audio 15 MiB', () => {
@@ -20,7 +23,7 @@ Deno.test('dokumen 10 MiB dan audio 15 MiB', () => {
 
 Deno.test('batas objek Storage global tidak dapat dilewati', () => {
   let rejected = false;
-  try { assertArtifactSize('hasil.mp4', 'video/mp4', 20 * MIB + 1); } catch { rejected = true; }
+  try { assertArtifactSize('hasil.mp4', 'video/mp4', 45 * MIB + 1); } catch { rejected = true; }
   if (!rejected) throw new Error('Objek di atas batas bucket harus ditolak.');
   assertStorageObjectSize('build-manifest.json', 19 * MIB);
 });

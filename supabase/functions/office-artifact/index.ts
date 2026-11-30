@@ -1,6 +1,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import JSZip from 'npm:jszip@3.10.1';
 import { assertArtifactSize } from '../_shared/file-limits.ts';
+import { uploadResumableObject } from '../_shared/tus-upload.ts';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const anonKey = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -127,8 +128,7 @@ Deno.serve(async (req: Request) => {
       const zipName = 'hasil-lengkap-v' + version + '.zip';
       assertArtifactSize(zipName, 'application/zip', zipBytes.length);
       const zipPath = ownerId + '/' + taskId + '/v' + version + '/exports/' + zipName;
-      const { error: zipUploadError } = await admin.storage.from('zore-work-results').upload(zipPath, new Blob([zipBytes], { type: 'application/zip' }), { contentType: 'application/zip', upsert: true });
-      if (zipUploadError) throw zipUploadError;
+      await uploadResumableObject({supabaseUrl:url,serviceRoleKey:serviceKey,bucket:'zore-work-results',path:zipPath,bytes:zipBytes,contentType:'application/zip',upsert:true});
       const { data: zipCheck, error: zipCheckError } = await admin.storage.from('zore-work-results').download(zipPath);
       if (zipCheckError || !zipCheck || zipCheck.size !== zipBytes.length) throw new Error('Verifikasi ZIP gagal setelah penyimpanan.');
       const { error: zipRowError } = await admin.from('office_task_artifacts').upsert({

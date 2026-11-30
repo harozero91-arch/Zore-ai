@@ -21,7 +21,7 @@ Batas berikut diterapkan di worker dan jalur impor artefak. Semua angka adalah b
 
 Audit konfigurasi produksi sebelumnya menemukan bucket Supabase `zore-work-results` memiliki batas objek 20 MiB. Karena itu, kebijakan kode sengaja tidak melampaui 20 MiB dan memberi ruang di bawah batas infrastruktur. Build manifest membawa isi file dalam Base64, sehingga total sumber untuk manifest dibatasi 13 MiB agar JSON manifest tetap muat dalam bucket.
 
-Mengubah batas bucket menjadi ratusan MiB bukan bagian dari perubahan ini: itu memerlukan persetujuan eksplisit, pemeriksaan kuota/retensi, pengujian upload dan download, serta evaluasi memori dan batas waktu Edge Function.
+Perubahan dashboard belum dilakukan. Lihat `docs/RESUMABLE_VIDEO_STORAGE.md` untuk langkahnya. Ukuran lebih dari 50 MB tidak didukung oleh batas global paket Free.
 
 Batas ini bukan "tanpa batas" dan tidak menjamin file 500 MiB bisa diunggah. Untuk video besar, arsitektur berikutnya perlu unggah multipart/resumable langsung ke object storage yang mendukungnya, dengan verifikasi owner, checksum, ukuran, dan URL bertanda tangan. Jangan mengaktifkan Tigris atau layanan berbayar secara otomatis.
 

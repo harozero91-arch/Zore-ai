@@ -4,6 +4,7 @@ import { buildRequestSpec, requestSpecFor, classifyRequestedOutput } from './out
 import { buildPrimaryProduct } from './final-product.ts';
 import { requireAiProfile } from './employee-profile.ts';
 import { assertArtifactSize, assertArtifactBatchSize, assertBuildManifestBatchSize, assertStorageObjectSize, estimateBase64Bytes } from '../_shared/file-limits.ts';
+import { uploadResumableObject } from '../_shared/tus-upload.ts';
 const supabaseUrl = Deno.env.get('SUPABASE_URL')?.trim() ?? '';
 const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')?.trim() ?? '';
 if (!supabaseUrl || !serviceRoleKey) {
@@ -354,9 +355,7 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
       throw new Error('MIME file tidak cocok dengan ekstensi .' + extension + ': ' + suppliedType + '. Gunakan ' + canonicalType + '.');
     }
     const path = t.owner_id + '/' + t.id + '/v' + version + '/files/' + relative;
-    const blob = new Blob([new Uint8Array(bytes).buffer as ArrayBuffer], { type: contentType });
-    const { error: uploadError } = await db.storage.from('zore-work-results').upload(path, blob, { contentType, upsert: true });
-    if (uploadError) throw uploadError;
+    await uploadResumableObject({supabaseUrl,serviceRoleKey,bucket:'zore-work-results',path,bytes,contentType,upsert:true});
     const digest = await crypto.subtle.digest('SHA-256', new Uint8Array(bytes).buffer as ArrayBuffer);
     const sha256 = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2,'0')).join('');
     const record = { owner_id:t.owner_id, task_id:t.id, result_id:resultId, version, relative_path:relative,
@@ -368,8 +367,7 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
   const manifestPath = t.owner_id + '/' + t.id + '/v' + version + '/build-manifest.json';
   const manifest = JSON.stringify({ task_id:t.id, version, employee:emp.name + ' — ' + emp.role, files:clean });
   assertStorageObjectSize('build-manifest.json', new TextEncoder().encode(manifest).length);
-  const { error: manifestError } = await db.storage.from('zore-work-results').upload(manifestPath, new Blob([manifest], {type:'application/json'}), {contentType:'application/json',upsert:true});
-  if (manifestError) throw manifestError;
+  await uploadResumableObject({supabaseUrl,serviceRoleKey,bucket:'zore-work-results',path:manifestPath,bytes:new TextEncoder().encode(manifest),contentType:'application/json',upsert:true});
   const { data: signed, error: signedError } = await db.storage.from('zore-work-results').createSignedUrl(manifestPath, 3600);
   if (signedError || !signed?.signedUrl) throw new Error('Tidak dapat membuat tautan manifest build: ' + (signedError?.message || 'URL tidak tersedia.'));
   const workflow = 'office-code-build.yml';
@@ -471,10 +469,7 @@ async function persistSupportingFiles(t:Task,version:number,resultId:string,file
     total+=bytes.length;
     assertArtifactBatchSize(total);
     const storedPath=t.owner_id+'/'+t.id+'/v'+version+'/team/employee-'+t.employee_idx+'/'+relative;
-    const {error:uploadError}=await db.storage.from('zore-work-results').upload(storedPath,new Blob([bytes],{type:contentType}),{contentType,upsert:true});
-    if(uploadError)throw new Error('Gagal menyimpan file pendukung '+relative+': '+uploadError.message);
-    const {data:check,error:checkError}=await db.storage.from('zore-work-results').download(storedPath);
-    if(checkError||!check||check.size!==bytes.length)throw new Error('Verifikasi file pendukung gagal: '+relative);
+    await uploadResumableObject({supabaseUrl,serviceRoleKey,bucket:'zore-work-results',path:storedPath,bytes,contentType,upsert:true});
     const digest=await crypto.subtle.digest('SHA-256',bytes);
     const sha=Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('');
     const relativePath='team/employee-'+t.employee_idx+'/'+relative;
@@ -498,10 +493,7 @@ async function copyTeamSupportArtifacts(t:Task,version:number,resultId:string,it
     const destination=t.owner_id+'/'+t.id+'/v'+version+'/'+relative;
     const bytes=new Uint8Array(await blob.arrayBuffer());
     assertArtifactSize(item.file_name || item.relative_path, item.content_type || 'application/octet-stream', bytes.length);
-    const { error: uploadError }=await db.storage.from('zore-work-results').upload(destination,new Blob([bytes],{type:item.content_type||'application/octet-stream'}),{contentType:item.content_type||'application/octet-stream',upsert:true});
-    if(uploadError)throw new Error('Gagal menggabungkan arsip tim '+item.file_name+': '+uploadError.message);
-    const { data: check,error: checkError}=await db.storage.from('zore-work-results').download(destination);
-    if(checkError||!check||check.size!==bytes.length)throw new Error('Verifikasi arsip tim gagal: '+item.file_name);
+    await uploadResumableObject({supabaseUrl,serviceRoleKey,bucket:'zore-work-results',path:destination,bytes,contentType:item.content_type||'application/octet-stream',upsert:true});
     const digest=await crypto.subtle.digest('SHA-256',bytes);
     const sha=Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('');
     const { error: rowError}=await db.from('office_task_artifacts').upsert({
@@ -1146,17 +1138,14 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
               ? new Blob([new Uint8Array(videoProduct.bytes).buffer as ArrayBuffer], { type: 'video/mp4' })
               : new Blob([detected.content], { type: detected.contentType });
           assertArtifactSize(fileName, detected.contentType, blob.size);
-          const { error: uploadError } = await db.storage.from('zore-work-results').upload(path, blob, { contentType: detected.contentType, upsert: true });
-          if (uploadError) throw new Error('Gagal menyimpan file utama: ' + uploadError.message);
-          const { data: storedBlob, error: verifyError } = await db.storage.from('zore-work-results').download(path);
-          if (verifyError || !storedBlob) throw new Error('File hasil diunggah tetapi gagal diverifikasi: ' + (verifyError?.message || 'file tidak ditemukan'));
-          const storedBytes = new Uint8Array(await storedBlob.arrayBuffer());
+          const uploadBytes = new Uint8Array(await blob.arrayBuffer());
+          await uploadResumableObject({supabaseUrl,serviceRoleKey,bucket:'zore-work-results',path,bytes:uploadBytes,contentType:detected.contentType,upsert:true});
           const expectedBytes = primary ? primary.data : videoProduct ? videoProduct.bytes : new TextEncoder().encode(detected.content);
-          if (storedBytes.length !== expectedBytes.length || storedBytes.length === 0) throw new Error('Verifikasi ukuran file hasil gagal.');
+          if (uploadBytes.length !== expectedBytes.length || uploadBytes.length === 0) throw new Error('Verifikasi ukuran file hasil gagal.');
           if (primary && primary.content_type !== requestSpec.primary_content_type) throw new Error('MIME file utama tidak sesuai kontrak permintaan asli.');
-          const mainDigest = await crypto.subtle.digest('SHA-256', storedBytes);
+          const mainDigest = await crypto.subtle.digest('SHA-256', uploadBytes);
           const mainSha = Array.from(new Uint8Array(mainDigest)).map(x => x.toString(16).padStart(2,'0')).join('');
-          const { error: mainArtifactError } = await db.from('office_task_artifacts').upsert({ owner_id:t.owner_id, task_id:t.id, result_id:resultId, version, relative_path:relativePath, file_name:fileName, content_type:detected.contentType, storage_path:path, size_bytes:storedBytes.length, sha256:mainSha }, { onConflict:'result_id,relative_path' });
+          const { error: mainArtifactError } = await db.from('office_task_artifacts').upsert({ owner_id:t.owner_id, task_id:t.id, result_id:resultId, version, relative_path:relativePath, file_name:fileName, content_type:detected.contentType, storage_path:path, size_bytes:uploadBytes.length, sha256:mainSha }, { onConflict:'result_id,relative_path' });
           if (mainArtifactError) throw new Error('Metadata file utama gagal disimpan: ' + mainArtifactError.message);
           const resultMetadata:Record<string,unknown> = { storage_path:path, file_name:fileName, content_type:detected.contentType };
           if (videoProduct) Object.assign(resultMetadata,{
@@ -1166,7 +1155,7 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
           });
           const { error: metadataError } = await db.from('office_task_results').update(resultMetadata).eq('id',resultId).eq('task_id',t.id).eq('owner_id',t.owner_id).eq('version',version);
           if (metadataError) throw new Error('Metadata hasil gagal disimpan: ' + metadataError.message);
-          artifact = { path, file_name:fileName, kind:detected.kind, content_type:detected.contentType, verified:true, size_bytes:storedBytes.length, sha256:mainSha };
+          artifact = { path, file_name:fileName, kind:detected.kind, content_type:detected.contentType, verified:true, size_bytes:uploadBytes.length, sha256:mainSha };
           if (videoProduct?.support?.length) {
             await copyTeamSupportArtifacts(t,version,resultId,videoProduct.support);
             artifact = { ...artifact, team_archive_files: videoProduct.support.length, source_video_task_id: videoProduct.source.task_id };

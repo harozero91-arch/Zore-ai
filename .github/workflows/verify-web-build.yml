@@ -59,6 +59,10 @@ jobs:
           deno-version: v2.x
       - name: Type-check Supabase office worker
         run: deno check --node-modules-dir=auto supabase/functions/office-worker/index.ts
+      - name: Type-check Supabase build monitor
+        run: deno check --node-modules-dir=auto supabase/functions/office-build-monitor/index.ts
+      - name: Type-check Supabase artifact handler
+        run: deno check --node-modules-dir=auto supabase/functions/office-artifact/index.ts
       - name: Test employee AI profile validation
         run: deno test --allow-read supabase/functions/office-worker/employee-profile.test.ts
       - name: Test smart file size limits

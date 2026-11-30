@@ -1,7 +1,7 @@
 // Shared upload guards for the current ZORE Supabase Storage bucket.
 // Keep every individual object below the live 20 MiB bucket ceiling.
 export const MIB = 1024 * 1024;
-export const STORAGE_OBJECT_MAX_BYTES = 20 * MIB;
+export const STORAGE_OBJECT_MAX_BYTES = 45 * MIB;
 export const TASK_ARTIFACT_BATCH_MAX_BYTES = 80 * MIB;
 export const BUILD_MANIFEST_BATCH_MAX_BYTES = 13 * MIB;
 
@@ -10,7 +10,7 @@ const LIMITS: Record<string, { max: number; label: string }> = {
   document: { max: 10 * MIB, label: 'dokumen' },
   audio: { max: 15 * MIB, label: 'audio' },
   model: { max: 18 * MIB, label: 'model 3D' },
-  video: { max: 18 * MIB, label: 'video' },
+  video: { max: 45 * MIB, label: 'video' },
   archive: { max: 18 * MIB, label: 'arsip proyek' },
   code: { max: 5 * MIB, label: 'kode/sumber' },
   other: { max: 5 * MIB, label: 'file' },
