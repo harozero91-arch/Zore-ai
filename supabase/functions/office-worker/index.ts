@@ -1,5 +1,6 @@
 // ZORE AI — office-worker: coordinated employee handoff pipeline
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import JSZip from 'npm:jszip@3.10.1';
 import { buildRequestSpec, requestSpecFor, classifyRequestedOutput } from './output-contract.ts';
 import { buildPrimaryProduct } from './final-product.ts';
 import { requireAiProfile } from './employee-profile.ts';
@@ -736,11 +737,24 @@ print("Rendered", FPS*DURATION, "frames")
   if (!check.ok) throw new Error('Workflow produksi MP4 tidak dapat diperiksa (' + check.status + '): ' + (await check.text()).slice(0, 300));
   const info = await check.json();
   if (info.state !== 'active') throw new Error('Workflow produksi MP4 tidak aktif.');
+  // Karyawan menyerahkan sumber produksi, bukan MP4 palsu atau file render sementara.
+  // Worker hanya mengemas kode; eksekusi tetap berlangsung di runner GitHub Actions terisolasi.
+  const videoBundle = new JSZip();
+  videoBundle.file('zore-video-bundle.json', JSON.stringify({
+    schema_version: 1, entrypoint: 'src/production.py'
+  }));
+  videoBundle.file('src/production.py', script);
+  const productionBundleBase64 = await videoBundle.generateAsync({
+    type: 'base64', compression: 'DEFLATE', compressionOptions: { level: 6 }
+  });
+  if (productionBundleBase64.length > 60000) {
+    throw new Error('Bundle kode produksi video melebihi batas input 60.000 karakter.');
+  }
   const response = await fetch(api + '/dispatches', {
     method: 'POST', headers,
     body: JSON.stringify({ ref: 'main', inputs: {
       task_name: metadataTitle, employee: emp.name + ' — ' + emp.role,
-      production_engine: engine, production_script: script,
+      production_engine: engine, production_bundle_base64: productionBundleBase64,
       voice_script: voiceScript, voice_audio_url: voiceAudioUrl,
       duration_seconds: String(duration), fps: String(fps)
     }}), signal: AbortSignal.timeout(15000)
