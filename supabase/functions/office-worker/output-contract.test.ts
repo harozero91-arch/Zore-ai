@@ -1,11 +1,13 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { buildRequestSpec } from "./output-contract.ts";
+import { buildRequestSpec, requestSpecFor } from "./output-contract.ts";
 
-Deno.test("explicit MP4 request keeps MP4 as the primary product", () => {
+Deno.test("explicit MP4 request becomes a source-code ZIP package", () => {
   const spec = buildRequestSpec({ title: "Video profil perusahaan", instructions: "Ekspor hasil akhir sebagai MP4." });
-  assertEquals(spec.requested_format, "mp4");
-  assertEquals(spec.primary_extension, "mp4");
-  assertEquals(spec.primary_content_type, "video/mp4");
+  assertEquals(spec.requested_format, "zip");
+  assertEquals(spec.product_type, "paket source code");
+  assertEquals(spec.primary_extension, "zip");
+  assertEquals(spec.primary_content_type, "application/zip");
+  assertEquals(spec.final_filename.endsWith(".zip"), true);
 });
 
 Deno.test("application request selects ZIP archive", () => {
@@ -32,7 +34,28 @@ Deno.test("audio request selects WAV when specified", () => {
   assertEquals(spec.primary_content_type, "audio/wav");
 });
 
-Deno.test("format is inferred from product category when omitted", () => {
+Deno.test("video category without explicit extension also selects source ZIP", () => {
   const spec = buildRequestSpec({ title: "Pembuatan video animasi", instructions: "Buat animasi singkat." });
-  assertEquals(spec.requested_format, "mp4");
+  assertEquals(spec.requested_format, "zip");
+  assertEquals(spec.primary_content_type, "application/zip");
+});
+
+Deno.test("legacy stored MP4 handoff is normalized to source ZIP", () => {
+  const spec = requestSpecFor({
+    title: "Video iklan lama",
+    instructions: "Hasilkan MP4",
+    handoff_context: JSON.stringify({
+      schema_version: 1,
+      requested_format: "mp4",
+      product_type: "video",
+      primary_extension: "mp4",
+      primary_content_type: "video/mp4",
+      final_filename: "iklan-lama.mp4"
+    })
+  });
+  assertEquals(spec.requested_format, "zip");
+  assertEquals(spec.product_type, "paket source code");
+  assertEquals(spec.primary_extension, "zip");
+  assertEquals(spec.primary_content_type, "application/zip");
+  assertEquals(spec.final_filename, "iklan-lama.zip");
 });
