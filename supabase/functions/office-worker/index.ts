@@ -700,6 +700,38 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
       }
       if (out.hasil.trim().length < 1000) throw new Error("Creative Room tidak menyerahkan isi deliverable lengkap (hanya ringkasan). Tahap ditahan agar tidak dinyatakan selesai secara palsu.");
     }
+    // One bounded Gemini/Hermes correction when a coding/storyboard deliverable omitted real files.
+    const requiresSourceDeliverable = expectsSourceFiles || storyboardSourceTask;
+    const hasUsableSourceFiles = (value: typeof out) =>
+      Array.isArray(value.files) && value.files.some((file: any) =>
+        typeof file?.path === 'string' && file.path.trim().length > 0 &&
+        ((typeof file.content === 'string' && file.content.trim().length >= 30) ||
+         (typeof file.content_base64 === 'string' && file.content_base64.trim().length >= 40))
+      );
+    if (requiresSourceDeliverable && !hasUsableSourceFiles(out)) {
+      const correctionPrompt = [
+        'PERBAIKAN OTOMATIS SATU KALI — FILE SOURCE WAJIB.',
+        'Jawaban sebelumnya tidak menyertakan file source yang nyata. Buat ulang deliverable sekarang.',
+        'Balas JSON valid dengan skema {hasil, laporan, kendala, files:[{path,content,content_type}]} .',
+        'Setiap file wajib memiliki path relatif dan isi penuh pada content (bukan nama file, placeholder, ringkasan, atau tautan).',
+        storyboardSourceTask
+          ? 'Buat storyboard.svg mandiri yang valid, lengkap dengan elemen SVG, viewBox, panel-panel adegan, label, framing, komposisi, karakter/objek, dan catatan gerak. Pastikan content berisi markup SVG lengkap.'
+          : 'Serahkan semua file source code yang diperlukan secara lengkap, termasuk file pendukung yang relevan. Jangan menaruh kode hanya di field hasil.',
+        'Pertahankan hasil penjelasan sebelumnya dan lengkapi bila perlu. Jangan mengaku telah menjalankan atau menguji kode.',
+        'Jangan membuat ZIP kecuali diminta secara eksplisit. Jangan membuat atau mengklaim MP4.',
+        'JANGAN mengembalikan files kosong. Jika memang tidak mampu, jelaskan kendala di laporan dan tetap jangan mengarang file.'
+      ].join('\\n');
+      const correctionRaw = await askGemini(system, correctionPrompt, emp, false, t);
+      const corrected = parseOutput(correctionRaw);
+      if (!hasUsableSourceFiles(corrected)) {
+        throw new Error('File source tidak diserahkan setelah satu kali koreksi otomatis melalui Gemini/Hermes. Tugas ditahan dan tidak ditandai selesai.');
+      }
+      out.files = corrected.files;
+      if (corrected.hasil.trim().length > out.hasil.trim().length) out.hasil = corrected.hasil;
+      if (corrected.laporan) out.laporan = [out.laporan, 'Koreksi otomatis satu kali berhasil menghasilkan file source.', corrected.laporan].filter(Boolean).join(' ');
+      out.kendala = [...out.kendala, ...corrected.kendala];
+      if (corrected.technical_report) out.technical_report = corrected.technical_report;
+    }
     let hermesDispatch: any = null;
     let hermesDispatchError = '';
     try {
