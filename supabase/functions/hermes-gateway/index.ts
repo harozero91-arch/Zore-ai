@@ -4,7 +4,6 @@ import { fetchUpstream } from "./provider-fetch.ts";
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const geminiKey = Deno.env.get("GEMINI_API_KEY") ?? "";
-const groqKey = Deno.env.get("GROQ_API_KEY") ?? "";
 const db = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
 
 const json = (body: unknown, status = 200, extraHeaders: Record<string, string> = {}) =>
@@ -17,7 +16,7 @@ async function sha256(value: string) {
 
 Deno.serve(async (req) => {
   if (req.method === "GET" && new URL(req.url).pathname.endsWith("/health")) {
-    return json({ service: "zore-hermes-multi-provider-gateway", status: "ready", auth: "task-scoped-token", providers: { gemini: Boolean(geminiKey), groq: Boolean(groqKey) } });
+    return json({ service: "zore-hermes-gemini-gateway", status: "ready", auth: "task-scoped-token", providers: { gemini: Boolean(geminiKey) } });
   }
   if (req.method !== "POST") return json({ error: { message: "Method not allowed" } }, 405);
 
@@ -92,63 +91,7 @@ Deno.serve(async (req) => {
   if (promptSize > 40000) return json({ error: { message: "Prompt exceeds 40,000 characters" } }, 413);
 
   const model = String(payload.model || "gemini-3.8-flash").replace(/^models\//, "");
-  // Provider routing is explicit: mentioning Groq in task text must never change providers. Gemini is the default.
-  const wantsGroq = payload.provider === "groq";
-  if (wantsGroq) {
-    if (!groqKey) return json({ error: { message: "Groq diminta oleh tugas, tetapi secret GROQ_API_KEY belum dipasang di Supabase Edge Function Secrets." }, provider: "groq" }, 503);
-    const groqModel = "openai/gpt-oss-20b";
-    const groqMessages = messages
-      .filter((m: any) => ["system", "developer", "user", "assistant"].includes(m.role))
-      .map((m: any) => ({ role: m.role === "developer" ? "system" : m.role, content: toText(m.content).slice(0, 24000) }))
-      .filter((m: any) => m.content.trim());
-    const groqInputChars = groqMessages.reduce((sum: number, message: any) => sum + message.content.length, 0);
-    // Stay comfortably below the observed free-tier TPM ceiling; oversized work is rejected before reaching Groq.
-    if (groqInputChars > 12000) {
-      return json({ error: { message: "Konteks terlalu besar untuk jalur Groq gratis; gunakan provider Gemini.", type: "provider_input_limit" }, provider: "groq" }, 413);
-    }
-    const groqResponse = await fetchUpstream("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: { "content-type": "application/json", authorization: "Bearer " + groqKey },
-      body: JSON.stringify({
-        model: groqModel,
-        messages: groqMessages,
-        temperature: Math.max(0, Math.min(2, Number(payload.temperature ?? 0.35))),
-        max_tokens: Math.max(256, Math.min(1000, Number(payload.max_tokens ?? 800)))
-      }),
-    }, 25000, (error) => {
-      console.error("[hermes] groq_fetch_failed", { name: error?.name ?? "Error", message: String(error?.message ?? error).slice(0, 300) });
-    });
-    if (!groqResponse) return json({ error: { message: "Groq provider request failed or timed out", type: "upstream_unreachable" }, provider: "groq" }, 502);
-    if (!groqResponse.ok) {
-      const detail = (await groqResponse.text()).slice(0, 500);
-      return json({ error: { message: "Groq HTTP " + groqResponse.status + ": " + detail, type: "upstream_error" }, provider: "groq" }, groqResponse.status === 429 ? 429 : 502, groqResponse.status === 429 ? { "retry-after": groqResponse.headers.get("retry-after") || "30" } : {});
-    }
-    const groqData: any = await groqResponse.json();
-    const groqText = String(groqData?.choices?.[0]?.message?.content ?? "");
-    if (!groqText.trim()) return json({ error: { message: "Groq returned no text", type: "empty_response" } }, 502);
-    const id = "chatcmpl-zore-groq-" + crypto.randomUUID();
-    const created = Math.floor(Date.now() / 1000);
-    const result = {
-      id, object: "chat.completion", created, model: groqModel,
-      choices: [{ index: 0, message: { role: "assistant", content: groqText }, finish_reason: groqData?.choices?.[0]?.finish_reason ?? "stop" }],
-      usage: {
-        prompt_tokens: Number(groqData?.usage?.prompt_tokens ?? 0),
-        completion_tokens: Number(groqData?.usage?.completion_tokens ?? 0),
-        total_tokens: Number(groqData?.usage?.total_tokens ?? 0)
-      }
-    };
-    if (payload.stream === true) {
-      const chunks = [
-        { id, object: "chat.completion.chunk", created, model: groqModel, choices: [{ index: 0, delta: { role: "assistant" }, finish_reason: null }] },
-        { id, object: "chat.completion.chunk", created, model: groqModel, choices: [{ index: 0, delta: { content: groqText }, finish_reason: null }] },
-        { id, object: "chat.completion.chunk", created, model: groqModel, choices: [{ index: 0, delta: {}, finish_reason: "stop" }] }
-      ];
-      const body = chunks.map((chunk) => "data: " + JSON.stringify(chunk) + "\n\n").join("") + "data: [DONE]\n\n";
-      return new Response(body, { headers: { "content-type": "text/event-stream", "cache-control": "no-cache", "connection": "keep-alive" } });
-    }
-    return json(result);
-  }
-  if (!/^[a-zA-Z0-9._-]{2,100}$/.test(model)) return json({ error: { message: "Invalid model name" } }, 400);
+  // Groq is intentionally disabled: ZORE uses Gemini only until a real Groq runtime is configured.\n  if (payload.provider === "groq") {\n    return json({ error: { message: "Provider Groq tidak tersedia di ZORE. Gunakan Gemini." }, provider: "gemini", type: "provider_unavailable" }, 400);\n  }\n  if (!/^[a-zA-Z0-9._-]{2,100}$/.test(model)) return json({ error: { message: "Invalid model name" } }, 400);
   const generationConfig = {
     temperature: Math.max(0, Math.min(2, Number(payload.temperature ?? 0.35))),
     maxOutputTokens: Math.max(256, Math.min(8000, Number(payload.max_tokens ?? 4000)))
