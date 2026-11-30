@@ -217,3 +217,81 @@ A migration may be proposed only after Gates 0–2 and explicit owner approval.
 - No ZORE table, row, employee identity, task state, RPC, RLS policy, Storage object or production secret was changed by this work.
 - No database migration was created or executed.
 - External-agent adapter implementation remains a later gated task, not a completed feature.
+
+
+## 9. Read-only Supabase security audit — 30 November 2026
+
+**Scope:** live project `qbeeohgmqoublysswagq`; catalog, grants, RLS policies, function ACL/definitions, triggers, Storage bucket/policies, Security Advisor and relevant Edge Function source. Queries were read-only. No production configuration, schema, rows, secrets or Storage objects were changed.
+
+### 9.1 RLS policies and direct table grants
+
+- All 28 public tables currently have RLS enabled.
+- All existing public-table policies are scoped to `authenticated`; no public-table policy grants access to the `anon` role.
+- `google_drive_connections`, `hermes_task_tokens`, and `office_task_chains` have no RLS policies. Catalog ACLs show they grant direct table access to `service_role` only, not `anon` or `authenticated`. This is consistent with their current server-only use. The Security Advisor's `rls_enabled_no_policy` notice is therefore an informational warning for these tables, not evidence that anonymous users can read them.
+- **Least-privilege cleanup needed:** 14 other public tables still grant broad table privileges to `anon`: `ai_conversations`, `ai_employee_memories`, `ai_employees`, `ai_messages`, `company_settings`, `office_build_runs`, `office_employee_ai_profiles`, `office_employee_minds`, `office_innovation_comments`, `office_innovation_ideas`, `office_innovation_votes`, `office_task_artifacts`, `studio_character_states`, and `studio_projects`. Their RLS policies do not include `anon`, so RLS currently blocks row access; nevertheless, these unnecessary grants should be removed as defense-in-depth.
+- `public.office_activity_id_seq` also grants `anon` sequence privileges. It should be included in the same least-privilege cleanup.
+- Public-schema default privileges for objects created by both `postgres` and `supabase_admin` currently grant broad table privileges to `anon` and `authenticated`. Default function privileges also grant `EXECUTE` to `anon` and `authenticated`. This is the most important forward-looking hardening item: a future table/function could become exposed if a developer forgets to add RLS or an explicit function ACL.
+- Current effective `anon` function execution is limited to `public.office_server_time()`, a stable SQL function returning only `now()`. It is not a sensitive SECURITY DEFINER routine. Keep or explicitly document this public clock endpoint; remove anonymous EXECUTE from future public functions by default.
+
+**Recommended migration (not executed):** revoke `anon` privileges on all current public tables and sequences; change default privileges for both `postgres` and `supabase_admin` in schema `public` so future tables, sequences and functions do not automatically grant API access to `anon`; explicitly re-grant only the minimal public endpoints that are intentionally anonymous. Preserve current `authenticated` owner-scoped access and all `service_role` worker access. Test on a disposable project before production.
+
+### 9.2 SECURITY DEFINER RPC review
+
+The five functions flagged by Supabase Security Advisor are exposed to authenticated users intentionally as owner-facing application actions. Their current definitions were inspected:
+
+| Function | Guard observed | Assessment |
+|---|---|---|
+| `office_assign_task` | Requires non-null `auth.uid()`; validates employee belongs to caller's roster; rejects employee index 0; bounds title/instructions/estimate and active queue | Owner-facing task assignment; retain authenticated execution |
+| `office_mark_reports_read` | Updates only rows where `owner_id = auth.uid()` | Owner-scoped read marker; retain |
+| `office_retry_failed_task` | Requires authenticated caller; task lookup and updates include caller's `owner_id`; only failed tasks | Owner-scoped retry; retain |
+| `office_review_task` | Requires authenticated caller; selects task by both ID and `owner_id`; final approval requires verified Storage object and successful/not-required build, except plan stage | Owner approval gate; retain |
+| `office_sync` | Rejects null `auth.uid()`; calls owner-scoped office initialization; reads/updates office state and aggregates tasks/reports/activity filtered to caller UID | Owner-scoped synchronization; retain |
+
+These five should **not** be blindly revoked or changed to SECURITY INVOKER: the frontend uses the owner-facing RPC behavior and the functions perform guarded writes that the read-only table policies intentionally do not permit directly. Continue to test cross-owner denial and keep the fixed `search_path = public, pg_temp`. The Security Advisor warning remains valid as a review reminder because these are SECURITY DEFINER functions callable through PostgREST.
+
+Worker-only SECURITY DEFINER functions such as `office_claim_tasks`, `office_complete_task`, `office_fail_task`, `office_start_task_chain`, `office_tick`, and `office_worker_authorized` have ACLs limited to `postgres` and/or `service_role`; they are not granted to `anon` or `authenticated` in the inspected catalog.
+
+### 9.3 Triggers and Storage
+
+- No triggers were returned for the `public` schema.
+- Storage `objects` and `buckets` both have RLS enabled.
+- The only application Storage bucket found is `zore-work-results`; it is private, has a 20 MiB file-size limit, and an allowlist of content types including image, audio, video, model, archive, code/text and PDF types.
+- The application Storage policy currently grants authenticated users SELECT only when the bucket is `zore-work-results` and the first object path segment equals their `auth.uid()`. No authenticated INSERT/UPDATE/DELETE policy was found. Server-side workers use `service_role` for writes.
+- `office-artifact` validates the bearer session with `auth.getUser()`, derives owner ID from the verified user (not request JSON), filters task/result/artifact records by owner, checks the object path begins with `ownerId/taskId/`, verifies stored bytes, then issues short-lived signed URLs.
+- This design keeps direct browser writes disabled. Before enabling an external agent, retain the owner-prefixed path contract and ensure any adapter cannot request arbitrary Storage paths.
+
+### 9.4 Edge Function authorization observations
+
+| Function | Observed authorization | Audit note |
+|---|---|---|
+| `office-worker` | Server-only Supabase service-role client; task claiming/completion uses worker RPCs | Never expose worker endpoint secrets or service-role key to browser/agent |
+| `hermes-gateway` | SHA-256 hashed task token lookup; expiry, revocation and request quota checks; compare-and-swap quota increment; result is tied to token's owner/task and token is revoked after result callback | Good task-scoped boundary; keep tokens out of reports/logs and test replay/concurrency |
+| `office-artifact` | Verifies user JWT using `auth.getUser()`; owner filters on task/result; owner/task-prefixed path validation; signed URL TTL 900 seconds | Good owner boundary; preserve it |
+| `office-build-status` | Verifies user JWT; queries task/result/build with authenticated owner ID | Good owner boundary; verify errors are handled consistently |
+| `office-build-monitor` | Requires `x-worker-secret`; validates it through `office_worker_authorized`; RPC is service-role-only | Server-to-server endpoint; keep secret rotation and timing-safe comparison under review |
+
+The repository does not contain `supabase/config.toml`; deployed Edge Function JWT-verification settings therefore could not be independently confirmed from source. For endpoints using their own task/worker secret or bearer-session validation, verify the deployed `verify_jwt` setting explicitly and ensure the function's own authentication check remains mandatory. This is a deployment-configuration check, not a reason to disable verification globally.
+
+### 9.5 Security Advisor disposition
+
+| Advisor finding | Disposition |
+|---|---|
+| 3 × `rls_enabled_no_policy` | No direct API grants on those three tables; keep default-deny and document server-only intent. Reassess after future role changes. |
+| 5 × authenticated SECURITY DEFINER | Reviewed as intentional owner RPCs with explicit UID/owner checks; preserve and regression-test rather than blindly revoke. |
+| Leaked-password protection disabled | Auth project setting; enable only after owner review and test of sign-in/signup UX. Not changed during this audit. |
+
+References:
+- [Supabase RLS/no-policy lint](https://supabase.com/docs/guides/database/database-linter?lint=0008_rls_enabled_no_policy)
+- [Supabase authenticated SECURITY DEFINER lint](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable)
+- [Supabase leaked-password protection](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)
+
+### 9.6 Gate decision
+
+**Read-only audit completed; no production migration authorized or executed.**
+
+Before an external-agent adapter can access ZORE data:
+1. Review and approve a least-privilege migration for existing anonymous grants and public-schema default privileges.
+2. Test that signup/login, owner RPCs, office dashboard reads, employee task assignment/review, artifact downloads and worker workflows continue to function.
+3. Verify deployed Edge Function JWT settings and worker-secret rotation.
+4. Add automated tests for anonymous denial, cross-owner denial, task-token expiry/replay, and Storage path traversal.
+5. Only then design the adapter with no broader privileges than the existing ZORE worker.
