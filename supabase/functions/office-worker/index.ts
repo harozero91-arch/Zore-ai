@@ -796,6 +796,38 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
       out.kendala = [...out.kendala, ...corrected.kendala];
       if (corrected.technical_report) out.technical_report = corrected.technical_report;
     }
+    // If source files are present but the technical report is conservatively marked partial/low,
+    // ask Gemini for one evidence-based audit of the actual submitted source before rejecting.
+    const currentTechnical = out.technical_report && typeof out.technical_report === 'object' ? out.technical_report : {};
+    const currentIssues = Array.isArray(currentTechnical.issues) ? currentTechnical.issues : [];
+    const currentUnresolved = currentIssues.filter((issue:any) => issue && !/resolved|fixed|selesai|teratasi/i.test(String(issue.resolution || ''))).length;
+    if (requiresSourceDeliverable && hasUsableSourceFiles(out) &&
+        (String(currentTechnical.status || 'partial').toLowerCase() !== 'completed' ||
+         String(currentTechnical.confidence || 'low').toLowerCase() === 'low' || currentUnresolved > 0)) {
+      const auditPayload = {
+        task: t.title,
+        instructions: t.instructions,
+        revision_note: t.revision_note,
+        files: out.files.map((file:any) => ({ path:file.path, content:String(file.content || ''), content_type:file.content_type || '' })),
+        previous_report: currentTechnical
+      };
+      const auditPrompt = [
+        'AUDIT LAPORAN TEKNIS BERDASARKAN BUKTI SOURCE NYATA — SATU KALI.',
+        'Periksa isi file lengkap yang disertakan, bukan ringkasan. Nilai setiap kriteria tugas secara jujur.',
+        'Jika file memenuhi seluruh kriteria, kembalikan technical_report dengan status completed, confidence medium atau high, dan issues kosong. Jangan menurunkan confidence tanpa alasan bukti.',
+        'Jika ada kekurangan nyata, pertahankan status partial/blocked dan sebutkan kekurangan spesifik. Dilarang mengarang tes atau mengklaim file diuji.',
+        'Kembalikan JSON valid dengan satu objek technical_report sesuai schema zore.employee-work-report.v1. Jangan mengubah atau menghilangkan file source.',
+        JSON.stringify(auditPayload).slice(0, 24000)
+      ].join('\\n\\n');
+      try {
+        const auditRaw = await askGemini(system, auditPrompt, emp, false, t);
+        const auditParsed = parseJson(auditRaw);
+        const revisedReport = auditParsed?.technical_report ?? auditParsed?.technicalReport ?? auditParsed?.report;
+        if (revisedReport && typeof revisedReport === 'object') out.technical_report = revisedReport;
+      } catch (auditError) {
+        console.error('Technical report evidence audit failed:', auditError);
+      }
+    }
     let hermesDispatch: any = null;
     let hermesDispatchError = '';
     try {
