@@ -108,7 +108,7 @@ if (!topbar || !supabase) {
       const employee = employees.find(e => Number(e.idx) === Number(button.dataset.employeeIdx));
       const task = tasksByIdx.get(Number(employee.idx));
       detail.hidden = false;
-      detail.innerHTML = `<h3>${escape(employee.name)}</h3><p><strong>Jabatan:</strong> ${escape(displayRole(employee))}</p><p><strong>Unit:</strong> ${escape(Number(employee.idx)===0?"Direksi":Number(employee.idx)===1?"Manajemen Operasional":teamFor(employee.role))}</p><p><strong>Status:</strong> ${escape(task ? statusLabels[task.status] || task.status : "Siap bekerja")}</p><p><strong>Tugas:</strong> ${escape(task?.title || "Belum ada tugas aktif")}</p><p class="zore-org-note">Klik nama lain untuk melihat detail karyawan tersebut.</p>`;
+      detail.innerHTML = `<h3>${escape(employee.name)}</h3><p><strong>Jabatan:</strong> ${escape(displayRole(employee))}</p><p><strong>Unit:</strong> ${escape(Number(employee.idx)===0?"Direksi":Number(employee.idx)===1?"Manajemen Operasional":teamFor(employee))}</p><p><strong>Status:</strong> ${escape(task ? statusLabels[task.status] || task.status : "Siap bekerja")}</p><p><strong>Tugas:</strong> ${escape(task?.title || "Belum ada tugas aktif")}</p><p class="zore-org-note">Klik nama lain untuk melihat detail karyawan tersebut.</p>`;
     }));
     const total = employees.length;
     const active = [...tasksByIdx.values()].filter(t => t.status === "in_progress").length;
