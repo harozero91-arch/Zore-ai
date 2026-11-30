@@ -161,8 +161,23 @@ function toolAssistFor(employee: Employee, taskTitle: string, taskInstructions: 
   return common + "\\n" + selected.map((x, i) => (i + 1) + ". " + x).join("\\n") + "\\nOpal sudah tidak tersedia dan tidak boleh ditugaskan. Jika alat opsional tidak tersedia, lanjutkan dengan Gemini bawaan dan Hermes Gateway; laporkan keterbatasannya secara jujur.";
 }
 function parseJson(raw: string) {
-  const cleaned = raw.trim().replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
-  return JSON.parse(cleaned);
+  const source = String(raw ?? '').trim();
+  const candidates = [source.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim()];
+  const first = source.indexOf('{');
+  const last = source.lastIndexOf('}');
+  if (first >= 0 && last > first) candidates.push(source.slice(first, last + 1));
+  for (const candidate of candidates) {
+    try {
+      const parsed = JSON.parse(candidate);
+      if (typeof parsed === 'string') {
+        const inner = parsed.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+        try { return JSON.parse(inner); } catch {}
+      }
+      return parsed;
+    } catch {}
+  }
+  const normalized = candidates[0].replace(/\\\\n/g, '\\n').replace(/\\\\r/g, '\\r').replace(/\\\\t/g, '\\t');
+  return JSON.parse(normalized);
 }
 
 function stripSearchMarkup(value: string): string {
