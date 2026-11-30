@@ -23,4 +23,4 @@ jobs:
         with:
           deno-version: v2.x
       - name: Run Hermes provider fetch tests
-        run: deno test --no-check supabase/functions/hermes-gateway/provider-fetch_test.ts
+        run: deno test supabase/functions/hermes-gateway/provider-fetch_test.ts
