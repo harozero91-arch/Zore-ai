@@ -21,8 +21,14 @@ on:
           - pillow
           - krita
       production_script:
-        description: "Skrip produksi Python Blender atau Pillow"
-        required: true
+        description: "Skrip produksi tunggal (mode kompatibilitas)"
+        required: false
+        default: ""
+        type: string
+      production_bundle_base64:
+        description: "ZIP Base64 berisi manifest, kode Python, dan aset produksi"
+        required: false
+        default: ""
         type: string
       voice_script:
         description: "Opsional: cue sheet dubbing AI multi-speaker Bahasa Indonesia (JSON)"
@@ -50,7 +56,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: zore-video-${{ github.run_id }}
+  group: zore-video-${{ inputs.task_name || github.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -80,12 +86,18 @@ jobs:
           command -v ffprobe >/dev/null
           command -v HandBrakeCLI >/dev/null
 
+      - name: TEST EKSTRAKSI BUNDLE CODE-TO-MP4
+        run: |
+          set -euo pipefail
+          python3 -m unittest scripts/test_video_bundle.py
+
       - name: Prepare task metadata and production script
         env:
           TASK_NAME: ${{ inputs.task_name }}
           EMPLOYEE: ${{ inputs.employee }}
           ENGINE: ${{ inputs.production_engine }}
           SCRIPT: ${{ inputs.production_script }}
+          PRODUCTION_BUNDLE: ${{ inputs.production_bundle_base64 }}
           VOICE_SCRIPT: ${{ inputs.voice_script }}
           VOICE_AUDIO_URL: ${{ inputs.voice_audio_url }}
           DURATION: ${{ inputs.duration_seconds }}
@@ -100,6 +112,14 @@ jobs:
           if not task or not version:
               raise SystemExit("task_id/version ZORE tidak ditemukan.")
           script = os.environ.get("SCRIPT", "").strip()
+          bundle = os.environ.get("PRODUCTION_BUNDLE", "").strip()
+          if bundle:
+              from scripts.video_bundle import extract_video_bundle
+              entrypoint = extract_video_bundle(bundle, pathlib.Path("output"))
+              script = entrypoint.read_text(encoding="utf-8")
+              print(f"Code-to-MP4 bundle extracted: {entrypoint}")
+          elif not script:
+              raise SystemExit("Skrip produksi atau bundle Code-to-MP4 wajib diisi.")
           # Kompatibilitas: Gemini kadang mengembalikan JSON { "script": "..." }.
           if script.startswith("{"):
               try:
@@ -150,6 +170,8 @@ jobs:
               raise SystemExit("Durasi/FPS di luar batas yang didukung (1-120 detik, 12-60 fps).")
           pathlib.Path("output").mkdir(exist_ok=True)
           pathlib.Path("output/production.py").write_text(script, encoding="utf-8")
+          pathlib.Path("output/video-production-mode.txt").write_text(
+              "code_bundle" if bundle else "single_script_compatibility", encoding="utf-8")
           voice_raw = os.environ.get("VOICE_SCRIPT", "").strip()
           if voice_raw:
               voice_data = json.loads(voice_raw)
@@ -176,31 +198,15 @@ jobs:
         if: inputs.production_engine == 'blender'
         env:
           ZORE_OUTPUT_DIR: ${{ github.workspace }}/output
+          ZORE_BUNDLE_DIR: ${{ github.workspace }}/output/video-source
         run: |
           set -euo pipefail
           mkdir -p output/frames
           # Blender 5.x renamed CyclesRenderSettings.adaptive_sampling.
           # Normalize AI-generated scripts for the installed Blender 5.x API
           # and force CPU rendering because hosted free runners do not expose a CUDA/OptiX GPU.
-          .venv/bin/python - <<'PY'
-          from pathlib import Path
-          import re
-          path = Path("output/production.py")
-          source = path.read_text(encoding="utf-8")
-          source, renamed = re.subn(r"(\.cycles)\.adaptive_sampling\b", r"\1.use_adaptive_sampling", source)
-          # Blender frame rate belongs to RenderSettings, not Scene. Repair common
-          # AI-generated scene.fps assignments before launching Blender 5.x.
-          source, fps_fixed = re.subn(
-              r"((?:scene|bpy\.context\.scene))\.fps(\s*=)",
-              r"\1.render.fps\2",
-              source,
-          )
-          source, cpu = re.subn(r"""((?:scene|bpy\.context\.scene)\.cycles\.device\s*=\s*)['"]GPU['"]""", r"\1'CPU'", source, flags=re.I)
-          compile(source, str(path), "exec")
-          path.write_text(source, encoding="utf-8")
-          print(f"Blender compatibility: adaptive_sampling renamed={renamed}; fps properties fixed={fps_fixed}; GPU-to-CPU overrides={cpu}")
-          PY
-          blender --background --python output/production.py 2>&1 | tee output/render.log
+          .venv/bin/python scripts/normalize_blender_script.py output/production.py
+                    blender --background --python output/production.py 2>&1 | tee output/render.log
           test -n "$(find output/frames -type f -name '*.png' -print -quit)" || {
             echo "Blender tidak menghasilkan frame PNG. MP4 tidak akan dibuat." | tee -a output/render.log
             exit 1
@@ -493,19 +499,13 @@ jobs:
               for name in ["voice-script.json", "dubbing-report.json"]:
                   p = out / name
                   if p.is_file(): z.write(p, arcname=name)
-              assets = out / "assets"
-              if assets.exists():
-                  for p in assets.rglob("*"):
-                      if p.is_file(): z.write(p, arcname=str(p.relative_to(out)))
+              for folder in ("assets", "video-source"):
+                  assets = out / folder
+                  if assets.exists():
+                      for p in assets.rglob("*"):
+                          if p.is_file(): z.write(p, arcname=str(p.relative_to(out)))
           print(f"Encoded {expected} frames to {mp4} and project package {project}")
           PY
-
-      - name: MENGOPTIMALKAN UKURAN MP4 DENGAN HANDBRAKE
-        run: |
-          set -euo pipefail
-          HandBrakeCLI --input output/video.mp4 --output output/video-optimized.mp4 --preset="Fast 1080p30" --optimize
-          test -s output/video-optimized.mp4
-          ffprobe -v error -show_entries format=duration,size -of json output/video-optimized.mp4 > output/optimized-video-report.json
 
       - name: MEMERIKSA VIDEO MP4 DENGAN FFPROBE DAN FULL DECODE
         id: validate

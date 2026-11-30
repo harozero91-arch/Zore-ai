@@ -21,7 +21,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: zore-blender-worker-${{ github.run_id }}
+  group: zore-blender-worker-${{ inputs.task_name || github.run_id }}
   cancel-in-progress: false
 
 jobs:

@@ -1,4 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { assertArtifactSize, assertArtifactBatchSize } from '../_shared/file-limits.ts';
+import { uploadResumableObject } from '../_shared/tus-upload.ts';
 
 const url = Deno.env.get('SUPABASE_URL')!;
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -28,6 +30,7 @@ async function importVideoProductionArtifacts(build: any, run: any) {
     { path:'audio.wav', type:'audio/wav', optional:true },
   ];
   const files: any[] = [];
+  let totalBytes = 0;
   for (const spec of specs) {
     const response = await fetch(base + spec.path, {
       headers: { Authorization: 'Bearer ' + githubToken, Accept: 'application/vnd.github.raw' },
@@ -35,8 +38,12 @@ async function importVideoProductionArtifacts(build: any, run: any) {
     });
     if (!response.ok && spec.optional && response.status === 404) continue;
     if (!response.ok) throw new Error('File hasil ' + spec.path + ' tidak dapat diambil dari branch (' + response.status + ').');
+    const declaredLength = Number(response.headers.get('content-length') || 0);
+    if (declaredLength > 0) assertArtifactSize(spec.path, spec.type, declaredLength);
     const bytes = new Uint8Array(await response.arrayBuffer());
-    if (!bytes.length) throw new Error('File hasil ' + spec.path + ' kosong.');
+    assertArtifactSize(spec.path, spec.type, bytes.length);
+    totalBytes += bytes.length;
+    assertArtifactBatchSize(totalBytes);
     files.push({ ...spec, bytes });
   }
   const video = files.find(x => x.path === 'video.mp4');
@@ -58,15 +65,7 @@ async function importVideoProductionArtifacts(build: any, run: any) {
   const root = build.owner_id + '/' + build.task_id + '/v' + build.version + '/';
   for (const file of files) {
     const storagePath = root + file.path;
-    const blob = new Blob([file.bytes], { type:file.type });
-    const { error: uploadError } = await admin.storage.from('zore-work-results').upload(storagePath, blob, {
-      contentType:file.type, upsert:true
-    });
-    if (uploadError) throw new Error('Gagal menyimpan ' + file.path + ' ke Supabase Storage: ' + uploadError.message);
-    const { data: stored, error: verifyError } = await admin.storage.from('zore-work-results').download(storagePath);
-    if (verifyError || !stored || stored.size !== file.bytes.length) {
-      throw new Error('Verifikasi penyimpanan gagal untuk ' + file.path + '.');
-    }
+    await uploadResumableObject({supabaseUrl:url,serviceRoleKey:serviceKey,bucket:'zore-work-results',path:storagePath,bytes:file.bytes,contentType:file.type,upsert:true});
     const digest = await crypto.subtle.digest('SHA-256', file.bytes);
     const sha = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2,'0')).join('');
     const relative = 'video/' + file.path;

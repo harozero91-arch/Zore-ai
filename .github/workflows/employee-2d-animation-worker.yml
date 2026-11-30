@@ -17,13 +17,14 @@ on:
         description: "Kode Python Pillow untuk membuat frame animasi"
         required: true
         type: string
-  push:
-    branches:
-      - main
 
 permissions:
   contents: write
-  actions: write
+  actions: read
+
+concurrency:
+  group: zore-2d-animation-${{ inputs.task_name || github.run_id }}
+  cancel-in-progress: false
 
 jobs:
   animate:

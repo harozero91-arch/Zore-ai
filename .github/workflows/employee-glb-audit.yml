@@ -14,9 +14,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+
+concurrency:
+  group: zore-glb-audit-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
 jobs:
   audit:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - name: Inspect all 12 GLB assets

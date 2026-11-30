@@ -27,6 +27,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: zore-chrome-qa-${{ inputs.task_id || github.sha }}-${{ inputs.version || '1' }}
+  cancel-in-progress: false
+
 jobs:
   browser-smoke-test:
     runs-on: ubuntu-latest

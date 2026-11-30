@@ -1,9 +1,7 @@
 name: Verify ZORE AI website build
 
 on:
-  workflow_dispatch:
-  push:
-    branches: [main, 'fix/**', 'feat/**', 'zore-artifact/**']
+  pull_request:
     paths:
       - "index.js"
       - "src/**"
@@ -14,18 +12,62 @@ on:
       - "public/**"
       - "supabase/**"
       - ".github/workflows/**"
+  push:
+    branches: [main]
+    paths:
+      - "index.js"
+      - "src/**"
+      - "package.json"
+      - "vite.config.js"
+      - "index.html"
+      - "office.css"
+      - "public/**"
+      - "supabase/**"
+      - ".github/workflows/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: zore-web-build-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
+    name: Lint syntax, type-check worker, and build website
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 26
       - name: Install dependencies
-        run: npm install
+        run: npm install --no-audit --no-fund
+      - name: Check changed browser modules syntax
+        run: |
+          node --check src/virtual-office-control.js
+          node --check src/virtual-office-org-chart.js
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Supabase office worker
+        run: deno check --node-modules-dir=auto supabase/functions/office-worker/index.ts
+      - name: Type-check Supabase build monitor
+        run: deno check --node-modules-dir=auto supabase/functions/office-build-monitor/index.ts
+      - name: Type-check Supabase artifact handler
+        run: deno check --node-modules-dir=auto supabase/functions/office-artifact/index.ts
+      - name: Test employee AI profile validation
+        run: deno test --allow-read supabase/functions/office-worker/employee-profile.test.ts
+      - name: Test smart file size limits
+        run: deno test supabase/functions/_shared/file-limits.test.ts
+      - name: Test resumable Storage uploads
+        run: deno test supabase/functions/_shared/tus-upload.test.ts
       - name: Build website
         run: npm run build

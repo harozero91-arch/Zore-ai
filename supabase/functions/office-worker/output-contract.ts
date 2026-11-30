@@ -25,18 +25,34 @@ export function buildRequestSpec(t: RequestTask): RequestSpec {
     zip:['zip','application/zip'],pdf:['pdf','application/pdf'],docx:['docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document'],
     mp3:['mp3','audio/mpeg'],wav:['wav','audio/wav'],website:['zip','application/zip'],auto:['md','text/markdown']
   };
+  // Permintaan video MP4 menjadi paket source ZIP; ZORE AI tidak lagi merender atau mengekspor video.
+  if (format === 'mp4') format = 'zip';
   const [extension,mime] = types[format] || types.auto;
   const safe = (t.title || 'hasil-akhir').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60) || 'hasil-akhir';
   return {
     schema_version:1, original_title:t.title, original_instructions:t.instructions || '', archive_separate:true,
-    goal:raw.slice(0,1200), product_type:format==='mp4'||format==='gif'?'video/animasi':format==='png'||format==='jpg'?'gambar':format==='zip'||format==='website'?'aplikasi/source code':format==='mp3'||format==='wav'?'audio':'dokumen',
+    goal:raw.slice(0,1200), product_type:/video|film|movie|animasi|\bmp4\b/i.test(text)?'video/source code':format==='gif'?'video/animasi':format==='png'||format==='jpg'?'gambar':format==='zip'||format==='website'?'aplikasi/source code':format==='mp3'||format==='wav'?'audio':'dokumen',
     requested_format:format, format_explicit:!!ext || format!=='auto',
     primary_extension:extension, primary_content_type:mime, final_filename:safe+'.'+extension,
     success_criteria:['Produk akhir benar-benar tersedia dan tidak kosong','Format dan MIME sesuai instruksi asli','File dapat dibuka atau didekode dengan alat yang sesuai','Isi produk sesuai tujuan dan instruksi asli','Komponen penting dari seluruh tahap tim telah digabungkan','Produk akhir terpisah dari arsip pendukung']
   };
 }
 export function requestSpecFor(t: RequestTask): RequestSpec {
-  try { const value=JSON.parse(String(t.handoff_context||'')); if(value?.schema_version===1 && value?.requested_format) return value as RequestSpec; } catch {}
+  try {
+    const value=JSON.parse(String(t.handoff_context||''));
+    if(value?.schema_version===1 && value?.requested_format) {
+      const spec={...value} as RequestSpec;
+      // Normalisasi kontrak lama yang masih menyebut MP4 agar tetap menghasilkan source ZIP.
+      if(spec.requested_format==='mp4') {
+        spec.requested_format='zip';
+        spec.primary_extension='zip';
+        spec.primary_content_type='application/zip';
+        spec.final_filename=String(spec.final_filename||'proyek-video.mp4').replace(/\.mp4$/i,'.zip');
+        spec.product_type='video/source code';
+      }
+      return spec;
+    }
+  } catch {}
   return buildRequestSpec(t);
 }
 export function classifyRequestedOutput(t: RequestTask, context = ''): 'mp4' | 'image' | 'zip' | 'document' {

@@ -15,6 +15,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: zore-final-product-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   final-product-formats:
     runs-on: ubuntu-latest

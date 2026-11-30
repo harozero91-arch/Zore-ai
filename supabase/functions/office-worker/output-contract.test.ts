@@ -1,11 +1,11 @@
 import { assertEquals } from "jsr:@std/assert@1";
-import { buildRequestSpec } from "./output-contract.ts";
+import { buildRequestSpec, requestSpecFor } from "./output-contract.ts";
 
-Deno.test("explicit MP4 request keeps MP4 as the primary product", () => {
+Deno.test("video request creates a source-code ZIP package", () => {
   const spec = buildRequestSpec({ title: "Video profil perusahaan", instructions: "Ekspor hasil akhir sebagai MP4." });
-  assertEquals(spec.requested_format, "mp4");
-  assertEquals(spec.primary_extension, "mp4");
-  assertEquals(spec.primary_content_type, "video/mp4");
+  assertEquals(spec.requested_format, "zip");
+  assertEquals(spec.primary_extension, "zip");
+  assertEquals(spec.primary_content_type, "application/zip");
 });
 
 Deno.test("application request selects ZIP archive", () => {
@@ -34,5 +34,28 @@ Deno.test("audio request selects WAV when specified", () => {
 
 Deno.test("format is inferred from product category when omitted", () => {
   const spec = buildRequestSpec({ title: "Pembuatan video animasi", instructions: "Buat animasi singkat." });
-  assertEquals(spec.requested_format, "mp4");
+  assertEquals(spec.requested_format, "zip");
+});
+
+Deno.test("legacy MP4 handoff contract is normalized to source ZIP", () => {
+  const legacy = {
+    schema_version: 1,
+    original_title: "Video lama",
+    original_instructions: "MP4",
+    requested_format: "mp4",
+    primary_extension: "mp4",
+    primary_content_type: "video/mp4",
+    final_filename: "video-lama.mp4",
+    product_type: "video/animasi"
+  };
+  const spec = requestSpecFor({
+    title: "Tahap akhir",
+    instructions: "Gabungkan hasil",
+    handoff_context: JSON.stringify(legacy)
+  });
+  assertEquals(spec.requested_format, "zip");
+  assertEquals(spec.primary_extension, "zip");
+  assertEquals(spec.primary_content_type, "application/zip");
+  assertEquals(spec.final_filename, "video-lama.zip");
+  assertEquals(spec.product_type, "video/source code");
 });
