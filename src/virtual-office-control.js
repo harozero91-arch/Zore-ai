@@ -96,8 +96,8 @@ if (!topbar || !supabase) {
       summary.innerHTML = [
         ["Karyawan AI", staff.length, "Data karyawan tersimpan di Supabase"],
         ["Profil model aktif", enabled.length + " / " + profiles.length, "Konfigurasi profil, bukan uji inferensi"],
-        ["Tugas berjalan", counts.in_progress || 0, "Status in_progress dari database"],
-        ["Menunggu / pemeriksaan", (counts.queued || 0) + (counts.submitted || 0), "Antrean dan hasil yang menunggu pemeriksaan"]
+        ["Tugas berjalan", counts.in_progress || 0, "Dari maksimal 250 tugas terbaru"],
+        ["Menunggu / pemeriksaan", (counts.queued || 0) + (counts.submitted || 0), "Antrean/pemeriksaan dari maksimal 250 tugas terbaru"]
       ].map(([title, value, note]) => `<div class="zai-card"><h3>${esc(title)}</h3><div class="zai-value">${esc(value)}</div><div class="zai-sub">${esc(note)}</div></div>`).join("");
 
       const providerRows = [...providers.entries()].map(([name, count]) =>
