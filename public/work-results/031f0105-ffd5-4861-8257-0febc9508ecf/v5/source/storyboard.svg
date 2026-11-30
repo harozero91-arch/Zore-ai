@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="100%" height="100%">
+  <defs>
+    <style>
+      .bg { fill: #0f172a; }
+      .panel-bg { fill: #1e293b; stroke: #334155; stroke-width: 2; }
+      .title { fill: #f8fafc; font-family: sans-serif; font-weight: bold; font-size: 20px; }
+      .subtitle { fill: #94a3b8; font-family: sans-serif; font-size: 12px; }
+      .label { fill: #38bdf8; font-family: sans-serif; font-weight: bold; font-size: 14px; }
+      .accent { fill: #22c55e; font-family: sans-serif; font-size: 12px; }
+      .grid-line { stroke: #334155; stroke-width: 1; stroke-dasharray: 4; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="800" class="bg" />
+  <text x="50" y="40" class="title">STORYBOARD: ADIDAS 3D SNEAKER COMMERCIAL ('RUN THE FUTURE' - 30s)</text>
+  <text x="50" y="65" class="subtitle">Sinta Maharani | ZORE AI Storyboard Studio</text>
+
+  <!-- Panel 1 -->
+  <g transform="translate(50, 90)">
+    <rect width="360" height="280" rx="8" class="panel-bg" />
+    <text x="15" y="30" class="label">PANEL 1: SCENE 1 (0-5s)</text>
+    <line x1="15" y1="45" x2="345" y2="45" class="grid-line" />
+    <!-- Visual Mockup -->
+    <circle cx="180" cy="130" r="50" fill="#0284c7" opacity="0.3" />
+    <path d="M130,140 Q180,100 230,140 L210,170 Q180,160 150,170 Z" fill="#38bdf8" />
+    <text x="15" y="210" class="subtitle">Shot: ECU | Angle: Low Angle | Move: Push-In</text>
+    <text x="15" y="230" class="subtitle">Action: Sepatu melayang di ruang hampa digital.</text>
+    <text x="15" y="250" class="accent">SFX: Low futuristic hum &amp; bass</text>
+  </g>
+
+  <!-- Panel 2 -->
+  <g transform="translate(420, 90)">
+    <rect width="360" height="280" rx="8" class="panel-bg" />
+    <text x="15" y="30" class="label">PANEL 2: SCENE 2 (5-10s)</text>
+    <line x1="15" y1="45" x2="345" y2="45" class="grid-line" />
+    <rect x="130" y="90" width="100" height="80" rx="10" fill="#f97316" opacity="0.4" />
+    <text x="15" y="210" class="subtitle">Shot: MS | Angle: Eye Level | Move: Tracking</text>
+    <text x="15" y="230" class="subtitle">Action: Pelari melangkah cepat di lorong cyberpunk.</text>
+    <text x="15" y="250" class="accent">SFX: Langkah kaki di kaca digital</text>
+  </g>
+
+  <!-- Panel 3 -->
+  <g transform="translate(790, 90)">
+    <rect width="360" height="280" rx="8" class="panel-bg" />
+    <text x="15" y="30" class="label">PANEL 3: SCENE 3 (10-15s)</text>
+    <line x1="15" y1="45" x2="345" y2="45" class="grid-line" />
+    <circle cx="180" cy="130" r="40" fill="#ec4899" opacity="0.4" />
+    <text x="15" y="210" class="subtitle">Shot: CU | Angle: Dutch Angle | Move: Macro Orbit</text>
+    <text x="15" y="230" class="subtitle">Action: Tali sepatu mengetat otomatis.</text>
+    <text x="15" y="250" class="accent">SFX: Digital mechanical click</text>
+  </g>
+
+  <!-- Panel 4 -->
+  <g transform="translate(50, 410)">
+    <rect width="360" height="280" rx="8" class="panel-bg" />
+    <text x="15" y="30" class="label">PANEL 4: SCENE 4 (15-20s)</text>
+    <line x1="15" y1="45" x2="345" y2="45" class="grid-line" />
+    <polygon points="180,90 230,170 130,170" fill="#8b5cf6" opacity="0.5" />
+    <text x="15" y="210" class="subtitle">Shot: WS | Angle: High Angle | Move: Crane Up</text>
+    <text x="15" y="230" class="subtitle">Action: Pelari melompati celah gedung.</text>
+    <text x="15" y="250" class="accent">SFX: Whoosh udara kencang</text>
+  </g>
+
+  <!-- Panel 5 -->
+  <g transform="translate(420, 410)">
+    <rect width="360" height="280" rx="8" class="panel-bg" />
+    <text x="15" y="30" class="label">PANEL 5: SCENE 5 (20-25s)</text>
+    <line x1="15" y1="45" x2="345" y2="45" class="grid-line" />
+    <ellipse cx="180" cy="130" rx="60" ry="30" fill="#14b8a6" opacity="0.5" />
+    <text x="15" y="210" class="subtitle">Shot: MCU | Angle: Eye Level | Move: 360 Spin</text>
+    <text x="15" y="230" class="subtitle">Action: Sepatu mendarat di podium transparan.</text>
+    <text x="15" y="250" class="accent">VO: 'Run the Future. Adidas.'</text>
+  </g>
+
+  <!-- Panel 6 -->
+  <g transform="translate(790, 410)">
+    <rect width="360" height="280" rx="8" class="panel-bg" />
+    <text x="15" y="30" class="label">PANEL 6: SCENE 6 (25-30s)</text>
+    <line x1="15" y1="45" x2="345" y2="45" class="grid-line" />
+    <rect x="100" y="100" width="160" height="60" rx="5" fill="#eab308" opacity="0.4" />
+    <text x="15" y="210" class="subtitle">Shot: FS | Angle: Eye Level | Move: Static</text>
+    <text x="15" y="230" class="subtitle">Action: Logo Adidas &amp; tagline muncul.</text>
+    <text x="15" y="250" class="accent">SFX: Ambient tail fading out</text>
+  </g>
+
+</svg>
