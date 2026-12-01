@@ -337,6 +337,34 @@ function parseOutput(raw: string) {
   } catch {}
   return { hasil: raw, laporan: '', kendala: [] as string[], files: [] as any[], motivasi: '', inisiatif: '', refleksi_diri: '', target_berikutnya: '', technical_report: null };
 }
+function validateBimaDesignFiles(files: any[]) {
+  const errors: string[] = [];
+  const svg = (files || []).find((file:any) => /\\.svg$/i.test(String(file?.path || '')) && typeof file?.content === 'string');
+  const specFile = (files || []).find((file:any) => /\\.json$/i.test(String(file?.path || '')) && typeof file?.content === 'string');
+  if (!svg || svg.content.length < 1200 || !/<svg\\b/i.test(svg.content) || !/<\\/svg>\\s*$/i.test(svg.content) || !/viewBox=/i.test(svg.content))
+    errors.push('SVG character sheet tidak lengkap atau tidak valid.');
+  if (!specFile) errors.push('JSON spesifikasi karakter tidak diserahkan.');
+  else {
+    try {
+      const spec = JSON.parse(specFile.content);
+      const isObject = (value: unknown) => value !== null && typeof value === 'object' && !Array.isArray(value);
+      const hasMeaningfulValues = (value: Record<string, unknown>) =>
+        Object.values(value).every((item:any) => item !== null && item !== undefined &&
+          (typeof item !== 'string' || item.trim().length > 0) &&
+          (typeof item !== 'object' || Array.isArray(item) || Object.keys(item).length > 0));
+      if (typeof spec.character_name !== 'string' || !spec.character_name.trim()) errors.push('character_name (teks)');
+      if (!isObject(spec.proportions) || Object.keys(spec.proportions).length < 3 || !hasMeaningfulValues(spec.proportions)) errors.push('proportions (object minimal 3 nilai bermakna)');
+      if (!isObject(spec.color_palette) || Object.keys(spec.color_palette).length < 3 || !hasMeaningfulValues(spec.color_palette)) errors.push('color_palette (object minimal 3 warna)');
+      if (!isObject(spec.costume) || Object.keys(spec.costume).length < 2 || !hasMeaningfulValues(spec.costume)) errors.push('costume (object minimal 2 nilai bermakna)');
+      if (!Array.isArray(spec.properties) || !spec.properties.some((item:unknown) => typeof item === 'string' && item.trim())) errors.push('properties (array minimal 1 item teks)');
+      if (!Array.isArray(spec.consistency_rules) || spec.consistency_rules.filter((item:unknown) => typeof item === 'string' && item.trim()).length < 3) errors.push('consistency_rules (array minimal 3 aturan teks)');
+    } catch { errors.push('JSON spesifikasi karakter tidak valid; content harus satu object JSON tanpa markdown fence.'); }
+  }
+  if (svg && ((svg.content.match(/<text\\b/gi) || []).length < 8 ||
+      (svg.content.match(/<(?:path|polygon|polyline|ellipse|circle|rect)\\b/gi) || []).length < 10))
+    errors.push('SVG belum memiliki label dan elemen visual yang cukup.');
+  return errors;
+}
 function buildPlan(raw: string, staff: Employee[], allowRepeat = false) {
   const parsed = parseJson(raw);
   if (!Array.isArray(parsed.tahapan)) throw new Error('Rencana kerja tim tidak memiliki daftar tahapan');
@@ -818,6 +846,35 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     const enrichedPrompt = prompt + freeResearchContext + technicalReportInstructions + sourceFileContract + bimaDesignGuidance;
     const rawOutput = await askGemini(system, enrichedPrompt, emp, useGoogleResearch, t);
     const out = parseOutput(rawOutput);
+    if (characterDesignTask) {
+      const initialBimaErrors = validateBimaDesignFiles(out.files || []);
+      if (initialBimaErrors.length) {
+        const repairPrompt = enrichedPrompt +
+          "\\n\\nPERBAIKAN OTOMATIS BIMA — UPAYA KOREKSI TERBATAS (jangan mulai desain dari nol):" +
+          "\\nOutput sebelumnya gagal validasi pada: " + initialBimaErrors.join('; ') +
+          "\\nPeriksa output sebelumnya dan pertahankan keputusan desain yang sudah benar. Perbaiki HANYA bagian yang kurang." +
+          "\\nKembalikan JSON utama ZORE lengkap dengan files berisi bima_character_sheet.svg dan bima_character_spec.json." +
+          "\\nJSON spesifikasi harus valid dan memiliki character_name, proportions (>=3 nilai non-kosong), color_palette (>=3 warna), costume (>=2 nilai non-kosong), properties (>=1 teks), consistency_rules (>=3 teks)." +
+          "\\nSVG harus editable, valid, minimal 1200 karakter, viewBox, >=8 label text dan >=10 elemen visual. Jangan gunakan markdown fence, placeholder, string kosong, null, atau array kosong." +
+          "\\nJangan mengubah status menjadi completed jika file belum memenuhi semua syarat. Balas hanya satu object JSON valid.";
+        try {
+          const repairRaw = await askGemini(system, repairPrompt, emp, useGoogleResearch, t);
+          const repaired = parseOutput(repairRaw);
+          const repairErrors = validateBimaDesignFiles(repaired.files || []);
+          if (!repairErrors.length) {
+            out.files = repaired.files;
+            out.hasil = repaired.hasil || out.hasil;
+            out.laporan = repaired.laporan || out.laporan;
+            out.kendala = repaired.kendala || out.kendala;
+            out.technical_report = repaired.technical_report || out.technical_report;
+          } else {
+            console.warn('Bima bounded repair did not pass validation:', repairErrors.join('; '));
+          }
+        } catch (repairError) {
+          console.warn('Bima bounded repair request failed:', repairError instanceof Error ? repairError.message : String(repairError));
+        }
+      }
+    }
     if (scriptCreative && out.hasil.trim().length < 1000) {
       const expansionRaw = await askGemini(system, prompt + "\n\nPERBAIKAN WAJIB: Jawaban sebelumnya terlalu pendek dan hanya berupa ringkasan. Tulis ulang FIELD hasil sebagai deliverable lengkap sesuai peran tahap ini. Jangan menyatakan pekerjaan telah dibuat tanpa menampilkan isinya. Pertahankan catatan sumber Google Search yang sudah diterima dan jangan mengarang sumber baru. Ide: tampilkan 5 konsep penuh. Naskah: tampilkan seluruh adegan, timecode, aksi, dialog, audio, transisi, dan penutup. Kritik: tampilkan catatan konkret per adegan. Revisi: tampilkan naskah revisi lengkap. Hasil minimal 1000 karakter. Field laporan tetap ringkas. Balas JSON valid sesuai skema.", emp, useGoogleResearch, t);
       const expanded = parseOutput(expansionRaw);
