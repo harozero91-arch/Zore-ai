@@ -1097,10 +1097,10 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
       /ideasi|ideation|pusat ide|riset.*ide|creative intelligence/i.test(t.title + ' ' + t.instructions);
     if (isFajarIdeation && unresolvedReportIssues === 0) {
       const ideationText = String(out.hasil || '');
-      const numberedIdeas = ideationText.match(/(?:^|\\n)\\s*(?:(?:#{1,4}\\s*)?(?:ide|konsep|alternatif)\\s*(?:ke[- ]?)?\\d+|\\d+[.)]\\s+)[^\\n]{3,}/gim) || [];
+      const numberedIdeas = ideationText.match(/(?:^|\n)\s*(?:(?:#{1,4}\s*)?(?:ide|konsep|alternatif)\s*(?:ke[- ]?)?\d+|\d+[.)]\s+)[^\n]{3,}/gim) || [];
       const hasFiveIdeas = numberedIdeas.length >= 5;
-      const hasFacts = /\\b(fakta|temuan faktual|data terverifikasi)\\b/i.test(ideationText);
-      const hasInspiration = /\\b(inspirasi|arah inspirasi|referensi kreatif)\\b/i.test(ideationText);
+      const hasFacts = /\b(fakta|temuan faktual|data terverifikasi)\b/i.test(ideationText);
+      const hasInspiration = /\b(inspirasi|arah inspirasi|referensi kreatif)\b/i.test(ideationText);
       const hasRecommendation = /rekomendasi utama|konsep terpilih|ide utama/i.test(ideationText);
       const hasActionableBrief = /creative brief|brief kreatif|arah kerja|rencana pengerjaan|panduan untuk spesialis/i.test(ideationText);
       if (hasFiveIdeas && hasFacts && hasInspiration && hasRecommendation && hasActionableBrief) {
