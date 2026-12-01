@@ -617,6 +617,7 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
 
 async function persistSupportingFiles(t:Task,version:number,resultId:string,files:any[]) {
   let total=0;
+  const manifestEntries: Array<{path:string;content_type:string;size_bytes:number;sha256:string}> = [];
   for (const file of files) {
     const relative=String(file.path||'').replace(/\\/g,'/').replace(/^\/+/,'');
     if(!relative||relative.split('/').some((part:string)=>!part||part==='.'||part==='..'))throw new Error('Path file pendukung tidak aman: '+file.path);
