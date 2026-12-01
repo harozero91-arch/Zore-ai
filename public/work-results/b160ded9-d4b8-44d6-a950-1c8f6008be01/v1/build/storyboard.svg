@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1600" width="1200" height="1600">
+  <!-- ZORE AI - STORYBOARD & ENVIRONMENT BLUEPRINT -->
+  <defs>
+    <style>
+      .bg { fill: #0f172a; }
+      .panel-bg { fill: #1e293b; stroke: #38bdf8; stroke-width: 2; rx: 8px; }
+      .title { fill: #f8fafc; font-family: 'Segoe UI', Arial, sans-serif; font-size: 28px; font-weight: bold; }
+      .subtitle { fill: #94a3b8; font-family: 'Segoe UI', Arial, sans-serif; font-size: 14px; }
+      .label { fill: #38bdf8; font-family: 'Segoe UI', Arial, sans-serif; font-size: 16px; font-weight: bold; }
+      .text { fill: #cbd5e1; font-family: 'Segoe UI', Arial, sans-serif; font-size: 13px; }
+      .accent { fill: #f43f5e; }
+      .grid-line { stroke: #334155; stroke-dasharray: 4 4; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="1600" class="bg" />
+
+  <!-- Header -->
+  <text x="60" y="60" class="title">ZORE AI — PRODUCTION STORYBOARD &amp; ENVIRONMENT BLUEPRINT</text>
+  <text x="60" y="90" class="subtitle">Artist: Sinta Maharani | Project: Cyber-Noir Neo-Jakarta Sequence 01 | Target: 3D Blockout &amp; Blender Script</text>
+
+  <!-- PANEL 1 -->
+  <g transform="translate(60, 120)">
+    <rect width="520" height="380" class="panel-bg" />
+    <!-- Mock Content Panel 1 -->
+    <rect x="20" y="20" width="480" height="240" fill="#090d16" rx="4" />
+    <circle cx="120" cy="100" r="30" fill="#f43f5e" opacity="0.8" />
+    <path d="M100 180 L200 180 L250 220 L70 220 Z" fill="#38bdf8" opacity="0.6" />
+    <line x1="20" y1="140" x2="500" y2="140" class="grid-line" />
+    <line x1="260" y1="20" x2="260" y2="260" class="grid-line" />
+    <!-- Metadata -->
+    <text x="20" y="300" class="label">SCENE 01 | SHOT 01: Wide Establishing</text>
+    <text x="20" y="325" class="text">Framing: Extreme Wide | Camera: Crane Down | Lens: 24mm</text>
+    <text x="20" y="350" class="text">Action: Neon rain pouring over Neo-Jakarta alley. Timing: 00:00 - 00:04</text>
+  </g>
+
+  <!-- PANEL 2 -->
+  <g transform="translate(620, 120)">
+    <rect width="520" height="380" class="panel-bg" />
+    <rect x="20" y="20" width="480" height="240" fill="#090d16" rx="4" />
+    <rect x="180" y="60" width="160" height="140" fill="#334155" rx="4" />
+    <circle cx="260" cy="100" r="25" fill="#fbbf24" />
+    <text x="20" y="300" class="label">SCENE 01 | SHOT 02: Medium Close-Up</text>
+    <text x="20" y="325" class="text">Framing: MCU | Camera: Static Eye-Level | Lens: 50mm</text>
+    <text x="20" y="350" class="text">Action: Protagonist checks terminal. Eyeline: Screen left. Timing: 00:04 - 00:08</text>
+  </g>
+
+  <!-- PANEL 3 -->
+  <g transform="translate(60, 530)">
+    <rect width="520" height="380" class="panel-bg" />
+    <rect x="20" y="20" width="480" height="240" fill="#090d16" rx="4" />
+    <path d="M 100 200 Q 260 80 420 200" stroke="#38bdf8" stroke-width="3" fill="none" />
+    <text x="20" y="300" class="label">SCENE 02 | SHOT 03: Over-the-Shoulder</text>
+    <text x="20" y="325" class="text">Framing: OTS | Camera: Handheld Subtle | Lens: 85mm</text>
+    <text x="20" y="350" class="text">Action: Conversation between protagonist and informant. Timing: 00:08 - 00:15</text>
+  </g>
+
+  <!-- PANEL 4 -->
+  <g transform="translate(620, 530)">
+    <rect width="520" height="380" class="panel-bg" />
+    <rect x="20" y="20" width="480" height="240" fill="#090d16" rx="4" />
+    <polygon points="260,60 320,200 200,200" fill="#f43f5e" opacity="0.7" />
+    <text x="20" y="300" class="label">SCENE 02 | SHOT 04: Low Angle Dynamic</text>
+    <text x="20" y="325" class="text">Framing: Low Angle | Camera: Tracking Forward | Lens: 35mm</text>
+    <text x="20" y="350" class="text">Action: Security drone flies overhead. Screen direction: Right to Left. Timing: 00:15 - 00:20</text>
+  </g>
+
+  <!-- PANEL 5 -->
+  <g transform="translate(60, 940)">
+    <rect width="520" height="380" class="panel-bg" />
+    <rect x="20" y="20" width="480" height="240" fill="#090d16" rx="4" />
+    <rect x="100" y="80" width="320" height="100" fill="#1e293b" stroke="#38bdf8" />
+    <text x="20" y="300" class="label">SCENE 03 | SHOT 05: Close-Up Insert</text>
+    <text x="20" y="325" class="text">Framing: CU | Camera: Macro Static | Lens: 100mm</text>
+    <text x="20" y="350" class="text">Action: Encrypted data decryption bar completes 100%. Timing: 00:20 - 00:24</text>
+  </g>
+
+  <!-- PANEL 6 -->
+  <g transform="translate(620, 940)">
+    <rect width="520" height="380" class="panel-bg" />
+    <rect x="20" y="20" width="480" height="240" fill="#090d16" rx="4" />
+    <circle cx="260" cy="140" r="50" fill="#38bdf8" opacity="0.5" />
+    <text x="20" y="300" class="label">SCENE 03 | SHOT 06: Wide Exit / Fade Out</text>
+    <text x="20" y="325" class="text">Framing: Wide | Camera: Pull Back Out | Lens: 28mm</text>
+    <text x="20" y="350" class="text">Action: Protagonist vanishes into crowd. Transition: Fade to Black. Timing: 00:24 - 00:30</text>
+  </g>
+
+  <!-- Footer Note -->
+  <text x="60" y="1370" class="subtitle">Status: READY FOR BLENDER SCRIPT GENERATION (Maya Kusuma) | Strict compliance with ZORE AI guidelines.</text>
+</svg>
