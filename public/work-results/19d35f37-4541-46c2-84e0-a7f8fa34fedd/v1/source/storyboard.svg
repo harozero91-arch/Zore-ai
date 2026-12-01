@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1600" width="1200" height="1600">
+  <!-- ZORE AI - Professional Production Storyboard Blueprint -->
+  <defs>
+    <style>
+      .bg { fill: #121214; }
+      .panel-bg { fill: #1e1e24; stroke: #00d2ff; stroke-width: 2; }
+      .title { fill: #ffffff; font-family: 'Segoe UI', Arial, sans-serif; font-size: 24px; font-weight: bold; }
+      .subtitle { fill: #00d2ff; font-family: 'Segoe UI', Arial, sans-serif; font-size: 14px; }
+      .label { fill: #ffaa00; font-family: 'Segoe UI', Arial, sans-serif; font-size: 14px; font-weight: bold; }
+      .text { fill: #cccccc; font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; }
+      .sketch-line { stroke: #00d2ff; stroke-width: 1.5; fill: none; opacity: 0.8; }
+      .sketch-fill { fill: #2a2a35; stroke: #00d2ff; stroke-width: 1; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="1600" class="bg" />
+  
+  <!-- Header -->
+  <text x="50" y="50" class="title">ZORE AI — PRODUCTION STORYBOARD &amp; SCENE BREAKDOWN</text>
+  <text x="50" y="75" class="subtitle">Project: Autonomous AI Cinematic Pipeline | Artist: Sinta Maharani</text>
+  <line x1="50" y1="90" x2="1150" y2="90" stroke="#333344" stroke-width="2" />
+
+  <!-- PANEL 1 -->
+  <g transform="translate(50, 110)">
+    <rect width="520" height="380" rx="8" class="panel-bg" />
+    <text x="20" y="30" class="label">PANEL 1: SCENE 1 - EXT. INDUSTRIAL LAB - NIGHT</text>
+    <!-- Visual Mockup -->
+    <rect x="40" y="50" width="440" height="220" fill="#181820" stroke="#444455" />
+    <circle cx="120" cy="120" r="30" class="sketch-fill" />
+    <path d="M80,220 L160,160 L240,220 Z" class="sketch-fill" />
+    <rect x="300" y="100" width="120" height="120" class="sketch-fill" />
+    <!-- Metadata -->
+    <text x="20" y="300" class="text"><tspan font-weight="bold" fill="#00d2ff">Framing:</tspan> Wide Shot (WS) | <tspan font-weight="bold" fill="#00d2ff">Camera:</tspan> Static Tripod, Eye-level</text>
+    <text x="20" y="325" class="text"><tspan font-weight="bold" fill="#00d2ff">Action:</tspan> Protikan mendekati gerbang utama laboratorium di tengah hujan rintik.</text>
+    <text x="20" y="350" class="text"><tspan font-weight="bold" fill="#00d2ff">Audio/FX:</tspan> Suara angin malam, tetesan air hujan, dengung generator rendah.</text>
+  </g>
+
+  <!-- PANEL 2 -->
+  <g transform="translate(630, 110)">
+    <rect width="520" height="380" rx="8" class="panel-bg" />
+    <text x="20" y="30" class="label">PANEL 2: SCENE 2 - INT. MAIN TERMINAL - CONTINUOUS</text>
+    <!-- Visual Mockup -->
+    <rect x="40" y="50" width="440" height="220" fill="#181820" stroke="#444455" />
+    <path d="M100,200 Q260,80 420,200" class="sketch-line" />
+    <circle cx="260" cy="140" r="25" class="sketch-fill" />
+    <!-- Metadata -->
+    <text x="20" y="300" class="text"><tspan font-weight="bold" fill="#00d2ff">Framing:</tspan> Medium Close-Up (MCU) | <tspan font-weight="bold" fill="#00d2ff">Camera:</tspan> Tracking Shot mengikuti subjek</text>
+    <text x="20" y="325" class="text"><tspan font-weight="bold" fill="#00d2ff">Action:</tspan> Karakter menatap layar monitor utama yang menampilkan data anomali.</text>
+    <text x="20" y="350" class="text"><tspan font-weight="bold" fill="#00d2ff">Audio/FX:</tspan> Bunyi ketukan keyboard cepat dan alarm peringatan halus.</text>
+  </g>
+
+  <!-- PANEL 3 -->
+  <g transform="translate(50, 520)">
+    <rect width="520" height="380" rx="8" class="panel-bg" />
+    <text x="20" y="30" class="label">PANEL 3: SCENE 3 - INT. SERVER ROOM - NIGHT</text>
+    <!-- Visual Mockup -->
+    <rect x="40" y="50" width="440" height="220" fill="#181820" stroke="#444455" />
+    <rect x="80" y="80" width="60" height="140" class="sketch-fill" />
+    <rect x="180" y="80" width="60" height="140" class="sketch-fill" />
+    <rect x="280" y="80" width="60" height="140" class="sketch-fill" />
+    <!-- Metadata -->
+    <text x="20" y="300" class="text"><tspan font-weight="bold" fill="#00d2ff">Framing:</tspan> Low Angle Shot | <tspan font-weight="bold" fill="#00d2ff">Camera:</tspan> Slow pan vertical ke atas</text>
+    <text x="20" y="325" class="text"><tspan font-weight="bold" fill="#00d2ff">Action:</tspan> Rak server berkedip merah menandakan sistem dalam status darurat.</text>
+    <text x="20" y="350" class="text"><tspan font-weight="bold" fill="#00d2ff">Audio/FX:</tspan> Suara kipas pendingin server berputar kencang.</text>
+  </g>
+
+  <!-- PANEL 4 -->
+  <g transform="translate(630, 520)">
+    <rect width="520" height="380" rx="8" class="panel-bg" />
+    <text x="20" y="30" class="label">PANEL 4: SCENE 4 - EXT. ROOF DECK - NIGHT</text>
+    <!-- Visual Mockup -->
+    <rect x="40" y="50" width="440" height="220" fill="#181820" stroke="#444455" />
+    <line x1="40" y1="200" x2="480" y2="200" class="sketch-line" />
+    <circle cx="350" cy="120" r="40" class="sketch-fill" />
+    <!-- Metadata -->
+    <text x="20" y="300" class="text"><tspan font-weight="bold" fill="#00d2ff">Framing:</tspan> Extreme Wide Shot (EWS) | <tspan font-weight="bold" fill="#00d2ff">Camera:</tspan> Drone aerial shot</text>
+    <text x="20" y="325" class="text"><tspan font-weight="bold" fill="#00d2ff">Action:</tspan> Helipad atap gedung dengan lampu sorot otomatis menyala.</text>
+    <text x="20" y="350" class="text"><tspan font-weight="bold" fill="#00d2ff">Audio/FX:</tspan> Suara angin kencang di ketinggian.</text>
+  </g>
+
+  <!-- PANEL 5 -->
+  <g transform="translate(50, 930)">
+    <rect width="520" height="380" rx="8" class="panel-bg" />
+    <text x="20" y="30" class="label">PANEL 5: SCENE 5 - INT. CONTROL ROOM - NIGHT</text>
+    <!-- Visual Mockup -->
+    <rect x="40" y="50" width="440" height="220" fill="#181820" stroke="#444455" />
+    <polygon points="120,80 200,200 40,200" class="sketch-fill" />
+    <!-- Metadata -->
+    <text x="20" y="300" class="text"><tspan font-weight="bold" fill="#00d2ff">Framing:</tspan> Over-The-Shoulder (OTS) | <tspan font-weight="bold" fill="#00d2ff">Camera:</tspan> Handheld steady</text>
+    <text x="20" y="325" class="text"><tspan font-weight="bold" fill="#00d2ff">Action:</tspan> Karakter menekan tombol override darurat pada konsol.</text>
+    <text x="20" y="350" class="text"><tspan font-weight="bold" fill="#00d2ff">Audio/FX:</tspan> Suara klik tombol mekanis berat dan bunyi sukses.</text>
+  </g>
+
+  <!-- PANEL 6 -->
+  <g transform="translate(630, 930)">
+    <rect width="520" height="380" rx="8" class="panel-bg" />
+    <text x="20" y="30" class="label">PANEL 6: SCENE 6 - INT. CORE VAULT - NIGHT</text>
+    <!-- Visual Mockup -->
+    <rect x="40" y="50" width="440" height="220" fill="#181820" stroke="#444455" />
+    <circle cx="260" cy="160" r="50" class="sketch-fill" />
+    <!-- Metadata -->
+    <text x="20" y="300" class="text"><tspan font-weight="bold" fill="#00d2ff">Framing:</tspan> Close-Up (CU) | <tspan font-weight="bold" fill="#00d2ff">Camera:</tspan> Push in cepat</text>
+    <text x="20" y="325" class="text"><tspan font-weight="bold" fill="#00d2ff">Action:</tspan> Inti energi menyala stabil, transisi menuju hitam (Fade to Black).</text>
+    <text x="20" y="350" class="text"><tspan font-weight="bold" fill="#00d2ff">Audio/FX:</tspan> Nada penutup sinematik, dengung energi mereda.</text>
+  </g>
+
+  <!-- Footer / Continuity Notes -->
+  <g transform="translate(50, 1340)">
+    <rect width="1100" height="210" rx="8" fill="#181820" stroke="#333344" />
+    <text x="25" y="35" class="label" fill="#00d2ff">CONTINUITY &amp; PRODUCTION NOTES FOR MAYA KUSUMA (3D BLENDER TEAM)</text>
+    <text x="25" y="65" class="text">1. Arah screen direction konsisten dari kiri ke kanan pada Scene 1 hingga Scene 3.</text>
+    <text x="25" y="90" class="text">2. Palet warna pencahayaan: High contrast dengan dominasi warna biru dingin (#00d2ff) dan aksen alarm merah (#ff3333).</text>
+    <text x="25" y="115" class="text">3. Skala proporsi karakter diatur konstan 1.8m tinggi standar untuk penyesuaian rig Blender.</text>
+    <text x="25" y="140" class="text">4. Seluruh aset environment pada panel 1-6 dirancang modular untuk mempermudah eksekusi skrip Python Blender.</text>
+    <text x="25" y="165" class="text">5. Status Validasi: Disetujui untuk diteruskan ke tahap spesifikasi environment design dan asset pipeline 3D.</text>
+  </g>
+</svg>
