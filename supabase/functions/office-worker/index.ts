@@ -1007,9 +1007,14 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
       out.laporan = [out.laporan, 'Lampiran lengkap seluruh hasil tahap sebelumnya disertakan tanpa menghilangkan naskah dan kontribusi tiap karyawan.'].filter(Boolean).join(' ');
     }
     if (freeResearch) {
-      const citations = freeResearch.results.map((item, index) => (index + 1) + '. [' + item.title + '](' + item.url + ')').join('\\n');
-      out.hasil += '\\n\\n## SUMBER RISET INTERNET GRATIS\\nKueri: ' + freeResearch.query + '\\n' + citations + '\\nSumber dikumpulkan melalui pencarian web gratis; klaim faktual tetap perlu diverifikasi sebelum dipakai.';
-      out.laporan = [out.laporan, 'Fajar menggunakan pencarian internet gratis dan mencantumkan ' + freeResearch.results.length + ' sumber.'].filter(Boolean).join(' ');
+      const openedSources = freeResearch.results.filter(item => item.verified === true);
+      const citations = openedSources.map((item, index) => (index + 1) + '. [' + item.title + '](' + (item.verified_url || item.url) + ')').join('\\n');
+      out.hasil += '\\n\\n## SUMBER RISET INTERNET GRATIS — URL BERHASIL DIBUKA\\nKueri: ' + freeResearch.query +
+        (citations ? '\\n' + citations : '\\nTidak ada URL hasil pencarian yang berhasil dibuka; hasil pencarian mentah tidak dicantumkan sebagai sumber terverifikasi.') +
+        '\\nPisahkan fakta yang didukung sumber di atas dari inspirasi kreatif; jangan menyajikan inspirasi sebagai fakta.';
+      out.laporan = [out.laporan, openedSources.length
+        ? 'Fajar menggunakan pencarian internet gratis dan memverifikasi ' + openedSources.length + ' URL berhasil dibuka.'
+        : 'Pencarian internet gratis berjalan, tetapi tidak ada URL yang berhasil dibuka; tidak ada sumber yang diklaim terverifikasi.'].filter(Boolean).join(' ');
     } else if (freeResearchError) {
       out.kendala.push('Riset internet tidak berhasil: ' + freeResearchError);
       out.laporan = [out.laporan, 'Riset internet tidak dapat diverifikasi; hasil tidak boleh mengklaim pencarian web berhasil.'].filter(Boolean).join(' ');
@@ -1077,6 +1082,38 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
           steps: [...(Array.isArray(suppliedStageReport.steps) ? suppliedStageReport.steps : []),
             { step: "Validasi source character sheet", result: "SVG dan JSON lolos pemeriksaan struktur dan field wajib.", evidence: [svg.path, specFile.path].join(", ") }],
           handoff: { next_employee: "Maya Kusuma — 3D Modeler (idx 9), lalu Putri Anindya — Visual QA (idx 7)", next_action: "Maya membaca SVG dan JSON yang telah lolos validasi, lalu menyusun skrip Blender Python lengkap untuk membangun mesh karakter, material, kamera, dan turnaround; Putri mengaudit source visual dan konsistensi spesifikasi. Jangan mengklaim model .blend/GLB dibuat sebelum skrip dijalankan di Blender.", warnings: hermesDispatchError ? ["Hermes tidak tersedia; validasi source lokal tetap lulus."] : [] }
+        };
+      }
+    }
+    // Fajar's ideation deliverable is evaluated by its actual content, not by the model's conservative
+    // report labels. This prevents a complete five-concept ideation from being trapped as partial/low
+    // when there are no unresolved quality issues, while still rejecting thin or incomplete output.
+    const isFajarIdeation = emp.idx === 8 && t.stage_order === 0 &&
+      /ideasi|ideation|pusat ide|riset.*ide|creative intelligence/i.test(t.title + ' ' + t.instructions);
+    if (isFajarIdeation && unresolvedReportIssues === 0) {
+      const ideationText = String(out.hasil || '');
+      const numberedIdeas = ideationText.match(/(?:^|\\n)\\s*(?:(?:#{1,4}\\s*)?(?:ide|konsep|alternatif)\\s*(?:ke[- ]?)?\\d+|\\d+[.)]\\s+)[^\\n]{3,}/gim) || [];
+      const hasFiveIdeas = numberedIdeas.length >= 5;
+      const hasFacts = /\\b(fakta|temuan faktual|data terverifikasi)\\b/i.test(ideationText);
+      const hasInspiration = /\\b(inspirasi|arah inspirasi|referensi kreatif)\\b/i.test(ideationText);
+      const hasRecommendation = /rekomendasi utama|konsep terpilih|ide utama/i.test(ideationText);
+      const hasActionableBrief = /creative brief|brief kreatif|arah kerja|rencana pengerjaan|panduan untuk spesialis/i.test(ideationText);
+      if (hasFiveIdeas && hasFacts && hasInspiration && hasRecommendation && hasActionableBrief) {
+        reportStatus = 'completed';
+        reportConfidence = 'medium';
+        out.technical_report = {
+          ...suppliedStageReport,
+          schema_version: 'zore.employee-work-report.v1',
+          status: 'completed',
+          confidence: 'medium',
+          issues: [],
+          steps: [
+            ...(Array.isArray(suppliedStageReport.steps) ? suppliedStageReport.steps : []),
+            { step: 'Validasi kelengkapan ideasi Fajar', result: 'Lima atau lebih konsep, pemisahan fakta/inspirasi, rekomendasi utama, dan arahan kerja ditemukan pada deliverable.', evidence: 'Pemeriksaan konten deterministik; bukan klaim tes produksi.' }
+          ],
+          handoff: suppliedStageReport.handoff && typeof suppliedStageReport.handoff === 'object'
+            ? suppliedStageReport.handoff
+            : { next_employee: 'Spesialis sesuai brief', next_action: 'Gunakan konsep terpilih sebagai arahan kerja; baca fakta, inspirasi, risiko, dan sumber yang berhasil dibuka sebelum membuat deliverable.' }
         };
       }
     }
