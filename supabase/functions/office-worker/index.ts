@@ -849,9 +849,41 @@ Isi JSON harus berupa satu object dengan struktur berikut, jangan mengganti nama
 }
 Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palette minimal 3 warna, costume minimal 2 key, properties minimal 1 item, consistency_rules minimal 3 item. Jangan isi placeholder atau string kosong. SVG harus berupa source vektor editable lengkap (viewBox, label, bentuk karakter nyata), bukan hanya teks. Baca storyboard dari dependensi dan jaga kontinuitas. Cantumkan Putri Anindya sebagai penerima audit berikutnya. Sebelum mengirim, parse ulang JSON dan cocokkan keenam field wajib serta tipe datanya. Balas JSON utama ZORE yang valid dengan files:[{path,content,content_type}].`
       : '';
-    const enrichedPrompt = prompt + freeResearchContext + technicalReportInstructions + sourceFileContract + bimaDesignGuidance;
+    const fajarIdeationGuidance = isFajarIdeationTask(t, emp.idx)
+      ? `\n\nFAJAR IDEATION SKILL — OUTPUT WAJIB: Tulis hasil ideasi lengkap, bukan laporan bahwa pekerjaan sudah dilakukan. Gunakan heading eksplisit: RINGKASAN BRIEF, FAKTA, INSPIRASI, IDE 1 sampai IDE 5 (atau lebih), MATRIKS PERBANDINGAN, REKOMENDASI UTAMA, DUA ALTERNATIF, dan CREATIVE BRIEF UNTUK TIM. Tiap ide wajib memuat premis, visual utama, keunikan, manfaat, risiko, tingkat usaha, relevansi, dan skor dampak/kreativitas/kelayakan 1-10. Fakta brief harus dibedakan dari fakta eksternal yang URL-nya benar-benar berhasil dibuka dan dari hal yang belum diverifikasi. Bila web tidak tersedia, tulis "tidak ada URL eksternal yang berhasil diverifikasi" dan tetap selesaikan ideasi berdasarkan brief/pengetahuan internal dengan label inspirasi. Creative brief harus dapat langsung dipakai penulis, storyboard artist, dan 3D artist: tujuan/pesan, durasi, audiens, mood, palet, urutan visual kunci, aset, batasan, acceptance criteria, dan instruksi handoff. Simpan isi penuh di field hasil; jangan mengembalikan kalimat placeholder seperti "deliverable diserahkan sebagai file sumber".`
+      : "";
+    const enrichedPrompt = prompt + freeResearchContext + technicalReportInstructions + sourceFileContract + bimaDesignGuidance + fajarIdeationGuidance;
     const rawOutput = await askGemini(system, enrichedPrompt, emp, useGoogleResearch, t);
     const out = parseOutput(rawOutput);
+    // One bounded self-repair pass for Fajar: repair incomplete ideation content before the strict completion gate.
+    if (isFajarIdeationTask(t, emp.idx)) {
+      const ideationComplete = (value: string) => {
+        const ideas = value.match(/(?:^|\\n)\\s*(?:(?:#{1,4}\\s*)?(?:ide|konsep|alternatif)\\s*(?:ke[- ]?)?\\d+|\\d+[.)]\\s+)[^\\n]{3,}/gim) || [];
+        return ideas.length >= 5 &&
+          /\\b(fakta|temuan faktual|data terverifikasi)\\b/i.test(value) &&
+          /\\b(inspirasi|arah inspirasi|referensi kreatif)\\b/i.test(value) &&
+          /rekomendasi utama|konsep terpilih|ide utama/i.test(value) &&
+          /creative brief|brief kreatif|arah kerja|panduan untuk spesialis/i.test(value);
+      };
+      if (!ideationComplete(String(out.hasil || ""))) {
+        try {
+          const repairPrompt = enrichedPrompt +
+            "\\n\\nPERBAIKAN WAJIB — HASIL IDEASI SEBELUMNYA BELUM LENGKAP. Pertahankan bagian yang benar, lalu lengkapi semua bagian yang hilang. Jangan mengulang laporan status. Output wajib memuat minimal lima ide bernomor, fakta, inspirasi, rekomendasi utama, dua alternatif, dan creative brief operasional. Tampilkan seluruh isi di field hasil. Output sebelumnya: " +
+            JSON.stringify(out).slice(0, 16000);
+          const repairRaw = await askGemini(system, repairPrompt, emp, useGoogleResearch, t);
+          const repaired = parseOutput(repairRaw);
+          if (String(repaired.hasil || "").length > String(out.hasil || "").length) {
+            out.hasil = repaired.hasil;
+            out.laporan = repaired.laporan || out.laporan;
+            out.kendala = repaired.kendala || out.kendala;
+            out.technical_report = repaired.technical_report || out.technical_report;
+            out.files = repaired.files || out.files;
+          }
+        } catch (repairError) {
+          console.warn("Fajar ideation bounded repair failed:", repairError instanceof Error ? repairError.message : String(repairError));
+        }
+      }
+    }
     if (characterDesignTask) {
       const initialBimaErrors = validateBimaDesignFiles(out.files || []);
       if (initialBimaErrors.length) {
