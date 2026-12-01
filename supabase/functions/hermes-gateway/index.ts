@@ -91,7 +91,10 @@ Deno.serve(async (req) => {
   if (promptSize > 40000) return json({ error: { message: "Prompt exceeds 40,000 characters" } }, 413);
 
   const model = String(payload.model || "gemini-3.8-flash").replace(/^models\//, "");
-  // Groq is intentionally disabled: ZORE uses Gemini only until a real Groq runtime is configured.\n  if (payload.provider === "groq") {\n    return json({ error: { message: "Provider Groq tidak tersedia di ZORE. Gunakan Gemini." }, provider: "gemini", type: "provider_unavailable" }, 400);\n  }\n  if (!/^[a-zA-Z0-9._-]{2,100}$/.test(model)) return json({ error: { message: "Invalid model name" } }, 400);
+  // Groq is intentionally disabled: ZORE uses Gemini only until a real Groq runtime is configured.
+  if (payload.provider === "groq") {
+    return json({ error: { message: "Provider Groq tidak tersedia di ZORE. Gunakan Gemini." }, provider: "gemini", type: "provider_unavailable" }, 400);
+  }\n  if (!/^[a-zA-Z0-9._-]{2,100}$/.test(model)) return json({ error: { message: "Invalid model name" } }, 400);
   const generationConfig = {
     temperature: Math.max(0, Math.min(2, Number(payload.temperature ?? 0.35))),
     maxOutputTokens: Math.max(256, Math.min(8000, Number(payload.max_tokens ?? 4000)))
@@ -99,30 +102,46 @@ Deno.serve(async (req) => {
   let data: any = null;
   let modelUsed = model;
   let lastUpstreamError = "";
-  const models = [...new Set([model, "gemini-3.8-flash", "gemini-3.5-flash-lite"])];
+  let lastUpstreamStatus = 0;
+  // Prefer the current Flash model, then the employee-selected model, then the lite fallback.
+  // Deduplicate so a selected fallback is never called twice in the same pass.
+  const models = [...new Set(["gemini-3.8-flash", model, "gemini-3.5-flash-lite"])];
+  const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   for (const candidate of models) {
-    const response = await fetchUpstream(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": geminiKey },
-      body: JSON.stringify({ systemInstruction: system ? { parts: [{ text: system }] } : undefined, contents, generationConfig }),
-    }, 20000, (error) => {
-      console.error("[hermes] gemini_fetch_failed", { model: candidate, name: error?.name ?? "Error", message: String(error?.message ?? error).slice(0, 300) });
-      lastUpstreamError = `Gemini ${candidate} network/timeout error: ${String(error?.message ?? error).slice(0, 300)}`;
-    });
-    if (!response) continue;
-    if (response.ok) {
-      data = await response.json();
-      modelUsed = candidate;
-      break;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await fetchUpstream(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": geminiKey },
+        body: JSON.stringify({ systemInstruction: system ? { parts: [{ text: system }] } : undefined, contents, generationConfig }),
+      }, 25000, (error) => {
+        console.error("[hermes] gemini_fetch_failed", { model: candidate, attempt: attempt + 1, name: error?.name ?? "Error", message: String(error?.message ?? error).slice(0, 300) });
+        lastUpstreamError = `Gemini ${candidate} network/timeout error: ${String(error?.message ?? error).slice(0, 300)}`;
+        lastUpstreamStatus = 0;
+      });
+      if (!response) {
+        if (attempt === 0) { await wait(900); continue; }
+        break;
+      }
+      if (response.ok) {
+        data = await response.json();
+        modelUsed = candidate;
+        break;
+      }
+      lastUpstreamStatus = response.status;
+      const retryAfter = Math.min(3000, Math.max(0, Number(response.headers.get("retry-after") || 0) * 1000));
+      lastUpstreamError = `Gemini ${candidate} HTTP ${response.status}: ${(await response.text()).slice(0, 500)}`;
+      if (![404, 408, 429, 500, 502, 503, 504].includes(response.status)) {
+        return json({ error: { message: lastUpstreamError, type: "upstream_error" } }, response.status >= 500 ? 502 : response.status);
+      }
+      if (attempt === 0) await wait(Math.max(900, retryAfter));
     }
-    lastUpstreamError = `Gemini ${candidate} HTTP ${response.status}: ${(await response.text()).slice(0, 500)}`;
-    if (![404, 408, 429, 500, 502, 503, 504].includes(response.status)) {
-      return json({ error: { message: lastUpstreamError, type: "upstream_error" } }, response.status >= 500 ? 502 : response.status);
-    }
+    if (data) break;
   }
   if (!data) {
-    const rateLimited = /HTTP 429/.test(lastUpstreamError);
-    return json({ error: { message: "All configured Gemini fallback models failed: " + lastUpstreamError, type: rateLimited ? "rate_limit" : "upstream_error" } }, rateLimited ? 429 : 502, rateLimited ? { "retry-after": "30" } : {});
+    const rateLimited = lastUpstreamStatus === 429;
+    const unavailable = lastUpstreamStatus === 503;
+    const status = rateLimited ? 429 : unavailable ? 503 : 502;
+    return json({ error: { message: "All configured Gemini fallback models failed after bounded retries: " + lastUpstreamError, type: rateLimited ? "rate_limit" : unavailable ? "model_unavailable" : "upstream_error" } }, status, status === 502 ? {} : { "retry-after": rateLimited ? "30" : "15" });
   }
   const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("");
   if (!text) return json({ error: { message: "Gemini returned no text", type: "empty_response" } }, 502);
