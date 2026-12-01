@@ -183,7 +183,7 @@ async function monitorOne(build: any) {
       });
     }
   }
-  return { id: build.id, status, run_id: Number(run.id), progress_percent: progress, failed_steps: failedSteps };
+  return { id: build.id, status, newly_passed: status === 'passed' && !oldTerminal, run_id: Number(run.id), progress_percent: progress, failed_steps: failedSteps };
 }
 
 Deno.serve(async (req: Request) => {
@@ -202,6 +202,19 @@ Deno.serve(async (req: Request) => {
     for (const build of (builds || []).filter((item:any) => item.details?.workflow_type !== 'video-production' && (item.status !== 'passed' || (!item.preview_url && !item.details?.preview_lookup_complete))).slice(0,20)) {
       try { results.push(await monitorOne(build)); }
       catch (err) { results.push({ id: build.id, status: build.status, error: err instanceof Error ? err.message : String(err) }); }
+    }
+    // Immediately wake the office worker when a GitHub build passes.
+    // This releases the next dependent stage without waiting for the separate 5-minute worker cron.
+    if (results.some((item:any) => item.newly_passed === true)) {
+      const workerResponse = await fetch(url + '/functions/v1/office-worker', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-worker-secret': secret },
+        body: '{}',
+        signal: AbortSignal.timeout(120000),
+      });
+      if (!workerResponse.ok) {
+        console.warn('office-worker wake after passed build returned HTTP', workerResponse.status);
+      }
     }
     return reply({ ok: true, checked: results.length, results });
   } catch (error) {
