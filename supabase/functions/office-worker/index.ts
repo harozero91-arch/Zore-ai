@@ -339,9 +339,9 @@ function parseOutput(raw: string) {
 }
 function validateBimaDesignFiles(files: any[]) {
   const errors: string[] = [];
-  const svg = (files || []).find((file:any) => /\\.svg$/i.test(String(file?.path || '')) && typeof file?.content === 'string');
-  const specFile = (files || []).find((file:any) => /\\.json$/i.test(String(file?.path || '')) && typeof file?.content === 'string');
-  if (!svg || svg.content.length < 1200 || !/<svg\\b/i.test(svg.content) || !/<\\/svg>\\s*$/i.test(svg.content) || !/viewBox=/i.test(svg.content))
+  const svg = (files || []).find((file:any) => /\.svg$/i.test(String(file?.path || '')) && typeof file?.content === 'string');
+  const specFile = (files || []).find((file:any) => /\.json$/i.test(String(file?.path || '')) && typeof file?.content === 'string');
+  if (!svg || svg.content.length < 1200 || !/<svg\b/i.test(svg.content) || !/<\/svg>\s*$/i.test(svg.content) || !/viewBox=/i.test(svg.content))
     errors.push('SVG character sheet tidak lengkap atau tidak valid.');
   if (!specFile) errors.push('JSON spesifikasi karakter tidak diserahkan.');
   else {
@@ -360,8 +360,8 @@ function validateBimaDesignFiles(files: any[]) {
       if (!Array.isArray(spec.consistency_rules) || spec.consistency_rules.filter((item:unknown) => typeof item === 'string' && item.trim()).length < 3) errors.push('consistency_rules (array minimal 3 aturan teks)');
     } catch { errors.push('JSON spesifikasi karakter tidak valid; content harus satu object JSON tanpa markdown fence.'); }
   }
-  if (svg && ((svg.content.match(/<text\\b/gi) || []).length < 8 ||
-      (svg.content.match(/<(?:path|polygon|polyline|ellipse|circle|rect)\\b/gi) || []).length < 10))
+  if (svg && ((svg.content.match(/<text\b/gi) || []).length < 8 ||
+      (svg.content.match(/<(?:path|polygon|polyline|ellipse|circle|rect)\b/gi) || []).length < 10))
     errors.push('SVG belum memiliki label dan elemen visual yang cukup.');
   return errors;
 }
@@ -850,13 +850,13 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
       const initialBimaErrors = validateBimaDesignFiles(out.files || []);
       if (initialBimaErrors.length) {
         const repairPrompt = enrichedPrompt +
-          "\\n\\nPERBAIKAN OTOMATIS BIMA — UPAYA KOREKSI TERBATAS (jangan mulai desain dari nol):" +
-          "\\nOutput sebelumnya gagal validasi pada: " + initialBimaErrors.join('; ') +
-          "\\nPeriksa output sebelumnya dan pertahankan keputusan desain yang sudah benar. Perbaiki HANYA bagian yang kurang." +
-          "\\nKembalikan JSON utama ZORE lengkap dengan files berisi bima_character_sheet.svg dan bima_character_spec.json." +
-          "\\nJSON spesifikasi harus valid dan memiliki character_name, proportions (>=3 nilai non-kosong), color_palette (>=3 warna), costume (>=2 nilai non-kosong), properties (>=1 teks), consistency_rules (>=3 teks)." +
-          "\\nSVG harus editable, valid, minimal 1200 karakter, viewBox, >=8 label text dan >=10 elemen visual. Jangan gunakan markdown fence, placeholder, string kosong, null, atau array kosong." +
-          "\\nJangan mengubah status menjadi completed jika file belum memenuhi semua syarat. Balas hanya satu object JSON valid.";
+          "\n\nPERBAIKAN OTOMATIS BIMA — UPAYA KOREKSI TERBATAS (jangan mulai desain dari nol):" +
+          "\nOutput sebelumnya gagal validasi pada: " + initialBimaErrors.join('; ') +
+          "\nPeriksa output sebelumnya dan pertahankan keputusan desain yang sudah benar. Perbaiki HANYA bagian yang kurang." +
+          "\nKembalikan JSON utama ZORE lengkap dengan files berisi bima_character_sheet.svg dan bima_character_spec.json." +
+          "\nJSON spesifikasi harus valid dan memiliki character_name, proportions (>=3 nilai non-kosong), color_palette (>=3 warna), costume (>=2 nilai non-kosong), properties (>=1 teks), consistency_rules (>=3 teks)." +
+          "\nSVG harus editable, valid, minimal 1200 karakter, viewBox, >=8 label text dan >=10 elemen visual. Jangan gunakan markdown fence, placeholder, string kosong, null, atau array kosong." +
+          "\nJangan mengubah status menjadi completed jika file belum memenuhi semua syarat. Balas hanya satu object JSON valid.";
         try {
           const repairRaw = await askGemini(system, repairPrompt, emp, useGoogleResearch, t);
           const repaired = parseOutput(repairRaw);
