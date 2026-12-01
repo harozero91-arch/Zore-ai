@@ -1,9 +1,4 @@
-//
-// Identify Fajar's research/ideation work by employee + task semantics, never by stage_order.
-function isFajarIdeationTask(task: Task, employeeIdx: number) {
-  return employeeIdx === 8 && /(?:fajar|riset|research|ideasi|ideation|pusat ide|creative intelligence|inovasi)/i.test(task.title + ' ' + task.instructions);
-}
- ZORE AI — office-worker: coordinated employee handoff pipeline
+// ZORE AI — office-worker: coordinated employee handoff pipeline
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildRequestSpec, requestSpecFor } from './output-contract.ts';
 import { buildPrimaryProduct } from './final-product.ts';
@@ -18,6 +13,11 @@ type Task = {
   depends_on_task_id: string | null; stage_order: number; handoff_context?: string | null;
 };
 
+
+// Identify Fajar's research/ideation work by employee + task semantics, never by stage_order.
+function isFajarIdeationTask(task: Task, employeeIdx: number) {
+  return employeeIdx === 8 && /(?:fajar|riset|research|ideasi|ideation|pusat ide|creative intelligence|inovasi)/i.test(task.title + ' ' + task.instructions);
+}
 async function askHermesGateway(system: string, prompt: string, employee: Employee | undefined, task: Task) {
   const gateway = 'https://qbeeohgmqoublysswagq.supabase.co/functions/v1/hermes-gateway';
   const rawToken = Array.from(crypto.getRandomValues(new Uint8Array(32))).map((b) => b.toString(16).padStart(2, '0')).join('');
