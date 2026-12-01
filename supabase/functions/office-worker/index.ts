@@ -852,11 +852,12 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
         const repairPrompt = enrichedPrompt +
           "\n\nPERBAIKAN OTOMATIS BIMA — UPAYA KOREKSI TERBATAS (jangan mulai desain dari nol):" +
           "\nOutput sebelumnya gagal validasi pada: " + initialBimaErrors.join('; ') +
-          "\nPeriksa output sebelumnya dan pertahankan keputusan desain yang sudah benar. Perbaiki HANYA bagian yang kurang." +
-          "\nKembalikan JSON utama ZORE lengkap dengan files berisi bima_character_sheet.svg dan bima_character_spec.json." +
-          "\nJSON spesifikasi harus valid dan memiliki character_name, proportions (>=3 nilai non-kosong), color_palette (>=3 warna), costume (>=2 nilai non-kosong), properties (>=1 teks), consistency_rules (>=3 teks)." +
-          "\nSVG harus editable, valid, minimal 1200 karakter, viewBox, >=8 label text dan >=10 elemen visual. Jangan gunakan markdown fence, placeholder, string kosong, null, atau array kosong." +
-          "\nJangan mengubah status menjadi completed jika file belum memenuhi semua syarat. Balas hanya satu object JSON valid.";
+          "\nINI ADALAH OUTPUT ASLI YANG HARUS DIPERTAHANKAN DAN DIPERBAIKI, BUKAN DIABAIKAN: " + JSON.stringify(out.files || []).slice(0, 18000) +
+          "\nBaca isi SVG dan JSON asli di atas. Pertahankan identitas, siluet, warna, kostum, serta keputusan desain yang sudah benar. Perbaiki hanya kekurangan yang disebut validator; jangan membuat karakter berbeda." +
+          "\nKembalikan JSON utama ZORE lengkap dengan tepat dua file wajib: bima_character_sheet.svg dan bima_character_spec.json." +
+          "\nJSON spesifikasi harus valid dan memiliki character_name, proportions (>=3 nilai non-kosong), color_palette (>=3 warna HEX), costume (>=2 nilai non-kosong), properties (>=1 teks), consistency_rules (>=3 teks)." +
+          "\nSVG harus editable dan menggambarkan karakter (bukan panel teks kosong), memiliki viewBox, minimal 1200 karakter, >=8 label text, >=10 elemen visual, serta label tampak depan, profil, 3/4, ekspresi, dan pose kunci." +
+          "\nJangan gunakan markdown fence, placeholder, string kosong, null, atau array kosong. Jangan mengubah status menjadi completed jika file belum memenuhi semua syarat. Balas hanya satu object JSON valid.";
         try {
           const repairRaw = await askGemini(system, repairPrompt, emp, useGoogleResearch, t);
           const repaired = parseOutput(repairRaw);
@@ -1074,7 +1075,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
           schema_version: "zore.employee-work-report.v1", status: "completed", confidence: "medium", issues: [],
           steps: [...(Array.isArray(suppliedStageReport.steps) ? suppliedStageReport.steps : []),
             { step: "Validasi source character sheet", result: "SVG dan JSON lolos pemeriksaan struktur dan field wajib.", evidence: [svg.path, specFile.path].join(", ") }],
-          handoff: { next_employee: "Putri Anindya — Visual QA (idx 7)", next_action: "Audit visual SVG dan cocokkan spesifikasi JSON dengan storyboard.", warnings: hermesDispatchError ? ["Hermes tidak tersedia; validasi source lokal tetap lulus."] : [] }
+          handoff: { next_employee: "Maya Kusuma — 3D Modeler (idx 9), lalu Putri Anindya — Visual QA (idx 7)", next_action: "Maya membaca SVG dan JSON yang telah lolos validasi, lalu menyusun skrip Blender Python lengkap untuk membangun mesh karakter, material, kamera, dan turnaround; Putri mengaudit source visual dan konsistensi spesifikasi. Jangan mengklaim model .blend/GLB dibuat sebelum skrip dijalankan di Blender.", warnings: hermesDispatchError ? ["Hermes tidak tersedia; validasi source lokal tetap lulus."] : [] }
         };
       }
     }
