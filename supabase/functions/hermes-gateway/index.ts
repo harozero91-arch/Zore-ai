@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
       "Hasil eksekusi Hermes (runner sementara):\\n\\n" + output;
     const { error: reportError } = await db.from("office_reports").insert({
       owner_id: grant.owner_id, task_id: grant.task_id, employee_idx: task.employee_idx,
-      kind: "hermes_result", body
+      kind: "technical", body
     });
     if (reportError) return json({ error: { message: "Could not save Hermes result: " + reportError.message } }, 500);
     await db.from("hermes_task_tokens").update({ revoked_at: new Date().toISOString() }).eq("id", grant.id);
