@@ -1079,8 +1079,16 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     let reportStatus = String(suppliedStageReport.status || 'partial').toLowerCase();
     let reportConfidence = String(suppliedStageReport.confidence || 'low').toLowerCase();
     const reportIssues = Array.isArray(suppliedStageReport.issues) ? suppliedStageReport.issues : [];
-    const isInfrastructureIssue = (issue:any) => /hermes|gateway|task token|workflow.*dispatch/i.test(String(issue?.issue || issue?.description || issue || ""));
-    let unresolvedReportIssues = reportIssues.filter((issue:any) => issue && !isInfrastructureIssue(issue) &&
+    const issueText = (issue:any) => String(issue?.issue || issue?.description || issue || "");
+    const isInfrastructureIssue = (issue:any) => /hermes|gateway|task token|workflow.*dispatch/i.test(issueText(issue));
+    // Missing external web access is a documented research limitation, not a defect in the ideation deliverable.
+    // It remains visible in the report; it cannot block completion when the five-idea content gate passes.
+    const isNonBlockingFajarResearchLimitation = (issue:any) =>
+      isFajarIdeationTask(t, emp.idx) &&
+      /(?:web|internet|duckduckgo|pencarian|url|sumber eksternal|akses jaringan|akses internet)/i.test(issueText(issue)) &&
+      /(?:tidak tersedia|gagal|terblokir|belum diverifikasi|tidak berhasil|tidak ada|unavailable|blocked|limited)/i.test(issueText(issue));
+    let unresolvedReportIssues = reportIssues.filter((issue:any) => issue &&
+      !isInfrastructureIssue(issue) && !isNonBlockingFajarResearchLimitation(issue) &&
       !/resolved|fixed|selesai|teratasi/i.test(String(issue.resolution || ""))).length;
 
     // Hermes is an independent reviewer, not a prerequisite for a worker's deliverable.
