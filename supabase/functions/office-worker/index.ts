@@ -926,44 +926,98 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
       }
       if (out.hasil.trim().length < 1000) throw new Error("Creative Room tidak menyerahkan isi deliverable lengkap (hanya ringkasan). Tahap ditahan agar tidak dinyatakan selesai secara palsu.");
     }
-    // One bounded Gemini/Hermes correction when a coding/storyboard deliverable omitted real files.
+    // Recover missing source files with up to two targeted follow-ups.
+    // Keep valid files from the first response and merge corrections by path instead of
+    // replacing the entire deliverable with a possibly incomplete retry.
     const requiresSourceDeliverable = expectsSourceFiles || storyboardSourceTask;
-    const hasUsableSourceFiles = (value: typeof out) =>
-      Array.isArray(value.files) && value.files.length > 0 && value.files.every((file: any) => {
-        const path = typeof file?.path === 'string' ? file.path.trim() : '';
+    const inspectSourceFiles = (value: typeof out) => {
+      const errors: string[] = [];
+      const validFiles: any[] = [];
+      const files = Array.isArray(value.files) ? value.files : [];
+      if (!files.length) errors.push('files[] kosong atau tidak terbaca setelah parsing JSON.');
+      if (files.length > 30) errors.push('Jumlah file melebihi batas 30.');
+      let totalBytes = 0;
+      for (const [index, file] of files.entries()) {
+        const path = typeof file?.path === 'string' ? file.path.trim().replace(/\\\\/g, '/') : '';
         const content = typeof file?.content === 'string' ? file.content : '';
-        const binary = typeof file?.content_base64 === 'string' ? file.content_base64.trim() : '';
-        if (!path || (!content.trim() && binary.length < 40)) return false;
-        if (content.trim()) {
-          if (content.length < 100) return false;
-          if (/\b(?:insert full|paste full|rest of code|code omitted|content omitted|excerpt only|truncated here|placeholder|TODO: add|TODO: implement|lorem ipsum|[.]{3,})\b/i.test(content)) return false;
-          if (/^\s*(?:\[.*(?:omitted|excerpt|truncated|placeholder).{0,80}\]|<\s*!--\s*(?:omitted|placeholder|excerpt))/im.test(content)) return false;
+        const encoded = typeof file?.content_base64 === 'string' ? file.content_base64.replace(/^data:[^,]*;base64,/i, '').replace(/\\s+/g, '') : '';
+        if (!path) { errors.push('File #' + (index + 1) + ' tidak memiliki path.'); continue; }
+        if (path.startsWith('/') || path.split('/').some((part:string) => !part || part === '.' || part === '..')) {
+          errors.push('Path file tidak aman: ' + path); continue;
         }
-        return true;
-      });
-    if (requiresSourceDeliverable && !hasUsableSourceFiles(out)) {
-      const correctionPrompt = [
-        'PERBAIKAN OTOMATIS SATU KALI — FILE SOURCE WAJIB.',
-        'Jawaban sebelumnya tidak menyertakan file source yang nyata. Buat ulang deliverable sekarang.',
-        'Balas JSON valid dengan skema {hasil, laporan, kendala, files:[{path,content,content_type}]} .',
-        'Setiap file wajib memiliki path relatif dan isi penuh pada content (bukan nama file, placeholder, ringkasan, atau tautan).',
-        storyboardSourceTask
-          ? 'Buat storyboard.svg mandiri yang valid, lengkap dengan elemen SVG, viewBox, panel-panel adegan, label, framing, komposisi, karakter/objek, dan catatan gerak. Pastikan content berisi markup SVG lengkap.'
-          : 'Serahkan semua file source code yang diperlukan secara lengkap, termasuk file pendukung yang relevan. Jangan menaruh kode hanya di field hasil.',
-        'Pertahankan hasil penjelasan sebelumnya dan lengkapi bila perlu. Jangan mengaku telah menjalankan atau menguji kode.',
-        'Jangan membuat ZIP kecuali diminta secara eksplisit. Jangan membuat atau mengklaim MP4.',
-        'JANGAN mengembalikan files kosong. Jika memang tidak mampu, jelaskan kendala di laporan dan tetap jangan mengarang file.'
-      ].join('\\n');
-      const correctionRaw = await askGemini(system, correctionPrompt, emp, false, t);
-      const corrected = parseOutput(correctionRaw);
-      if (!hasUsableSourceFiles(corrected)) {
-        throw new Error('File source tidak diserahkan setelah satu kali koreksi otomatis melalui Gemini/Hermes. Tugas ditahan dan tidak ditandai selesai.');
+        if (!content.trim() && encoded.length < 40) { errors.push(path + ': isi file kosong/tidak diserahkan.'); continue; }
+        if (content.trim()) {
+          if (content.length < 100) { errors.push(path + ': isi source terlalu pendek (' + content.length + ' karakter).'); continue; }
+          if (/\\b(?:insert full|paste full|rest of code|code omitted|content omitted|excerpt only|truncated here|placeholder|TODO: add|TODO: implement|lorem ipsum)\\b/i.test(content) ||
+              /^\\s*(?:\\[.*(?:omitted|excerpt|truncated|placeholder).{0,80}\\]|<\\s*!--\\s*(?:omitted|placeholder|excerpt))/im.test(content)) {
+            errors.push(path + ': ditemukan placeholder/potongan, bukan source lengkap.'); continue;
+          }
+        }
+        let bytes = content.trim() ? new TextEncoder().encode(content).length : 0;
+        if (encoded) {
+          try { bytes = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)).length; }
+          catch { errors.push(path + ': content_base64 tidak valid.'); continue; }
+        }
+        if (!bytes || bytes > 512000) { errors.push(path + ': ukuran file kosong atau melebihi 512 KB.'); continue; }
+        totalBytes += bytes;
+        validFiles.push(file);
       }
-      out.files = corrected.files;
-      if (corrected.hasil.trim().length > out.hasil.trim().length) out.hasil = corrected.hasil;
-      if (corrected.laporan) out.laporan = [out.laporan, 'Koreksi otomatis satu kali berhasil menghasilkan file source.', corrected.laporan].filter(Boolean).join(' ');
-      out.kendala = [...out.kendala, ...corrected.kendala];
-      if (corrected.technical_report) out.technical_report = corrected.technical_report;
+      if (totalBytes > 3000000) errors.push('Total source melebihi 3 MB.');
+      return { ok: errors.length === 0 && validFiles.length > 0, errors, validFiles };
+    };
+    if (requiresSourceDeliverable) {
+      let inspection = inspectSourceFiles(out);
+      let lastCorrectionError = '';
+      for (let attempt = 1; !inspection.ok && attempt <= 2; attempt++) {
+        const existingFiles = inspection.validFiles.map((file:any) => ({
+          path: file.path,
+          content: typeof file.content === 'string' ? file.content : undefined,
+          content_base64: typeof file.content_base64 === 'string' ? file.content_base64 : undefined,
+          content_type: file.content_type
+        }));
+        const correctionPrompt = [
+          'PERBAIKAN SOURCE OTOMATIS — PERCOBAAN ' + attempt + ' DARI 2.',
+          'Brief asli dan kontrak file wajib tetap berlaku. Tugas: ' + t.title,
+          'Instruksi pemilik: ' + String(t.instructions || '(tidak ada)'),
+          'Kendala validasi yang masih harus diperbaiki: ' + inspection.errors.join(' | '),
+          'File valid dari jawaban sebelumnya yang wajib dipertahankan dan tidak boleh dihapus: ' + JSON.stringify(existingFiles).slice(0, 14000),
+          'Jawaban sebelumnya (untuk konteks, bukan untuk disalin sebagai pengganti file): ' + JSON.stringify({
+            hasil: String(out.hasil || '').slice(0, 5000),
+            laporan: String(out.laporan || '').slice(0, 1200),
+            technical_report: out.technical_report
+          }).slice(0, 8000),
+          'Kembalikan satu JSON valid dengan skema {hasil,laporan,kendala,technical_report,files:[{path,content,content_type}]}.',
+          'Setiap file wajib memiliki path relatif dan content berupa isi file lengkap dari baris pertama sampai terakhir. Jangan memakai tautan, placeholder, excerpt, pseudocode, atau hanya menaruh kode pada field hasil.',
+          storyboardSourceTask
+            ? 'Serahkan storyboard.svg mandiri dengan markup SVG valid, viewBox, panel-panel, label, framing, komposisi, objek/karakter, dan catatan gerak.'
+            : 'Serahkan semua file source yang diperlukan oleh brief. Jika file sebelumnya sudah valid, kirim ulang file tersebut secara utuh atau pertahankan path yang sama; tambahkan/perbaiki file yang masih hilang.',
+          'Jangan mengaku menjalankan tes/build/render. Jangan membuat ZIP atau MP4 kecuali memang diminta eksplisit.',
+          'Jika tidak mampu, jelaskan file mana yang belum dapat dibuat; jangan mengarang file.'
+        ].join('\\n');
+        try {
+          const correctionRaw = await askGemini(system, correctionPrompt, emp, false, t);
+          const corrected = parseOutput(correctionRaw);
+          const correctedInspection = inspectSourceFiles(corrected);
+          const merged = new Map<string, any>();
+          for (const file of inspection.validFiles) merged.set(String(file.path).replace(/\\\\/g, '/'), file);
+          for (const file of correctedInspection.validFiles) merged.set(String(file.path).replace(/\\\\/g, '/'), file);
+          out.files = Array.from(merged.values());
+          if (String(corrected.hasil || '').trim().length > String(out.hasil || '').trim().length) out.hasil = corrected.hasil;
+          if (corrected.laporan) out.laporan = [out.laporan, corrected.laporan].filter(Boolean).join(' ');
+          out.kendala = [...(out.kendala || []), ...(corrected.kendala || [])];
+          if (corrected.technical_report) out.technical_report = corrected.technical_report;
+          inspection = inspectSourceFiles(out);
+          if (!correctedInspection.ok && !inspection.ok) lastCorrectionError = correctedInspection.errors.join(' | ');
+        } catch (correctionError) {
+          lastCorrectionError = correctionError instanceof Error ? correctionError.message : String(correctionError);
+        }
+      }
+      if (!inspection.ok) {
+        throw new Error('File source belum dapat diserahkan setelah 2 percobaan pemulihan. ' +
+          inspection.errors.join(' ') +
+          (lastCorrectionError ? ' Kendala koreksi terakhir: ' + lastCorrectionError.slice(0, 500) : '') +
+          ' Tugas ditahan dan tidak ditandai selesai.');
+      }
     }
     // If source files are present but the technical report is conservatively marked partial/low,
     // ask Gemini for one evidence-based audit of the actual submitted source before rejecting.
