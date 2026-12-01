@@ -94,7 +94,8 @@ Deno.serve(async (req) => {
   // Groq is intentionally disabled: ZORE uses Gemini only until a real Groq runtime is configured.
   if (payload.provider === "groq") {
     return json({ error: { message: "Provider Groq tidak tersedia di ZORE. Gunakan Gemini." }, provider: "gemini", type: "provider_unavailable" }, 400);
-  }\n  if (!/^[a-zA-Z0-9._-]{2,100}$/.test(model)) return json({ error: { message: "Invalid model name" } }, 400);
+  }
+  if (!/^[a-zA-Z0-9._-]{2,100}$/.test(model)) return json({ error: { message: "Invalid model name" } }, 400);
   const generationConfig = {
     temperature: Math.max(0, Math.min(2, Number(payload.temperature ?? 0.35))),
     maxOutputTokens: Math.max(256, Math.min(8000, Number(payload.max_tokens ?? 4000)))
