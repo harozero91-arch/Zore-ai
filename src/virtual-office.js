@@ -390,6 +390,10 @@ async function loadBlenderEmployeeModels(){
   window.zoreEmployeeAssetReport=results.map((result,index)=>result.status==="fulfilled"
     ? {employee:index+1,status:"loaded",...result.value}
     : {employee:index+1,status:"fallback",error:result.reason?.message||String(result.reason)});
+  window.__zoreEmployeeAssetsReady=true;
+  window.dispatchEvent(new CustomEvent("zore-office-assets-ready",{
+    detail:{loaded,failed:failed.length,animations:animationCount,report:window.zoreEmployeeAssetReport}
+  }));
 }
 function setActorGlbAnimation(actor,action){
   if(!actor.glbAnimations?.length)return;
@@ -403,6 +407,13 @@ function setActorGlbAnimation(actor,action){
 loadBlenderEmployeeModels().catch(error=>{
   const status=document.getElementById("office-live-status");
   if(status)status.textContent="Model GLB gagal dimuat · karakter cadangan aktif";
+  window.zoreEmployeeAssetReport=avatarActors.map((actor,index)=>({
+    employee:index+1,status:"fallback",error:String(error?.message||error)
+  }));
+  window.__zoreEmployeeAssetsReady=true;
+  window.dispatchEvent(new CustomEvent("zore-office-assets-ready",{
+    detail:{loaded:0,failed:12,animations:0,report:window.zoreEmployeeAssetReport,error:String(error?.message||error)}
+  }));
   console.error("Gagal memuat model karakter Blender.",error);
 });
 
