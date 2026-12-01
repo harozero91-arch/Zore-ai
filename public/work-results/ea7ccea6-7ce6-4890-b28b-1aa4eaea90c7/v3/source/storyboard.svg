@@ -1,0 +1,114 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1600" width="1200" height="1600">
+  <defs>
+    <style>
+      .bg { fill: #1a1a1a; }
+      .panel-bg { fill: #2a2a2a; stroke: #4f46e5; stroke-width: 3; }
+      .title { font-family: 'Segoe UI', Arial, sans-serif; font-size: 28px; font-weight: bold; fill: #ffffff; }
+      .subtitle { font-family: 'Segoe UI', Arial, sans-serif; font-size: 14px; fill: #a5b4fc; }
+      .label { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; fill: #e2e8f0; }
+      .bold { font-weight: bold; fill: #818cf8; }
+      .sketch-line { stroke: #cbd5e1; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .sketch-fill { fill: #334155; opacity: 0.7; }
+      .accent { stroke: #f43f5e; stroke-width: 2; fill: none; }
+    </style>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="1600" class="bg" />
+  
+  <!-- Header -->
+  <text x="50" y="60" class="title">ZORE AI - STORYBOARD PRODUCTION BLUEPRINT</text>
+  <text x="50" y="90" class="subtitle">Project: Autonomous Environment & Character Sequence | Artist: Sinta Maharani</text>
+
+  <!-- PANEL 1 -->
+  <g transform="translate(50, 120)">
+    <rect width="520" height="320" rx="8" class="panel-bg" />
+    <text x="20" y="35" class="label bold">SCENE 1 | SHOT 01 | EXT. CYBERPUNK ALLEY - NIGHT</text>
+    <rect x="20" y="50" width="480" height="200" fill="#0f172a" rx="4" />
+    <!-- SVG Sketch representation for Panel 1 -->
+    <path d="M 60 220 L 160 120 L 260 220 Z" class="sketch-fill" />
+    <path d="M 300 240 L 380 140 L 460 240 Z" class="sketch-fill" />
+    <circle cx="260" cy="90" r="25" class="sketch-fill" />
+    <path d="M 260 115 L 260 180 M 240 140 L 280 140 M 240 210 L 260 180 L 280 210" class="sketch-line" />
+    <path d="M 40 180 L 120 180" class="accent" />
+    <text x="20" y="275" class="label"><tspan class="bold">Framing:</tspan> Wide Shot (WS) | <tspan class="bold">Camera:</tspan> Low Angle, Static</text>
+    <text x="20" y="295" class="label"><tspan class="bold">Action:</tspan> Protagonis memasuki lorong basah neon. Menetapkan mood suram.</text>
+  </g>
+
+  <!-- PANEL 2 -->
+  <g transform="translate(630, 120)">
+    <rect width="520" height="320" rx="8" class="panel-bg" />
+    <text x="20" y="35" class="label bold">SCENE 1 | SHOT 02 | CU. CHARACTER FACE</text>
+    <rect x="20" y="50" width="480" height="200" fill="#0f172a" rx="4" />
+    <!-- SVG Sketch representation for Panel 2 -->
+    <ellipse cx="260" cy="150" rx="60" ry="80" class="sketch-fill" />
+    <path d="M 230 140 Q 260 160 290 140" class="sketch-line" />
+    <circle cx="235" cy="130" r="8" class="accent" />
+    <circle cx="285" cy="130" r="8" class="accent" />
+    <text x="20" y="275" class="label"><tspan class="bold">Framing:</tspan> Close Up (CU) | <tspan class="bold">Camera:</tspan> Tracking, Shallow DOF</text>
+    <text x="20" y="295" class="label"><tspan class="bold">Action:</tspan> Ekspresi waspada, mata melirik ke sumber cahaya berkedip.</text>
+  </g>
+
+  <!-- PANEL 3 -->
+  <g transform="translate(50, 480)">
+    <rect width="520" height="320" rx="8" class="panel-bg" />
+    <text x="20" y="35" class="label bold">SCENE 2 | SHOT 01 | INT. CONTROL ROOM - DAWN</text>
+    <rect x="20" y="50" width="480" height="200" fill="#0f172a" rx="4" />
+    <!-- SVG Sketch representation for Panel 3 -->
+    <rect x="100" y="100" width="320" height="120" rx="4" class="sketch-fill" />
+    <line x1="140" y1="140" x2="220" y2="140" class="accent" />
+    <line x1="140" y1="170" x2="300" y2="170" class="sketch-line" />
+    <text x="20" y="275" class="label"><tspan class="bold">Framing:</tspan> Medium Shot (MS) | <tspan class="bold">Camera:</tspan> Pan Right to Left</text>
+    <text x="20" y="295" class="label"><tspan class="bold">Action:</tspan> Monitor utama menyala menampilkan peringatan sistem error.</text>
+  </g>
+
+  <!-- PANEL 4 -->
+  <g transform="translate(630, 480)">
+    <rect width="520" height="320" rx="8" class="panel-bg" />
+    <text x="20" y="35" class="label bold">SCENE 2 | SHOT 02 | OVER THE SHOULDER (OTS)</text>
+    <rect x="20" y="50" width="480" height="200" fill="#0f172a" rx="4" />
+    <!-- SVG Sketch representation for Panel 4 -->
+    <path d="M 40 240 Q 100 150 160 240 Z" class="sketch-fill" />
+    <rect x="220" y="90" width="200" height="130" rx="4" class="sketch-fill" />
+    <path d="M 250 130 L 390 130" class="accent" />
+    <text x="20" y="275" class="label"><tspan class="bold">Framing:</tspan> OTS | <tspan class="bold">Camera:</tspan> Handheld Subtle Shake</text>
+    <text x="20" y="295" class="label"><tspan class="bold">Action:</tspan> Karakter menekan tombol override darurat pada konsol.</text>
+  </g>
+
+  <!-- PANEL 5 -->
+  <g transform="translate(50, 840)">
+    <rect width="520" height="320" rx="8" class="panel-bg" />
+    <text x="20" y="35" class="label bold">SCENE 3 | SHOT 01 | EXT. SKYLINE PLATFORM</text>
+    <rect x="20" y="50" width="480" height="200" fill="#0f172a" rx="4" />
+    <!-- SVG Sketch representation for Panel 5 -->
+    <path d="M 20 200 L 120 100 L 220 200 Z" class="sketch-fill" />
+    <path d="M 260 220 L 360 80 L 460 220 Z" class="sketch-fill" />
+    <line x1="0" y1="220" x2="480" y2="220" class="sketch-line" />
+    <text x="20" y="275" class="label"><tspan class="bold">Framing:</tspan> Extreme Wide Shot (EWS) | <tspan class="bold">Camera:</tspan> Crane Up</text>
+    <text x="20" y="295" class="label"><tspan class="bold">Action:</tspan> Kendaraan terbang melintasi menara pencakar langit.</text>
+  </g>
+
+  <!-- PANEL 6 -->
+  <g transform="translate(630, 840)">
+    <rect width="520" height="320" rx="8" class="panel-bg" />
+    <text x="20" y="35" class="label bold">SCENE 3 | SHOT 02 | MCU. REACTION SHOT</text>
+    <rect x="20" y="50" width="480" height="200" fill="#0f172a" rx="4" />
+    <!-- SVG Sketch representation for Panel 6 -->
+    <path d="M 200 240 L 200 120 L 320 120 L 320 240 Z" class="sketch-fill" />
+    <circle cx="260" cy="100" r="30" class="sketch-fill" />
+    <path d="M 240 180 L 280 180" class="accent" />
+    <text x="20" y="275" class="label"><tspan class="bold">Framing:</tspan> Medium Close Up (MCU) | <tspan class="bold">Camera:</tspan> Push In</text>
+    <text x="20" y="295" class="label"><tspan class="bold">Action:</tspan> Kepuasan terpancar saat transmisi berhasil dikirim.</text>
+  </g>
+
+  <!-- Footer Notes -->
+  <g transform="translate(50, 1200)">
+    <rect width="1100" height="340" rx="8" class="panel-bg" />
+    <text x="30" y="45" class="title" style="font-size: 20px;">TECHNICAL CONTINUITY & PRODUCTION NOTES</text>
+    <text x="30" y="85" class="label">1. <tspan class="bold">Color Grading:</tspan> Dominan kontras tinggi dengan palet teal & orange (neon cyber aesthetic).</text>
+    <text x="30" y="120" class="label">2. <tspan class="bold">Continuity Screen Direction:</tspan> Karakter selalu bergerak dari kiri ke kanan (Stage Left ke Stage Right) kecuali pada adegan konfrontasi Scene 2.</text>
+    <text x="30" y="155" class="label">3. <tspan class="bold">Eyeline Match:</tspan> Konsisten pada ketinggian 1.6m dari permukaan lantai virtual.</text>
+    <text x="30" y="190" class="label">4. <tspan class="bold">Handoff Target:</tspan> Seluruh spesifikasi ini diserahkan kepada Maya Kusuma untuk diterjemahkan ke dalam skrip Python Blender.</text>
+    <text x="30" y="240" class="subtitle">Status: Validated for 3D Blockout & Asset Placement Stage.</text>
+  </g>
+</svg>
