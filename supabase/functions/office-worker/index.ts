@@ -858,10 +858,10 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     // One bounded self-repair pass for Fajar: repair incomplete ideation content before the strict completion gate.
     if (isFajarIdeationTask(t, emp.idx)) {
       const ideationComplete = (value: string) => {
-        const ideas = value.match(/(?:^|\\n)\\s*(?:(?:#{1,4}\\s*)?(?:ide|konsep|alternatif)\\s*(?:ke[- ]?)?\\d+|\\d+[.)]\\s+)[^\\n]{3,}/gim) || [];
+        const ideas = value.match(/(?:^|\n)\s*(?:(?:#{1,4}\s*)?(?:ide|konsep|alternatif)\s*(?:ke[- ]?)?\d+|\d+[.)]\s+)[^\n]{3,}/gim) || [];
         return ideas.length >= 5 &&
-          /\\b(fakta|temuan faktual|data terverifikasi)\\b/i.test(value) &&
-          /\\b(inspirasi|arah inspirasi|referensi kreatif)\\b/i.test(value) &&
+          /\b(fakta|temuan faktual|data terverifikasi)\b/i.test(value) &&
+          /\b(inspirasi|arah inspirasi|referensi kreatif)\b/i.test(value) &&
           /rekomendasi utama|konsep terpilih|ide utama/i.test(value) &&
           /creative brief|brief kreatif|arah kerja|panduan untuk spesialis/i.test(value);
       };
