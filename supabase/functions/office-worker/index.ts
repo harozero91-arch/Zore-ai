@@ -1,4 +1,9 @@
-// ZORE AI — office-worker: coordinated employee handoff pipeline
+//
+// Identify Fajar's research/ideation work by employee + task semantics, never by stage_order.
+function isFajarIdeationTask(task: Task, employeeIdx: number) {
+  return employeeIdx === 8 && /(?:fajar|riset|research|ideasi|ideation|pusat ide|creative intelligence|inovasi)/i.test(task.title + ' ' + task.instructions);
+}
+ ZORE AI — office-worker: coordinated employee handoff pipeline
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildRequestSpec, requestSpecFor } from './output-contract.ts';
 import { buildPrimaryProduct } from './final-product.ts';
@@ -126,7 +131,7 @@ const EMPLOYEE_SKILL_CONTRACTS: Record<number, string> = {
   5: "Environment Designer: layout lingkungan, perspektif, properti, world-building, pencahayaan, atmosfer, palet, dan continuity lokasi; serahkan source SVG/HTML atau skrip.",
   6: "2D Animator & Creative Coder: timing, spacing, keyframe, easing, motion graphics, SVG/Canvas/Web Animations, JavaScript/TypeScript, Python, Blender Python, voice direction, dubbing cue sheets, phoneme/viseme mapping, dan lip-sync specification; hanya menulis generator/skrip.",
   7: "Visual Cleanup & QA: SVG, CSS, cleanup source, color tokens, kontras, tipografi, hierarchy, clipping, overlap, continuity, checklist dan laporan temuan visual.",
-  8: "Research & Creative Intelligence: riset internet gratis, verifikasi sumber/tanggal/kredibilitas, minimal lima alternatif ide, analisis audiens/kompetitor, creative brief, dan reverse engineering referensi visual.",
+  8: "FAJAR — RESEARCH & CREATIVE INTELLIGENCE SKILL: mulai dari brief pemilik; rumuskan pertanyaan riset; cari sumber gratis bila tool pencarian tersedia; buka/verifikasi URL satu per satu dan catat hanya URL yang benar-benar berhasil diakses. Bila pencarian gagal, jangan berhenti: lanjutkan dengan analisis pengetahuan internal dan beri label jelas sebagai hipotesis/inspirasi, bukan fakta. Hasil wajib: (1) ringkasan brief dan audiens; (2) bagian FAKTA yang memisahkan fakta brief, fakta terverifikasi, dan hal yang belum diverifikasi; (3) bagian INSPIRASI; (4) minimal 5 ide berbeda, tiap ide memiliki nama, premis, visual utama, keunikan, manfaat, risiko, effort, relevansi, skor dampak/kreativitas/kelayakan 1-10; (5) matriks perbandingan; (6) 1 rekomendasi utama + 2 alternatif dengan alasan; (7) creative brief operasional untuk penulis/storyboard/3D, termasuk pesan, durasi, mood, palet, shot/aksi kunci, aset, batasan, acceptance criteria, dan handoff. Jangan mengarang sumber, URL, data pasar, atau klaim tren terkini. Untuk pekerjaan iklan Adidas, jangan mengklaim fakta produk/teknologi tanpa sumber; gunakan nama merek hanya sesuai brief. Simpan deliverable lengkap di hasil; files:[] kecuali file memang diminta. Lakukan self-check kelima ide dan semua bagian sebelum status completed. Tetap jalan walau stage_order bukan 0."
   9: "3D Modeler & Technical Artist: modeling, sculpting, topology, retopology, UV, PBR, optimasi mesh, GLB/GLTF, Blender Python untuk source aset; tidak merender.",
   10: "3D Animator & Rigging: rigging, skinning, weight painting, body mechanics, pose, walk/run/idle, facial rig, shape keys, animation curves, Blender Python; tidak merender.",
   11: "Software Engineer & Visual Reverse Engineer: JavaScript, TypeScript, HTML, CSS, React, Three.js, Babylon.js, Supabase, API, debugging, root-cause analysis, refactoring, Git, tests, CI/CD, dan dokumentasi."
@@ -798,7 +803,7 @@ async function processTask(t: Task, workerId: string, staff: Employee[]) {
     const freeResearchRequested = /riset|peneliti|ide kreatif|tren|referensi|kompetitor|inspirasi|research|internet|pasar|audiens/i.test(t.title + ' ' + t.instructions);
     let freeResearch: { query:string; results:Array<{title:string;url:string;snippet:string;verified?:boolean;verified_url?:string;verification_error?:string}> } | null = null;
     let freeResearchError = '';
-    if (emp.idx === 8 && t.stage_order === 0 && freeResearchRequested) {
+    if (isFajarIdeationTask(t, emp.idx) && freeResearchRequested) {
       try {
         freeResearch = await freeWebResearch((t.title + ' ' + t.instructions).slice(0, 350));
       } catch (error) {
@@ -1088,7 +1093,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     // Fajar's ideation deliverable is evaluated by its actual content, not by the model's conservative
     // report labels. This prevents a complete five-concept ideation from being trapped as partial/low
     // when there are no unresolved quality issues, while still rejecting thin or incomplete output.
-    const isFajarIdeation = emp.idx === 8 && t.stage_order === 0 &&
+    const isFajarIdeation = isFajarIdeationTask(t, emp.idx) &&
       /ideasi|ideation|pusat ide|riset.*ide|creative intelligence/i.test(t.title + ' ' + t.instructions);
     if (isFajarIdeation && unresolvedReportIssues === 0) {
       const ideationText = String(out.hasil || '');
@@ -1145,7 +1150,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
         if (out.target_berikutnya) mindUpdate.current_goal = out.target_berikutnya.slice(0, 500);
         // Simpan hasil pusat ide secara otomatis untuk tugas kreatif tahap pertama.
       // Tabel ini menjadi arsip ide yang terhubung langsung ke tugas Fajar.
-      const autoIdeaTask = emp.idx === 8 && t.stage_order === 0 &&
+      const autoIdeaTask = isFajarIdeationTask(t, emp.idx) &&
         /storyboard|animasi|animation|video|film|konten|content|iklan|campaign|branding|desain|design|ilustrasi|illustration|karakter|character|visual|konsep kreatif|creative|reels|tiktok|youtube|produk kreatif/i.test(t.title + ' ' + t.instructions);
       if (autoIdeaTask && String(out.hasil || '').trim().length >= 3) {
         const { data: existingIdea, error: ideaLookupError } = await db.from('office_innovation_ideas')
