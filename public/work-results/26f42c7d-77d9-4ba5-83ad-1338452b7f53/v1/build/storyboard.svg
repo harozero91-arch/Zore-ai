@@ -1,0 +1,111 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920
+1080" width="100%" height="100%" style="background-color: #1a1a1a; font-family: sans-serif;">
+  <!-- Defs / Styles -->
+  <defs>
+    <style>
+      .panel-bg { fill: #2d2d2d; stroke: #4f4f4f; stroke-width: 3; }
+      .header-bg { fill: #0f0f0f; stroke: #333333; stroke-width: 1; }
+      .text-title { fill: #ffffff; font-size: 20px; font-weight: bold; }
+      .text-meta { fill: #aaaaaa; font-size: 14px; }
+      .text-notes { fill: #00ffcc; font-size: 12px; font-family: monospace; }
+      .sketch-line { stroke: #e0e0e0; stroke-width: 2; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+      .accent-line { stroke: #ff5722; stroke-width: 2; stroke-dasharray: 4,4; fill: none; }
+    </style>
+  </defs>
+
+  <!-- Title & Header -->
+  <rect x="0" y="0" width="1920" height="80" fill="#111111" />
+  <text x="40" y="48" class="text-title">ZORE AI — MASTER STORYBOARD BLUEPRINT</text>
+  <text x="1650" y="48" class="text-meta">PROJECT: SATIRICAL SHORT</text>
+
+  <!-- GRID 2x2 PANELS -->
+
+  <!-- PANEL 1 -->
+  <g transform="translate(40, 100)">
+    <rect x="0" y="0" width="900" height="440" class="panel-bg" />
+    <rect x="0" y="0" width="900" height="40" class="header-bg" />
+    <text x="20" y="26" class="text-title">SEQ 01 / SCENE 01 / SHOT 01</text>
+    <text x="650" y="26" class="text-meta">ELS | EYE LEVEL | STATIC</text>
+    
+    <!-- Scene Graphic Content -->
+    <g transform="translate(50, 60)">
+      <rect x="0" y="0" width="800" height="320" fill="#1e1e1e" />
+      <!-- Horizon / Environment -->
+      <line x1="0" y1="240" x2="800" y2="240" stroke="#444" stroke-width="2" />
+      <!-- Building / Office Abstract -->
+      <rect x="100" y="100" width="200" height="140" fill="none" stroke="#666" stroke-width="2" />
+      <rect x="350" y="80" width="350" height="160" fill="none" stroke="#666" stroke-width="2" />
+      <!-- Character Stick / Silhouette -->
+      <circle cx="500" cy="200" r="12" class="sketch-line" />
+      <line x1="500" y1="212" x2="500" y2="238" class="sketch-line" />
+      <!-- Camera Arrow / Note -->
+      <path d="M 400,280 Q 450,260 500,280" class="accent-line" />
+      <text x="20" y="300" class="text-notes">NOTE: Establishing shot kantor dystopia. Suasana suram, pencahayaan dingin.</text>
+    </g>
+  </g>
+
+  <!-- PANEL 2 -->
+  <g transform="translate(980, 100)">
+    <rect x="0" y="0" width="900" height="440" class="panel-bg" />
+    <rect x="0" y="0" width="900" height="40" class="header-bg" />
+    <text x="20" y="26" class="text-title">SEQ 01 / SCENE 01 / SHOT 02</text>
+    <text x="650" y="26" class="text-meta">MCU | LOW ANGLE | PAN</text>
+    
+    <!-- Scene Graphic Content -->
+    <g transform="translate(50, 60)">
+      <rect x="0" y="0" width="800" height="320" fill="#1e1e1e" />
+      <!-- Character Medium -->
+      <circle cx="400" cy="140" r="30" class="sketch-line" />
+      <path d="M 360,220 L 400,170 L 440,220" class="sketch-line" />
+      <line x1="400" y1="170" x2="400" y2="230" class="sketch-line" />
+      <!-- Desk & Monitor -->
+      <rect x="250" y="220" width="300" height="20" fill="#333" />
+      <rect x="370" y="180" width="60" height="40" fill="none" stroke="#888" stroke-width="2" />
+      <!-- Camera Motion -->
+      <path d="M 350,140 L 450,140" class="accent-line" />
+      <text x="20" y="300" class="text-notes">NOTE: Kamera pelan-pelan bergerak mendekat ke arah protagonis.</text>
+    </g>
+  </g>
+
+  <!-- PANEL 3 -->
+  <g transform="translate(40, 580)">
+    <rect x="0" y="0" width="900" height="440" class="panel-bg" />
+    <rect x="0" y="0" width="900" height="40" class="header-bg" />
+    <text x="20" y="26" class="text-title">SEQ 01 / SCENE 02 / SHOT 03</text>
+    <text x="650" y="26" class="text-meta">CU | EYE LEVEL | TILT</text>
+    
+    <!-- Scene Graphic Content -->
+    <g transform="translate(50, 60)">
+      <rect x="0" y="0" width="800" height="320" fill="#1e1e1e" />
+      <!-- Detailed Face / Expression Outline -->
+      <ellipse cx="400" cy="160" rx="60" ry="80" class="sketch-line" />
+      <line x1="370" y1="140" x2="390" y2="140" class="sketch-line" />
+      <line x1="410" y1="140" x2="430" y2="140" class="sketch-line" />
+      <line x1="385" y1="190" x2="415" y2="190" class="sketch-line" />
+      <!-- Screen Reflection Effect -->
+      <path d="M 320,100 Q 400,80 480,100" class="accent-line" />
+      <text x="20" y="300" class="text-notes">NOTE: Close-up ekspresi jenuh. Refleksi hijau monitor di kacamata.</text>
+    </g>
+  </g>
+
+  <!-- PANEL 4 -->
+  <g transform="translate(980, 580)">
+    <rect x="0" y="0" width="900" height="440" class="panel-bg" />
+    <rect x="0" y="0" width="900" height="40" class="header-bg" />
+    <text x="20" y="26" class="text-title">SEQ 01 / SCENE 02 / SHOT 04</text>
+    <text x="650" y="26" class="text-meta">BCU | HIGH ANGLE | ZOOM</text>
+    
+    <!-- Scene Graphic Content -->
+    <g transform="translate(50, 60)">
+      <rect x="0" y="0" width="800" height="320" fill="#1e1e1e" />
+      <!-- Object / Hands on Keyboard -->
+      <rect x="300" y="180" width="200" height="80" fill="none" stroke="#666" stroke-width="2" />
+      <line x1="320" y1="200" x2="480" y2="200" class="sketch-line" />
+      <line x1="320" y1="220" x2="480" y2="220" class="sketch-line" />
+      <!-- Cursor / Red Alert -->
+      <circle cx="400" cy="130" r="20" class="accent-line" />
+      <text x="20" y="300" class="text-notes">NOTE: Extreme Close Up pada tombol enter / notifikasi eror sistem.</text>
+    </g>
+  </g>
+
+</svg>
