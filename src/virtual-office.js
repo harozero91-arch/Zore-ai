@@ -18,7 +18,9 @@ canvas.style.pointerEvents = "auto";
 // Keep mobile rendering sharp without forcing the GPU to draw every pixel
 // of very high-DPR phone screens. Target 1.6 physical pixels per CSS pixel;
 // the render loop can lower this further if the phone starts dropping frames.
-let officeTargetPixelRatio = isMobileOffice ? 1.6 : (window.devicePixelRatio || 1);
+// Prioritize continuous motion on mid-range Android GPUs: render at CSS-pixel
+// resolution first, then increase only after sustained stable frame delivery.
+let officeTargetPixelRatio = isMobileOffice ? 1.0 : (window.devicePixelRatio || 1);
 const getOfficeHardwareScale = () => {
   const dpr = window.devicePixelRatio || 1;
   return isMobileOffice ? Math.max(1, dpr / officeTargetPixelRatio) : 1;
@@ -26,7 +28,7 @@ const getOfficeHardwareScale = () => {
 function adaptOfficeRenderQuality() {
   if (!isMobileOffice || engine.isDisposed) return;
   const fps = engine.getFps();
-  const nextTarget = fps < 22 ? 1.2 : fps < 27 ? 1.4 : 1.6;
+  const nextTarget = fps < 20 ? 0.85 : fps < 25 ? 1.0 : fps > 42 ? 1.15 : 1.0;
   if (Math.abs(nextTarget - officeTargetPixelRatio) < 0.05) return;
   officeTargetPixelRatio = nextTarget;
   engine.setHardwareScalingLevel(getOfficeHardwareScale());
@@ -38,7 +40,7 @@ function adaptOfficeRenderQuality() {
   };
 }
 const engine = new Engine(canvas, true, {
-  antialias: true,
+  antialias: !isMobileOffice,
   preserveDrawingBuffer: false,
   stencil: false,
   powerPreference: "high-performance",
@@ -757,16 +759,21 @@ let lastMobileRenderAt = 0;
 let lastQualityCheckAt = 0;
 let consecutiveRenderErrors = 0;
 let officeRenderFrameCount = 0;
-engine.runRenderLoop(() => {
+let lastSuccessfulRenderAt = performance.now();
+let officeContextLost = false;
+let officeRecoveryAttempts = 0;
+let lastOfficeRecoveryAt = 0;
+const renderOfficeFrame = () => {
   const frameNow = performance.now();
   // A stable 30 FPS cap avoids heat spikes; adaptive resolution below reduces
   // GPU load if a phone cannot sustain it while the camera is moving.
-  if (isMobileOffice && frameNow - lastMobileRenderAt < 1000 / 30) return;
+  if (isMobileOffice && frameNow - lastMobileRenderAt < 1000 / 24) return;
   lastMobileRenderAt = frameNow;
   try {
     scene.render();
     consecutiveRenderErrors = 0;
     officeRenderFrameCount++;
+    lastSuccessfulRenderAt = frameNow;
   } catch (error) {
     consecutiveRenderErrors++;
     window.__zoreOfficeRenderError = String(error?.stack || error);
@@ -784,7 +791,11 @@ engine.runRenderLoop(() => {
   }
   if (isMobileOffice && frameNow - lastQualityCheckAt > 2200) {
     lastQualityCheckAt = frameNow;
-    adaptOfficeRenderQuality();
+    try { adaptOfficeRenderQuality(); }
+    catch (qualityError) {
+      window.__zoreOfficeDiagnostics = { ...(window.__zoreOfficeDiagnostics || {}), qualityAdaptationError: String(qualityError) };
+      console.warn("ZORE adaptive quality adjustment failed:", qualityError);
+    }
   }
   if (firstOfficeFrame) {
     firstOfficeFrame = false;
@@ -803,7 +814,37 @@ engine.runRenderLoop(() => {
     };
     window.dispatchEvent(new CustomEvent("zore-office-render-ready", { detail: { renderer: "Babylon WebGL", employees: avatarActors.length } }));
   }
-});
+};
+engine.runRenderLoop(renderOfficeFrame);
+
+// Watch for a render callback that silently stops after an Android GPU/browser
+// hiccup. Restart only the existing loop; never create a second scene or actors.
+const officeRenderWatchdog = window.setInterval(() => {
+  if (!isMobileOffice || document.hidden || officeContextLost || engine.isDisposed) return;
+  const now = performance.now();
+  if (now - lastSuccessfulRenderAt < 3200 || now - lastOfficeRecoveryAt < 5000) return;
+  lastOfficeRecoveryAt = now;
+  officeRecoveryAttempts++;
+  try {
+    engine.stopRenderLoop(renderOfficeFrame);
+    engine.resize();
+    engine.runRenderLoop(renderOfficeFrame);
+    lastMobileRenderAt = 0;
+    lastSuccessfulRenderAt = now;
+    window.__zoreOfficeDiagnostics = {
+      ...(window.__zoreOfficeDiagnostics || {}),
+      watchdogRecoveryAttempts: officeRecoveryAttempts,
+      watchdogRecoveredAt: new Date().toISOString()
+    };
+    console.warn("ZORE office render loop restarted by mobile watchdog.");
+  } catch (recoveryError) {
+    window.__zoreOfficeDiagnostics = {
+      ...(window.__zoreOfficeDiagnostics || {}),
+      watchdogRecoveryError: String(recoveryError)
+    };
+    console.error("ZORE office watchdog recovery failed:", recoveryError);
+  }
+}, 1400);
 let officeResizeFrame = 0;
 window.addEventListener("resize", () => {
   cancelAnimationFrame(officeResizeFrame);
@@ -822,6 +863,7 @@ window.addEventListener("resize", () => {
 });
 canvas.addEventListener("webglcontextlost", event => {
   event.preventDefault();
+  officeContextLost = true;
   window.__zoreOfficeDiagnostics = { ...(window.__zoreOfficeDiagnostics || {}), renderer: "context-lost", message: "WebGL context hilang; browser kehabisan sumber daya grafis atau driver mereset GPU." };
   const feed = document.getElementById("office-social-feed");
   if (feed) feed.textContent = "Renderer 3D kehilangan WebGL context. Muat ulang halaman untuk memulihkan kantor.";
@@ -829,7 +871,11 @@ canvas.addEventListener("webglcontextlost", event => {
 });
 canvas.addEventListener("webglcontextrestored", () => {
   try {
+    officeContextLost = false;
     engine.resize();
+    engine.stopRenderLoop(renderOfficeFrame);
+    engine.runRenderLoop(renderOfficeFrame);
+    lastSuccessfulRenderAt = performance.now();
     camera.detachControl();
     camera.attachControl(canvas, false);
     const pointerInput = camera.inputs.attached?.pointers;
@@ -853,10 +899,17 @@ document.addEventListener("visibilitychange", () => {
     const pointerInput = camera.inputs.attached?.pointers;
     if (pointerInput) pointerInput.multiTouchPanAndZoom = true;
     lastMobileRenderAt = 0;
+    lastSuccessfulRenderAt = performance.now();
+    engine.stopRenderLoop(renderOfficeFrame);
+    engine.runRenderLoop(renderOfficeFrame);
     window.__zoreOfficeDiagnostics = { ...(window.__zoreOfficeDiagnostics || {}), resumedAfterVisibilityChange: true };
   });
 });
-window.addEventListener("beforeunload", () => { scene.dispose(); engine.dispose(); });
+window.addEventListener("beforeunload", () => {
+  window.clearInterval(officeRenderWatchdog);
+  scene.dispose();
+  engine.dispose();
+});
 
 
 // Live workforce layer: owner-scoped task/employee data from Supabase.
