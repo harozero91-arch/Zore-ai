@@ -44,7 +44,7 @@ if (!topbar || !supabase) {
   panel.setAttribute("aria-label", "Struktur organisasi karyawan ZORE AI");
   panel.innerHTML = `
     <div class="zore-org-head"><h2>Struktur Karyawan ZORE AI</h2><button type="button" aria-label="Tutup struktur">×</button></div>
-    <p class="zore-org-note">Bagan operasional 12 karyawan. Pilih nama untuk melihat jabatan, tugas aktif, dan detail peran. Tampilan ini berada di atas kantor 3D dan tidak mengganti scene.</p>
+    <p class="zore-org-note">Roster tetap 12 profil; bagan ini hanya menampilkan 11 personel dalam susunan pekerjaan. Profil yang dikecualikan tetap tersimpan sebagai karyawan.</p>
     <div class="zore-org-tree" aria-live="polite">Memuat struktur karyawan…</div>
     <div class="zore-org-detail" hidden></div>`;
   document.body.append(panel);
