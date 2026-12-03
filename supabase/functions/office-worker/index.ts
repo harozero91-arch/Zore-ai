@@ -1024,7 +1024,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     const currentTechnical = out.technical_report && typeof out.technical_report === 'object' ? out.technical_report : {};
     const currentIssues = Array.isArray(currentTechnical.issues) ? currentTechnical.issues : [];
     const currentUnresolved = currentIssues.filter((issue:any) => issue && !/resolved|fixed|selesai|teratasi/i.test(String(issue.resolution || ''))).length;
-    if (requiresSourceDeliverable && hasUsableSourceFiles(out) &&
+    if (requiresSourceDeliverable && inspectSourceFiles(out).ok &&
         (String(currentTechnical.status || 'partial').toLowerCase() !== 'completed' ||
          String(currentTechnical.confidence || 'low').toLowerCase() === 'low' || currentUnresolved > 0)) {
       const auditPayload = {
