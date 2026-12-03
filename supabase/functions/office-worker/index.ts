@@ -3,6 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { buildRequestSpec, requestSpecFor } from './output-contract.ts';
 import { buildPrimaryProduct } from './final-product.ts';
 import { cinematicPresetInstruction } from './production-presets.ts';
+import { applyEvidenceBasedConfidenceGate } from './confidence-gate.ts';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 const MODEL = 'gemini-3.8-flash';
@@ -1026,6 +1027,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     const currentTechnical = out.technical_report && typeof out.technical_report === 'object' ? out.technical_report : {};
     const currentIssues = Array.isArray(currentTechnical.issues) ? currentTechnical.issues : [];
     const currentUnresolved = currentIssues.filter((issue:any) => issue && !/resolved|fixed|selesai|teratasi/i.test(String(issue.resolution || ''))).length;
+    let auditReportReceived = false;
     if (requiresSourceDeliverable && inspectSourceFiles(out).ok &&
         (String(currentTechnical.status || 'partial').toLowerCase() !== 'completed' ||
          String(currentTechnical.confidence || 'low').toLowerCase() === 'low' || currentUnresolved > 0)) {
@@ -1048,7 +1050,10 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
         const auditRaw = await askGemini(system, auditPrompt, emp, false, t);
         const auditParsed = parseJson(auditRaw);
         const revisedReport = auditParsed?.technical_report ?? auditParsed?.technicalReport ?? auditParsed?.report;
-        if (revisedReport && typeof revisedReport === 'object') out.technical_report = revisedReport;
+        if (revisedReport && typeof revisedReport === 'object') {
+          out.technical_report = revisedReport;
+          auditReportReceived = true;
+        }
       } catch (auditError) {
         console.error('Technical report evidence audit failed:', auditError);
       }
@@ -1218,6 +1223,31 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
         };
       }
     }
+    const confidenceGate = applyEvidenceBasedConfidenceGate({
+      requiresSourceDeliverable,
+      sourceFilesValid: requiresSourceDeliverable ? inspectSourceFiles(out).ok : false,
+      auditReportReceived,
+      reportStatus,
+      confidence: reportConfidence,
+      unresolvedIssues: unresolvedReportIssues,
+      steps: Array.isArray(suppliedStageReport.steps) ? suppliedStageReport.steps : [],
+      sourcePaths: (out.files || []).map((file:any) => String(file.path || ""))
+    });
+    if (confidenceGate.promoted) {
+      reportConfidence = confidenceGate.confidence;
+      out.technical_report = {
+        ...suppliedStageReport,
+        confidence: reportConfidence,
+        steps: [
+          ...(Array.isArray(suppliedStageReport.steps) ? suppliedStageReport.steps : []),
+          {
+            step: "Penetapan confidence berbasis bukti source",
+            result: "Confidence dinaikkan hanya ke medium setelah source lolos validasi, audit menyatakan completed, tidak ada isu terbuka, dan bukti audit menunjuk file yang diserahkan.",
+            evidence: (out.files || []).map((file:any) => String(file.path || "")).filter(Boolean).join(", ")
+          }
+        ]
+      };
+    }
     if (reportStatus !== 'completed' || reportConfidence === 'low' || unresolvedReportIssues > 0) {
       const unresolvedIssueDetails = reportIssues
         .filter((issue:any) => issue && !isInfrastructureIssue(issue) && !isNonBlockingFajarResearchLimitation(issue) &&
@@ -1230,6 +1260,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
       throw new Error('Tahap belum memenuhi syarat selesai: status laporan=' + reportStatus + ', confidence=' + reportConfidence +
         ', isu kualitas belum terselesaikan=' + unresolvedReportIssues +
         (unresolvedIssueDetails ? '. Detail isu: ' + unresolvedIssueDetails : '') +
+        (reportConfidence === 'low' ? '. Alasan confidence rendah: ' + confidenceGate.reason + '.' : '') +
         (hermesDispatchError ? '. Hermes tidak tersedia; dicatat sebagai peringatan terpisah.' : '') +
         '. Hasil ditahan untuk revisi dan tidak ditandai selesai.');
     }
