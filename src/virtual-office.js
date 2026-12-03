@@ -10,21 +10,47 @@ import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 
 const canvas = document.getElementById("zore-office-canvas");
 const isMobileOffice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || Math.min(window.innerWidth, window.innerHeight) < 700;
-// Keep the existing 3D scene, but reduce GPU pressure on mobile devices.
-const engine = new Engine(canvas, !isMobileOffice, { antialias: !isMobileOffice, preserveDrawingBuffer: false, stencil: false, powerPreference: "high-performance" });
-if (isMobileOffice) engine.setHardwareScalingLevel(Math.max(1.5, Math.min(2.25, (window.devicePixelRatio || 1) / 1.35)));
+if (!canvas) throw new Error("ZORE office canvas tidak ditemukan.");
+canvas.tabIndex = 0;
+canvas.style.touchAction = "none";
+canvas.style.pointerEvents = "auto";
+
+// Render at the device pixel ratio on mobile. The previous 1.5–2.25 hardware
+// scaling level reduced the backing canvas to a fraction of the screen size,
+// which made every character and desk visibly soft/pixelated.
+const getOfficeHardwareScale = () => {
+  const dpr = window.devicePixelRatio || 1;
+  return isMobileOffice && dpr >= 2.5 ? 1.15 : 1;
+};
+const engine = new Engine(canvas, true, {
+  antialias: true,
+  preserveDrawingBuffer: false,
+  stencil: false,
+  powerPreference: "high-performance",
+  adaptToDeviceRatio: true
+}, true);
+engine.setHardwareScalingLevel(getOfficeHardwareScale());
 const scene = new Scene(engine);
 scene.clearColor = new Color4(0.018, 0.035, 0.06, 1);
 
 const camera = new ArcRotateCamera("ZORE-Isometric", -Math.PI / 4, 1.08, 42, new Vector3(0, 0, 1), scene);
-// On touch devices, prevent browser gestures from competing with camera orbit/pan.
-camera.attachControl(canvas, !isMobileOffice);
-camera.inertia = 0.72;
-scene.skipPointerMovePicking = true;
+// Keep Babylon's native pointer input on the actual canvas. One finger orbits;
+// two fingers pinch to zoom and pan. Browser page gestures stay disabled only
+// inside the canvas; the HTML controls remain independently tappable.
+camera.attachControl(canvas, false);
+camera.inertia = 0.82;
 camera.lowerRadiusLimit = 19;
 camera.upperRadiusLimit = 65;
-camera.wheelPrecision = 38;
-camera.panningSensibility = 85;
+camera.lowerBetaLimit = 0.32;
+camera.upperBetaLimit = 1.48;
+camera.wheelPrecision = 42;
+camera.panningSensibility = 72;
+const officePointerInput = camera.inputs.attached?.pointers;
+if (officePointerInput) {
+  officePointerInput.buttons = [0, 1, 2];
+  officePointerInput.multiTouchPanAndZoom = true;
+}
+scene.skipPointerMovePicking = true;
 
 new HemisphericLight("ambient", new Vector3(0, 1, 0), scene).intensity = 0.85;
 const key = new DirectionalLight("key", new Vector3(-0.5, -1, -1), scene);
@@ -727,12 +753,36 @@ engine.runRenderLoop(() => {
   if (firstOfficeFrame) {
     firstOfficeFrame = false;
     window.__zoreOffice3DReady = true;
+    window.__zoreOfficeDiagnostics = {
+      ...(window.__zoreOfficeDiagnostics || {}),
+      renderer: "Babylon WebGL 3D",
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      devicePixelRatio: window.devicePixelRatio || 1,
+      hardwareScalingLevel: engine.getHardwareScalingLevel(),
+      renderSize: { width: engine.getRenderWidth(), height: engine.getRenderHeight() },
+      antialias: true,
+      cameraInputAttached: Boolean(camera.inputs.attached?.pointers),
+      multiTouchPanAndZoom: Boolean(camera.inputs.attached?.pointers?.multiTouchPanAndZoom),
+      employees: avatarActors.length
+    };
     window.dispatchEvent(new CustomEvent("zore-office-render-ready", { detail: { renderer: "Babylon WebGL", employees: avatarActors.length } }));
   }
 });
+let officeResizeFrame = 0;
 window.addEventListener("resize", () => {
-  engine.resize();
-  if (isMobileOffice) engine.setHardwareScalingLevel(Math.max(1.5, Math.min(2.25, (window.devicePixelRatio || 1) / 1.35)));
+  cancelAnimationFrame(officeResizeFrame);
+  officeResizeFrame = requestAnimationFrame(() => {
+    engine.setHardwareScalingLevel(getOfficeHardwareScale());
+    engine.resize();
+    window.__zoreOfficeDiagnostics = {
+      ...(window.__zoreOfficeDiagnostics || {}),
+      viewport: { width: window.innerWidth, height: window.innerHeight },
+      devicePixelRatio: window.devicePixelRatio || 1,
+      hardwareScalingLevel: engine.getHardwareScalingLevel(),
+      renderSize: { width: engine.getRenderWidth(), height: engine.getRenderHeight() },
+      cameraInputAttached: Boolean(camera.inputs.attached?.pointers)
+    };
+  });
 });
 canvas.addEventListener("webglcontextlost", event => {
   event.preventDefault();
