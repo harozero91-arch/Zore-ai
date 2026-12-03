@@ -15,13 +15,28 @@ canvas.tabIndex = 0;
 canvas.style.touchAction = "none";
 canvas.style.pointerEvents = "auto";
 
-// Render at the device pixel ratio on mobile. The previous 1.5–2.25 hardware
-// scaling level reduced the backing canvas to a fraction of the screen size,
-// which made every character and desk visibly soft/pixelated.
+// Keep mobile rendering sharp without forcing the GPU to draw every pixel
+// of very high-DPR phone screens. Target 1.6 physical pixels per CSS pixel;
+// the render loop can lower this further if the phone starts dropping frames.
+let officeTargetPixelRatio = isMobileOffice ? 1.6 : (window.devicePixelRatio || 1);
 const getOfficeHardwareScale = () => {
   const dpr = window.devicePixelRatio || 1;
-  return isMobileOffice && dpr >= 2.5 ? 1.15 : 1;
+  return isMobileOffice ? Math.max(1, dpr / officeTargetPixelRatio) : 1;
 };
+function adaptOfficeRenderQuality() {
+  if (!isMobileOffice || engine.isDisposed) return;
+  const fps = engine.getFps();
+  const nextTarget = fps < 22 ? 1.2 : fps < 27 ? 1.4 : 1.6;
+  if (Math.abs(nextTarget - officeTargetPixelRatio) < 0.05) return;
+  officeTargetPixelRatio = nextTarget;
+  engine.setHardwareScalingLevel(getOfficeHardwareScale());
+  engine.resize();
+  window.__zoreOfficeDiagnostics = {
+    ...(window.__zoreOfficeDiagnostics || {}),
+    adaptiveTargetPixelRatio: officeTargetPixelRatio,
+    adaptiveFps: Math.round(fps)
+  };
+}
 const engine = new Engine(canvas, true, {
   antialias: true,
   preserveDrawingBuffer: false,
@@ -739,16 +754,37 @@ scene.skipPointerMovePicking = true;
 window.__zoreOffice3DReady = false;
 let firstOfficeFrame = true;
 let lastMobileRenderAt = 0;
+let lastQualityCheckAt = 0;
+let consecutiveRenderErrors = 0;
+let officeRenderFrameCount = 0;
 engine.runRenderLoop(() => {
-  // Cap Android rendering at 30 FPS to reduce heat and WebGL context loss.
   const frameNow = performance.now();
+  // A stable 30 FPS cap avoids heat spikes; adaptive resolution below reduces
+  // GPU load if a phone cannot sustain it while the camera is moving.
   if (isMobileOffice && frameNow - lastMobileRenderAt < 1000 / 30) return;
   lastMobileRenderAt = frameNow;
   try {
     scene.render();
+    consecutiveRenderErrors = 0;
+    officeRenderFrameCount++;
   } catch (error) {
+    consecutiveRenderErrors++;
     window.__zoreOfficeRenderError = String(error?.stack || error);
     console.error("ZORE office render frame failed:", error);
+    if (consecutiveRenderErrors >= 3) {
+      try {
+        engine.resize();
+        camera.detachControl();
+        camera.attachControl(canvas, false);
+        consecutiveRenderErrors = 0;
+      } catch (recoveryError) {
+        console.error("ZORE office render recovery failed:", recoveryError);
+      }
+    }
+  }
+  if (isMobileOffice && frameNow - lastQualityCheckAt > 2200) {
+    lastQualityCheckAt = frameNow;
+    adaptOfficeRenderQuality();
   }
   if (firstOfficeFrame) {
     firstOfficeFrame = false;
@@ -792,9 +828,33 @@ canvas.addEventListener("webglcontextlost", event => {
   console.error("ZORE office WebGL context lost.");
 });
 canvas.addEventListener("webglcontextrestored", () => {
-  engine.resize();
-  window.__zoreOfficeDiagnostics = { ...(window.__zoreOfficeDiagnostics || {}), renderer: "Babylon WebGL 3D", contextRestored: true };
-  console.info("ZORE office WebGL context restored.");
+  try {
+    engine.resize();
+    camera.detachControl();
+    camera.attachControl(canvas, false);
+    const pointerInput = camera.inputs.attached?.pointers;
+    if (pointerInput) pointerInput.multiTouchPanAndZoom = true;
+    window.__zoreOfficeDiagnostics = { ...(window.__zoreOfficeDiagnostics || {}), renderer: "Babylon WebGL 3D", contextRestored: true, cameraInputReattached: true };
+    console.info("ZORE office WebGL context restored.");
+  } catch (error) {
+    window.__zoreOfficeDiagnostics = { ...(window.__zoreOfficeDiagnostics || {}), renderer: "context-restore-error", message: String(error) };
+    console.error("ZORE office context restore failed:", error);
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  // Android browsers may suspend WebGL while switching tabs or locking the
+  // screen. Resize and reattach input when the page becomes visible again.
+  requestAnimationFrame(() => {
+    if (engine.isDisposed) return;
+    engine.resize();
+    camera.detachControl();
+    camera.attachControl(canvas, false);
+    const pointerInput = camera.inputs.attached?.pointers;
+    if (pointerInput) pointerInput.multiTouchPanAndZoom = true;
+    lastMobileRenderAt = 0;
+    window.__zoreOfficeDiagnostics = { ...(window.__zoreOfficeDiagnostics || {}), resumedAfterVisibilityChange: true };
+  });
 });
 window.addEventListener("beforeunload", () => { scene.dispose(); engine.dispose(); });
 
