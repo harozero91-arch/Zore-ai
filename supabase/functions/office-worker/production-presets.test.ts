@@ -21,3 +21,12 @@ Deno.test("Cinematic guidance is not injected into unrelated non-3D tasks", () =
   if (isBlender3DProduction(task)) throw new Error("Non-3D task incorrectly detected");
   if (cinematicPresetInstruction(task) !== "") throw new Error("Unexpected preset prompt");
 });
+
+Deno.test("Character acting standards are required in 3D animation guidance", () => {
+  const prompt = cinematicPresetInstruction({title:"Animasi karakter 3D",instructions:"Buat adegan dengan Blender"});
+  for (const requirement of ["facial rig", "kedipan alami", "eye tracking", "lip-sync", "character acting", "Kamera sinematik", "Lighting per shot", "QA wajib"]) {
+    if (!prompt.toLowerCase().includes(requirement.toLowerCase())) {
+      throw new Error("Missing animation skill requirement: " + requirement);
+    }
+  }
+});

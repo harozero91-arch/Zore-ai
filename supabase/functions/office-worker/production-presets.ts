@@ -42,5 +42,17 @@ export function cinematicPresetInstruction(task: { title?: string; instructions?
     "- Tetapkan PNG sequence sebagai master output. Jika brief meminta MP4, sertakan petunjuk encoding H.264 untuk dijalankan pemilik secara eksternal setelah render. ZORE tidak menjalankan Blender, render, FFmpeg, encoding, atau workflow video.\n" +
     "- Semua script harus membaca production-config.json atau memakai nilai yang sama secara konsisten.\n" +
     "- Jangan mengklaim file .blend, PNG, atau MP4 telah dibuat. Serahkan source lengkap, konfigurasi, dependensi, dan instruksi menjalankan secara eksternal.\n" +
-    "- Laporkan versi Blender target dan fitur yang memerlukan penyesuaian versi.";
+    "- Laporkan versi Blender target dan fitur yang memerlukan penyesuaian versi.\n" +
+    "\nSTANDAR CHARACTER ACTING — WAJIB UNTUK ANIMASI KARAKTER:\n" +
+    "- Rancang facial rig yang dapat dianimasikan: alis, kelopak mata atas/bawah, bola mata/pupil, pipi, rahang, dan bentuk mulut. Jika full facial rig tidak realistis, jelaskan batasannya dan buat alternatif yang benar-benar berfungsi.\n" +
+    "- Buat ekspresi yang punya tujuan cerita: netral, senang, sedih, terkejut, khawatir, fokus. Transisi ekspresi harus bertahap, tidak meloncat atau mengubah identitas wajah.\n" +
+    "- Animasi mata wajib: kedipan alami dengan interval bervariasi, arah pandangan/eye tracking ke objek atau lawan bicara, gerak pupil yang halus, serta jeda pandangan yang masuk akal. Hindari kedipan serempak yang mekanis.\n" +
+    "- Jika ada dialog, buat lip-sync berdasarkan timing fonem/suku kata dan buka-tutup rahang; jika tidak ada dialog, jangan membuat gerakan mulut acak.\n" +
+    "- Buat character acting seluruh tubuh: gerak kepala, bahu, torso, tangan, jari, perpindahan berat badan, anticipation, follow-through, overlap, dan idle micro-motion. Setiap gestur harus punya motivasi adegan.\n" +
+    "- Kamera sinematik harus direncanakan per shot: shot size, angle, focal length, komposisi, gerak kamera, fokus, durasi, serta alasan dramatis. Gunakan close-up saat emosi perlu terbaca; jangan menggerakkan kamera tanpa tujuan.\n" +
+    "- Lighting per shot minimal memiliki key/fill/rim atau setup setara yang masuk akal, arah cahaya konsisten, pemisahan karakter dari latar, bayangan yang terbaca, dan color mood sesuai emosi. Hindari pencahayaan datar atau overexposed.\n" +
+    "- Susun animation beat sheet per shot: aksi, emosi awal/akhir, arah mata, ekspresi, gestur, kamera, lighting, dan timing frame. Jangan hanya memberi satu aksi umum untuk seluruh durasi.\n" +
+    "- QA wajib memeriksa pada frame sampel dan rentang gerak: kedipan benar-benar berubah, mata mengikuti target, ekspresi terbaca, mulut sinkron jika dialog ada, tubuh tidak kaku, kamera dan cahaya mendukung adegan, serta tidak ada clipping/deformasi rig.\n" +
+    "- Jangan mengklaim fitur sudah dianimasikan hanya karena rig atau nama kontrol dibuat. Sertakan keyframe/driver/script yang menggerakkan fitur dan pemeriksaan konkret pada timeline.\n" +
+    "- Serahkan kode Blender lengkap yang membuat rig/animasi/kamera/lampu, daftar shot dan frame range, serta laporan QA per kriteria.";
 }
