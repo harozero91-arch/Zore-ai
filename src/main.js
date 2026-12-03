@@ -548,8 +548,10 @@ function bindInnovationLab(){
 function renderWorkspace(){
   app.innerHTML=`<header class="topbar"><div><span class="eyebrow">WORKSPACE</span><h1>ZORE <span>AI</span></h1><p>Ruang kerja dan manajemen AI</p></div><div class="top-actions"><span class="signed-in">${esc(currentUser.email||"Pemilik")}</span><button id="signout" class="secondary">Keluar</button></div></header><nav class="quick-nav" aria-label="Navigasi cepat"><a href="#home">Ringkasan</a><a href="#zore-office-mount">Kantor 3D</a><a href="#organization">Karyawan</a><a href="#task-panel">Buat tugas</a><a href="#work-monitor">Pantau tugas</a><a href="#innovation-lab">Inovasi</a></nav><main id="home"><section class="office-intro"><span>DASHBOARD ZORE AI</span><h2>Semua pekerjaan dalam satu tempat</h2><p>Buat tugas, pantau proses karyawan, periksa hasil, dan gunakan alat bantu dari menu cepat.</p><div class="quick-actions"><a href="#task-panel">＋ Buat tugas</a><a href="#work-monitor">▤ Pantau pekerjaan</a></div></section><section class="quick-task-helper"><div><strong>Mulai lebih cepat</strong><span>Pilih jenis pekerjaan untuk mengisi contoh instruksi.</span></div><div class="quick-task-buttons"><button type="button" data-task-preset="video">Video / animasi</button><button type="button" data-task-preset="website">Website / desain</button><button type="button" data-task-preset="research">Riset / dokumen</button><button type="button" data-task-preset="marketing">Konten / pemasaran</button></div></section><section class="dashboard-launchers" aria-label="Akses cepat"><a class="launcher launcher-task" href="#task-panel"><span class="launcher-icon">＋</span><span><strong>Buat Tugas</strong><small>Mulai pekerjaan baru</small></span></a><a class="launcher launcher-monitor" href="#work-monitor"><span class="launcher-icon">▥</span><span><strong>Pantau Pekerjaan</strong><small>Lihat progres tim</small></span></a><a class="launcher launcher-office" href="/virtual-office.html"><span class="launcher-icon">◇</span><span><strong>Kantor 3D</strong><small>Masuk ruang kerja</small></span></a><a class="launcher launcher-ideas" href="#innovation-lab"><span class="launcher-icon">✧</span><span><strong>Ide & Inovasi</strong><small>Kembangkan gagasan</small></span></a></section>${renderInnovationLab()}<section class="virtual-office-entry" style="display:flex;align-items:center;justify-content:space-between;gap:18px;flex-wrap:wrap;margin:24px 0;padding:22px;border:1px solid rgba(89,225,242,.28);border-radius:20px;background:linear-gradient(120deg,rgba(14,116,144,.18),rgba(79,70,229,.12));box-shadow:0 14px 36px rgba(0,0,0,.18)"><div><span style="display:block;color:#59e1f2;font-size:10px;letter-spacing:.18em;font-weight:800">ZORE AI · 3D CAMPUS</span><h2 style="margin:8px 0;color:#edf4ff;font-size:clamp(19px,3vw,26px)">Kantor Virtual 3D</h2><p style="margin:0;color:#aebdd5;line-height:1.6">Masuk ke kantor 3D terbaru dengan tampilan layar penuh, ruang kerja interaktif, dan panel karyawan sesuai kebutuhan.</p></div><a href="/virtual-office.html" style="display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;border:1px solid #59e1f2;border-radius:12px;background:linear-gradient(110deg,#0e7490,#3730a3);color:#fff;font-weight:800;text-decoration:none;white-space:nowrap">BUKA KANTOR 3D ↗</a></section><div id="organization">${renderOrganization()}</div><section class="profile-panel" id="profile-panel">${renderProfile(selectedEmployee)}</section><section class="task-panel" id="task-panel"><div class="section-heading"><div><span>AI WORK QUEUE</span><h2>Berikan pekerjaan nyata</h2></div><span>AI WORKER AKTIF</span></div><p class="panel-copy">Tugas akan dikirim ke antrean server. Manajer AI membagi pekerjaan ke spesialis, setiap tahap menghasilkan keluaran AI, lalu Anda cukup menyetujui rencana di awal dan hasil gabungan di akhir.</p><form id="task-form"><label>Judul pekerjaan<input id="task-title" maxlength="200" required placeholder="Contoh: Buat naskah animasi edukasi 60 detik"></label><label>Instruksi dan kriteria hasil<textarea id="task-instructions" maxlength="4000" rows="4" placeholder="Jelaskan tujuan, format, audiens, bahan, dan hasil yang diharapkan."></textarea></label><div class="task-form-row"><label>Spesialis prioritas (opsional)<select id="task-employee">${EMPLOYEE_PROFILES.filter(e=>e.idx>0).map(e=>'<option value="'+e.idx+'" '+(e.idx===1?"selected":"")+'>'+esc(e.name)+' — '+esc(e.title)+'</option>').join("")}</select></label></div><button class="primary" type="submit">Kirim ke sistem kerja AI</button><p id="task-message" class="auth-message"></p></form></section><section class="work-monitor" id="work-monitor"><div class="section-heading"><div><span>REAL WORK MONITOR</span><h2>Pemantauan pekerjaan</h2></div><button id="refresh-work" class="secondary">Perbarui</button></div>${renderWorkMonitorContent()}</section><section class="activity-feed"><h2>Aktivitas dan laporan tim</h2>${officeData.activity.slice(0,5).map(a=>'<p><span>'+fmt(a.created_at)+'</span> '+esc(a.message)+'</p>').join("")||'<p>Belum ada aktivitas baru.</p>'}</section><div id="global-notice" class="notice" hidden></div></main><footer>ZORE AI · AI EMPLOYEE WORKSPACE</footer>`;
   document.querySelector("#signout").addEventListener("click",async()=>{await supabase.auth.signOut();});
-      document.querySelectorAll("[data-org-profile]").forEach(b=>b.addEventListener("click",()=>selectEmployee(b.dataset.orgProfile)));
-  document.querySelector("#profile-panel").addEventListener("click",()=>{});
+      // Delegate profile clicks at document capture phase so touch-generated clicks
+  // keep working even when organization cards are re-rendered or nested.
+  document.removeEventListener("click",handleEmployeeProfileClick,true);
+  document.addEventListener("click",handleEmployeeProfileClick,true);
   document.querySelector("#task-form").addEventListener("submit",assignTask);
   bindWorkMonitor();
   bindInnovationLab();
@@ -569,22 +571,62 @@ function renderWorkspace(){
   document.removeEventListener("click",handleWorkListClick,true);
   document.addEventListener("click",handleWorkListClick,true);
 }
+function openEmployeeProfile(employee){
+  if(!employee)return;
+  selectedEmployee=employee;
+  let dialog=document.querySelector("#employee-profile-dialog");
+  if(!dialog){
+    document.body.insertAdjacentHTML("beforeend",`<dialog id="employee-profile-dialog" class="employee-profile-dialog" aria-labelledby="employee-profile-title">
+      <div class="employee-profile-dialog__shell">
+        <div class="employee-profile-dialog__toolbar">
+          <span>PROFIL KARYAWAN ZORE AI</span>
+          <button type="button" class="employee-profile-dialog__close" data-profile-close aria-label="Tutup profil">Tutup ✕</button>
+        </div>
+        <div id="employee-profile-dialog-content"></div>
+      </div>
+    </dialog>`);
+    dialog=document.querySelector("#employee-profile-dialog");
+    dialog.addEventListener("click",event=>{
+      if(event.target===dialog)dialog.close();
+    });
+    dialog.addEventListener("close",()=>{
+      const lastTrigger=document.querySelector('[data-org-profile="'+CSS.escape(selectedEmployee?.id||"")+'"]');
+      lastTrigger?.focus({preventScroll:true});
+    });
+  }
+  const content=dialog.querySelector("#employee-profile-dialog-content");
+  content.innerHTML=renderProfile(employee);
+  const heading=content.querySelector(".profile-heading h2");
+  if(heading)heading.id="employee-profile-title";
+  if(typeof dialog.showModal==="function"){
+    if(!dialog.open)dialog.showModal();
+  }else{
+    dialog.setAttribute("open","");
+  }
+  dialog.querySelector("[data-profile-close]")?.focus({preventScroll:true});
+}
 function selectEmployee(id){
-  selectedEmployee=EMPLOYEE_PROFILES.find(e=>e.id===id)||EMPLOYEE_PROFILES[0];
-  const panel=document.querySelector("#profile-panel");
-  if(!panel)return;
-  panel.innerHTML=renderProfile(selectedEmployee);
-  panel.setAttribute("tabindex","-1");
-  panel.setAttribute("aria-live","polite");
-  panel.setAttribute("aria-label","Profil karyawan "+selectedEmployee.name);
-  panel.classList.remove("profile-panel-open");
-  // Wait for the new profile content to paint, then bring it into view on phones.
-  requestAnimationFrame(()=>{
-    panel.classList.add("profile-panel-open");
-    if(zoreLenis?.scrollTo)zoreLenis.scrollTo(panel,{offset:-24,duration:0.7});
-    else panel.scrollIntoView({behavior:prefersReducedMotion?"auto":"smooth",block:"start"});
-    panel.focus({preventScroll:true});
-  });
+  const employee=EMPLOYEE_PROFILES.find(e=>e.id===String(id));
+  if(!employee){
+    showNotice("Profil karyawan tidak ditemukan. Muat ulang halaman dan coba lagi.","error");
+    return;
+  }
+  openEmployeeProfile(employee);
+}
+function handleEmployeeProfileClick(event){
+  const trigger=event.target?.closest?.("[data-org-profile]");
+  if(trigger){
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    selectEmployee(trigger.dataset.orgProfile);
+    return;
+  }
+  const close=event.target?.closest?.("[data-profile-close]");
+  if(close){
+    const dialog=close.closest("dialog");
+    if(dialog?.open)dialog.close();
+    else dialog?.removeAttribute("open");
+  }
 }
 async function performOfficeSync(redraw=false){
   if(!supabase||!currentUser)return;

@@ -65,3 +65,23 @@ test("Naufal tetap menjadi spesialis utama rekayasa perangkat lunak", () => {
     assert.ok(skills.includes(skill), `Keahlian utama Naufal tidak ditemukan: ${skill}`);
   }
 });
+
+import { readFileSync } from "node:fs";
+
+test("employee profile opens in a touch-friendly modal using delegated click handling", () => {
+  const source = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+  const styles = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+  assert.match(source, /document\.addEventListener\("click",handleEmployeeProfileClick,true\)/);
+  assert.match(source, /data-org-profile/);
+  assert.match(source, /employee-profile-dialog/);
+  assert.match(source, /dialog\.showModal\(\)/);
+  assert.match(source, /data-profile-close/);
+  assert.match(styles, /\.employee-profile-dialog::backdrop/);
+  assert.match(styles, /@media \(max-width: 600px\)/);
+});
+
+test("employee profile handler rejects unknown employee IDs instead of showing a wrong profile", () => {
+  const source = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+  assert.match(source, /EMPLOYEE_PROFILES\.find\(e=>e\.id===String\(id\)\)/);
+  assert.match(source, /Profil karyawan tidak ditemukan/);
+});

@@ -1497,3 +1497,73 @@ footer { padding: 24px 16px; text-align: center; }
 @media (max-width: 360px) {
   .dashboard-launchers { grid-template-columns: 1fr; }
 }
+
+
+/* Employee profile modal: native dialog uses the browser top layer so cards,
+   navigation and transformed containers cannot cover or intercept it. */
+.employee-profile-dialog {
+  width: min(760px, calc(100vw - 24px));
+  max-width: 760px;
+  max-height: min(88dvh, 900px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid rgba(89, 225, 242, .42);
+  border-radius: 20px;
+  color: #edf4ff;
+  background: linear-gradient(145deg, #0b1a3b, #050d24 78%);
+  box-shadow: 0 24px 90px rgba(0, 0, 0, .62);
+  -webkit-overflow-scrolling: touch;
+}
+.employee-profile-dialog::backdrop {
+  background: rgba(1, 5, 18, .82);
+  backdrop-filter: blur(7px);
+}
+.employee-profile-dialog__shell { padding: clamp(15px, 3vw, 25px); }
+.employee-profile-dialog__toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 0 14px;
+  margin-bottom: 15px;
+  border-bottom: 1px solid rgba(89, 225, 242, .2);
+  background: #0a1735;
+}
+.employee-profile-dialog__toolbar > span {
+  color: #8cecff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .12em;
+}
+.employee-profile-dialog__close {
+  flex: 0 0 auto;
+  min-height: 42px;
+  padding: 0 15px;
+  border: 1px solid rgba(89, 225, 242, .4);
+  border-radius: 11px;
+  color: #f4fbff;
+  background: rgba(25, 65, 105, .72);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.employee-profile-dialog .profile-heading h2 { color: #f1f6ff; }
+.employee-profile-dialog .profile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.employee-profile-dialog .profile-grid > div { min-width: 0; }
+@media (max-width: 600px) {
+  .employee-profile-dialog {
+    width: calc(100vw - 16px);
+    max-height: 90dvh;
+    border-radius: 16px;
+  }
+  .employee-profile-dialog__shell { padding: 14px; }
+  .employee-profile-dialog .profile-grid { grid-template-columns: 1fr; }
+  .employee-profile-dialog .profile-heading h2 { font-size: 23px; overflow-wrap: anywhere; }
+}
