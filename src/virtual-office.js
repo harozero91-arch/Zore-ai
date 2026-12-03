@@ -17,7 +17,10 @@ const scene = new Scene(engine);
 scene.clearColor = new Color4(0.018, 0.035, 0.06, 1);
 
 const camera = new ArcRotateCamera("ZORE-Isometric", -Math.PI / 4, 1.08, 42, new Vector3(0, 0, 1), scene);
-camera.attachControl(canvas, true);
+// On touch devices, prevent browser gestures from competing with camera orbit/pan.
+camera.attachControl(canvas, !isMobileOffice);
+camera.inertia = 0.72;
+scene.skipPointerMovePicking = true;
 camera.lowerRadiusLimit = 19;
 camera.upperRadiusLimit = 65;
 camera.wheelPrecision = 38;
@@ -357,7 +360,17 @@ function addEmployeeVisualAccent(actor,index,meshes,modelRoot){
 }
 
 async function loadBlenderEmployeeModels(){
-  // Import at most two GLB characters at once to avoid exhausting Android GPU memory.
+  // Android uses the existing lightweight procedural 3D characters. Loading twelve
+  // skinned GLB models on mobile can exhaust GPU memory and freeze WebGL during orbit.
+  if (isMobileOffice) {
+    const status = document.getElementById("office-live-status");
+    if (status) status.textContent = "12 karakter 3D aktif · mode Android ringan";
+    window.zoreEmployeeAssetReport = avatarActors.map((actor, index) => ({
+      employee: index + 1, status: "procedural-mobile-3d", meshes: actor.proceduralParts?.length || 0
+    }));
+    return;
+  }
+  // Desktop retains authored Blender GLB models, with two imports at a time.
   const results=new Array(avatarActors.length);
   let nextModelIndex=0;
   const loadNextModel=async()=>{
@@ -681,9 +694,30 @@ label("STRATEGY GALLERY", 0, 4.05, 8.5, 4.4);
 [-14.2, 13].forEach(z => box("perimeter-light-" + z, 0, 0, z, 32, 0.045, 0.045, mats.cyan));
 [-16.5, 16.5].forEach(x => box("perimeter-light-" + x, x, 0, 0, 0.045, 0.045, 27, mats.cyan));
 
+// Static room geometry never changes. Freeze its world matrices to reduce
+// CPU work while the user drags the camera; keep all employee descendants dynamic.
+const employeeRoots = new Set(avatarActors.map(actor => actor.root));
+for (const mesh of scene.meshes) {
+  let parent = mesh;
+  let isEmployeeMesh = false;
+  while (parent) {
+    if (employeeRoots.has(parent)) { isEmployeeMesh = true; break; }
+    parent = parent.parent;
+  }
+  if (!isEmployeeMesh && mesh.getTotalVertices?.() > 0) {
+    try { mesh.freezeWorldMatrix(); } catch { /* leave unsupported meshes dynamic */ }
+  }
+}
+scene.skipPointerMovePicking = true;
+
 window.__zoreOffice3DReady = false;
 let firstOfficeFrame = true;
+let lastMobileRenderAt = 0;
 engine.runRenderLoop(() => {
+  // Cap Android rendering at 30 FPS to reduce heat and WebGL context loss.
+  const frameNow = performance.now();
+  if (isMobileOffice && frameNow - lastMobileRenderAt < 1000 / 30) return;
+  lastMobileRenderAt = frameNow;
   try {
     scene.render();
   } catch (error) {
