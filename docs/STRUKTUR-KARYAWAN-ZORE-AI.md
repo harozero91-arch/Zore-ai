@@ -1,6 +1,6 @@
 # Struktur Ulang Karyawan ZORE AI
 
-Dokumen ini adalah acuan organisasi, pembagian keahlian, dan alur kerja karyawan ZORE AI. Roster tetap memakai 12 identitas dan indeks 0–11 karena indeks tersebut dipakai oleh routing tugas dan data Supabase.
+Dokumen ini adalah acuan organisasi, pembagian keahlian, dan alur kerja karyawan ZORE AI. Roster tetap memakai 12 identitas dan indeks 0–11 karena indeks tersebut dipakai oleh routing tugas dan data Supabase. Bima Santoso (idx 4) tetap tersimpan sebagai profil karyawan, tetapi dikeluarkan dari susunan pekerjaan dan tidak menerima tugas baru. Jumlah identitas tetap 12; personel dalam susunan kerja menjadi 11.
 
 ## Sistem tugas aktif dan penghapusan sistem lama
 
@@ -38,9 +38,6 @@ Dokumen ini adalah acuan organisasi, pembagian keahlian, dan alur kerja karyawan
 - **Sinta Maharani (idx 3) — AI Storyboard Artist.**
   - Memecah naskah menjadi sequence, scene, shot list, panel, framing, komposisi, kamera, blocking, eyeline, screen direction, dan kontinuitas.
   - Menyerahkan storyboard sebagai source SVG/HTML yang berisi panel visual dan metadata shot, bukan klaim gambar jadi.
-- **Bima Santoso (idx 4) — AI Character Designer.**
-  - Anatomi, proporsi, siluet, ekspresi, pose, kostum, material, aksesori, turnaround, model sheet, dan konsistensi karakter.
-  - Menyerahkan spesifikasi desain, prompt/parameter, SVG bila relevan, atau skrip pembentuk aset.
 - **Laras Ayu (idx 5) — AI Environment & Background Designer.**
   - Environment design, perspektif, layout, properti, world-building, pencahayaan, atmosfer, palet, dan continuity lokasi.
   - Menyerahkan layout dan spesifikasi lingkungan dalam source SVG/HTML atau skrip sumber yang dapat dipakai di aplikasi tujuan.
@@ -98,7 +95,7 @@ Semua karyawan harus mampu:
 1. Nadia mengunci brief, durasi target, audiens, format, dan acceptance criteria.
 2. Fajar melakukan riset dan mengusulkan beberapa konsep dengan sumber.
 3. Raka menyusun naskah; Sinta mengubahnya menjadi shot list dan storyboard source SVG/HTML.
-4. Bima dan Laras menulis spesifikasi karakter serta environment.
+4. Laras menulis spesifikasi environment. Jika brief memerlukan aset karakter 3D, Maya menangani spesifikasi model dan skrip aset sesuai kompetensinya.
 5. Dimas menulis kode animasi 2D/creative code; Maya menulis spesifikasi atau skrip aset 3D; Rizky menulis rig dan animasi 3D bila dibutuhkan.
 6. Putri memeriksa source visual dan kontinuitas; Naufal memeriksa integrasi kode bila hasil ditujukan ke web/aplikasi.
 7. Nadia memeriksa kelengkapan paket sumber dan laporan. Pemilik menjalankan source di aplikasi eksternal untuk membuat media final.
@@ -113,7 +110,7 @@ Semua karyawan harus mampu:
 
 ### C. Riset dan pengembangan ide
 1. Fajar mengumpulkan sumber dan minimal lima alternatif.
-2. Raka menilai kekuatan narasi/pesan; Bima/Sinta/Laras memberi evaluasi visual sesuai kebutuhan.
+2. Raka menilai kekuatan narasi/pesan; Sinta dan Laras memberi evaluasi visual sesuai kebutuhan.
 3. Nadia memilih arah berdasarkan brief, biaya, kelayakan, dan bukti.
 4. Keputusan dan alasan dicatat agar tim tidak mengulang riset yang sama.
 
@@ -149,7 +146,7 @@ Format laporan mesin: JSON terstruktur. Penjelasan manusia: Markdown ringkas. Ke
 | 1 | Nadia Pratama | Creative Manager / Kepala Operasional |
 | 2 | Raka Wibisono | Scriptwriter |
 | 3 | Sinta Maharani | Storyboard Artist |
-| 4 | Bima Santoso | Character Designer |
+| 4 | Bima Santoso | Profil dipertahankan · tidak masuk susunan pekerjaan |
 | 5 | Laras Ayu | Environment & Background Designer |
 | 6 | Dimas Kurniawan | 2D Animator & Creative Coding |
 | 7 | Putri Anindya | Visual Cleanup, SVG & Visual QA |

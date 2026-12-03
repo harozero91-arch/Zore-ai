@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { EMPLOYEE_PROFILES } from "../src/employee-character-system.js";
+import { EMPLOYEE_PROFILES, getCollaborators, getEmployeeRoster } from "../src/employee-character-system.js";
 
 const REQUIRED_SKILLS = [
   "literasi pemrograman lintas bidang",
@@ -56,6 +56,19 @@ test("setiap karyawan mempertahankan kompetensi spesialis sesuai peran", () => {
   }
 });
 
+test("Bima tetap ada sebagai profil tetapi dikeluarkan dari susunan dan kolaborasi pekerjaan", () => {
+  const bima = EMPLOYEE_PROFILES.find((employee) => employee.idx === 4);
+  assert.ok(bima, "Profil Bima harus tetap ada");
+  assert.equal(bima.name, "Bima Santoso");
+  assert.equal(bima.workEligible, false);
+  assert.equal(bima.workStatus, "non-assigned");
+  assert.equal(getEmployeeRoster().length, 12);
+  assert.equal(getEmployeeRoster().find((employee) => employee.idx === 4)?.workEligible, false);
+  for (const employee of EMPLOYEE_PROFILES.filter((item) => item.idx !== 4)) {
+    assert.ok(!getCollaborators(employee.id).some((collaborator) => collaborator.idx === 4), `${employee.name} tidak boleh diarahkan berkolaborasi dengan Bima`);
+  }
+});
+
 test("Naufal tetap menjadi spesialis utama rekayasa perangkat lunak", () => {
   const naufal = EMPLOYEE_PROFILES.find((employee) => employee.idx === 11);
   assert.equal(naufal?.name, "Naufal Pradana");
@@ -67,6 +80,19 @@ test("Naufal tetap menjadi spesialis utama rekayasa perangkat lunak", () => {
 });
 
 import { readFileSync } from "node:fs";
+
+test("new task and innovation assignment selectors exclude non-assigned employees", () => {
+  const source = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");
+  assert.match(source, /filter\(e=>e\.idx>0&&e\.workEligible!==false\)/);
+  assert.match(source, /employee\.workEligible===false/);
+});
+
+test("worker pipeline excludes Bima from all new task plans", () => {
+  const source = readFileSync(new URL("../supabase/functions/office-worker/index.ts", import.meta.url), "utf8");
+  assert.match(source, /const availableStaff = staff\.filter\(e => e\.idx !== 4\)/);
+  assert.match(source, /buildPlan\(raw, availableStaff, creativeWritingTask\)/);
+  assert.doesNotMatch(source, /employee_idx: 4, title: "Character design source — Bima Santoso"/);
+});
 
 test("employee profile opens in a touch-friendly modal using delegated click handling", () => {
   const source = readFileSync(new URL("../src/main.js", import.meta.url), "utf8");

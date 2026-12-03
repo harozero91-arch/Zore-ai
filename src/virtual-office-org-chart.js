@@ -44,7 +44,7 @@ if (!topbar || !supabase) {
   panel.setAttribute("aria-label", "Struktur organisasi karyawan ZORE AI");
   panel.innerHTML = `
     <div class="zore-org-head"><h2>Struktur Karyawan ZORE AI</h2><button type="button" aria-label="Tutup struktur">×</button></div>
-    <p class="zore-org-note">Bagan operasional 12 karyawan. Pilih nama untuk melihat jabatan, tugas aktif, dan detail peran. Tampilan ini berada di atas kantor 3D dan tidak mengganti scene.</p>
+    <p class="zore-org-note">Roster tetap 12 profil; bagan ini hanya menampilkan 11 personel dalam susunan pekerjaan. Profil yang dikecualikan tetap tersimpan sebagai karyawan.</p>
     <div class="zore-org-tree" aria-live="polite">Memuat struktur karyawan…</div>
     <div class="zore-org-detail" hidden></div>`;
   document.body.append(panel);
@@ -112,7 +112,7 @@ if (!topbar || !supabase) {
     }));
     const total = employees.length;
     const active = [...tasksByIdx.values()].filter(t => t.status === "in_progress").length;
-    panel.querySelector(".zore-org-note").textContent = `Bagan operasional ${total} karyawan · ${active} sedang bekerja. Pilih nama untuk melihat jabatan, status, dan tugas aktif. Susunan tim memakai unit kerja baru berdasarkan indeks roster resmi.`;
+    panel.querySelector(".zore-org-note").textContent = `Bagan operasional ${total} karyawan · ${active} sedang bekerja. Satu profil karyawan tetap dipertahankan di roster tetapi dikecualikan dari susunan dan penugasan pekerjaan. Pilih nama untuk melihat jabatan, status, dan tugas aktif.`;
   }
   async function load() {
     tree.textContent = "Memuat data karyawan dari Supabase…";
@@ -126,7 +126,7 @@ if (!topbar || !supabase) {
       ]);
       if (staffResult.error) throw staffResult.error;
       if (taskResult.error) throw taskResult.error;
-      employees = staffResult.data || [];
+      employees = (staffResult.data || []).filter(employee => Number(employee.idx) !== 4);
       tasksByIdx = new Map();
       for (const task of taskResult.data || []) if (!tasksByIdx.has(Number(task.employee_idx))) tasksByIdx.set(Number(task.employee_idx),task);
       render();
