@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZORE AI - Generator Animasi 2D Proyek Pemerintah</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: #0f172a;
+            color: #f8fafc;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+        }
+        h1 { margin-bottom: 5px; font-size: 24px; color: #38bdf8; }
+        p.subtitle { margin-top: 0; color: #94a3b8; font-size: 14px; }
+        .viewer-container {
+            width: 800px;
+            height: 450px;
+            background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+            border: 2px solid #334155;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+            position: relative;
+        }
+        .controls {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+        }
+        button {
+            background-color: #0284c7;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: background 0.2s;
+        }
+        button:hover { background-color: #0369a1; }
+        button:active { transform: scale(0.98); }
+    </style>
+</head>
+<body>
+    <h1>ZORE AI - 2D Animation Generator</h1>
+    <p class="subtitle">Proyek: Pemerintah (Preview Interaktif Web Animations API)</p>
+
+    <div class="viewer-container">
+        <svg id="animationCanvas" viewBox="0 0 800 450" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg">
+            <!-- Background Layer -->
+            <rect width="800" height="450" fill="#1e293b" id="bgRect" />
+            
+            <!-- Zona A (Birokrasi Lama) -->
+            <g id="zonaA">
+                <rect x="50" y="100" width="300" height="250" fill="#334155" rx="8" />
+                <text x="80" y="140" fill="#94a3b8" font-size="16" font-weight="bold">Zona A: Birokrasi Lama</text>
+                <!-- Karakter Rian Frustrasi -->
+                <circle id="rianHead" cx="150" cy="200" r="30" fill="#f87171" />
+                <rect id="rianBody" x="130" y="240" width="40" height="80" fill="#ef4444" rx="6" />
+            </g>
+
+            <!-- Zona B (Layanan Digital Modern) -->
+            <g id="zonaB" opacity="0.3">
+                <rect x="450" y="100" width="300" height="250" fill="#065f46" rx="8" />
+                <text x="480" y="140" fill="#6ee7b7" font-size="16" font-weight="bold">Zona B: Layanan Digital</text>
+                <!-- Smartphone Ikon -->
+                <rect id="smartphone" x="575" y="180" width="50" height="90" fill="#10b981" rx="6" />
+                <circle id="screenGlow" cx="600" cy="225" r="15" fill="#a7f3d0" />
+            </g>
+
+            <!-- HUD / UI Overlay -->
+            <g id="hudOverlay">
+                <rect x="50" y="380" width="700" height="10" fill="#334155" rx="5" />
+                <rect id="progressBar" x="50" y="380" width="0" height="10" fill="#38bdf8" rx="5" />
+            </g>
+        </svg>
+    </div>
+
+    <div class="controls">
+        <button id="playBtn">Putar Animasi</button>
+        <button id="resetBtn">Reset Ulang</button>
+    </div>
+
+    <script>
+        const playBtn = document.getElementById('playBtn');
+        const resetBtn = document.getElementById('resetBtn');
+        const rianHead = document.getElementById('rianHead');
+        const zonaB = document.getElementById('zonaB');
+        const progressBar = document.getElementById('progressBar');
+        const bgRect = document.getElementById('bgRect');
+
+        let animations = [];
+
+        function runAnimations() {
+            // Reset state
+            stopAnimations();
+
+            // Animasi Rian Frustrasi bergetar
+            const animRian = rianHead.animate([
+                { transform: 'translate(0, 0) rotate(0deg)' },
+                { transform: 'translate(-5px, 2px) rotate(-3deg)' },
+                { transform: 'translate(5px, -2px) rotate(3deg)' },
+                { transform: 'translate(0, 0) rotate(0deg)' }
+            ], {
+                duration: 500,
+                iterations: 6,
+                easing: 'ease-in-out'
+            });
+            animations.push(animRian);
+
+            // Animasi Transisi ke Zona B
+            const animZonaB = zonaB.animate([
+                { opacity: 0.3, transform: 'scale(0.98)' },
+                { opacity: 1, transform: 'scale(1)' }
+            ], {
+                duration: 2000,
+                delay: 3000,
+                fill: 'forwards',
+                easing: 'cubic-bezier(0.4, 0, 0.2, 1)'
+            });
+            animations.push(animZonaB);
+
+            // Animasi Progress Bar
+            const animProgress = progressBar.animate([
+                { width: '0px' },
+                { width: '700px' }
+            ], {
+                duration: 8000,
+                delay: 1000,
+                fill: 'forwards',
+                easing: 'linear'
+            });
+            animations.push(animProgress);
+
+            // Background Color Shift
+            const animBg = bgRect.animate([
+                { fill: '#1e293b' },
+                { fill: '#064e3b' }
+            ], {
+                duration: 3000,
+                delay: 3000,
+                fill: 'forwards',
+                easing: 'ease-in-out'
+            });
+            animations.push(animBg);
+        }
+
+        function stopAnimations() {
+            animations.forEach(anim => anim.cancel());
+            animations = [];
+            progressBar.style.width = '0px';
+            zonaB.style.opacity = '0.3';
+            bgRect.setAttribute('fill', '#1e293b');
+        }
+
+        playBtn.addEventListener('click', runAnimations);
+        resetBtn.addEventListener('click', stopAnimations);
+    </script>
+</body>
+</html>
