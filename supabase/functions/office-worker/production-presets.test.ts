@@ -39,3 +39,37 @@ Deno.test("Living environment and cinematic atmosphere standards are required fo
     }
   }
 });
+
+import { applyEvidenceBasedConfidenceGate } from "./confidence-gate.ts";
+
+Deno.test("Low confidence is promoted only with a completed evidence audit tied to a real source file", () => {
+  const result = applyEvidenceBasedConfidenceGate({
+    requiresSourceDeliverable: true,
+    sourceFilesValid: true,
+    auditReportReceived: true,
+    reportStatus: "completed",
+    confidence: "low",
+    unresolvedIssues: 0,
+    steps: [{ result: "Source reviewed", evidence: ["src/main.py"] }],
+    sourcePaths: ["src/main.py"]
+  });
+  if (!result.promoted || result.confidence !== "medium") throw new Error("Expected evidence-backed medium confidence");
+});
+
+Deno.test("Low confidence remains blocked without source evidence, audit, or when issues remain", () => {
+  const cases = [
+    { auditReportReceived: true, unresolvedIssues: 0, evidence: ["general review"] },
+    { auditReportReceived: false, unresolvedIssues: 0, evidence: ["src/main.py"] },
+    { auditReportReceived: true, unresolvedIssues: 1, evidence: ["src/main.py"] }
+  ];
+  for (const item of cases) {
+    const result = applyEvidenceBasedConfidenceGate({
+      requiresSourceDeliverable: true, sourceFilesValid: true,
+      auditReportReceived: item.auditReportReceived, reportStatus: "completed",
+      confidence: "low", unresolvedIssues: item.unresolvedIssues,
+      steps: [{ result: "Reviewed", evidence: item.evidence }],
+      sourcePaths: ["src/main.py"]
+    });
+    if (result.promoted || result.confidence !== "low") throw new Error("Invalid confidence promotion");
+  }
+});
