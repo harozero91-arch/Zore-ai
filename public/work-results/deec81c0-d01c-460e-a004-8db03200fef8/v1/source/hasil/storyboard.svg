@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1600" width="100%" height="100%" style="background-color: #0d1b2a; font-family: 'Segoe UI', Arial, sans-serif; color: #ffffff;">
+  <!-- Definisi Stylings & Gradients -->
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0d1b2a" />
+      <stop offset="100%" stop-color="#1b263b" />
+    </linearGradient>
+    <linearGradient id="cardGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#22334b" />
+      <stop offset="100%" stop-color="#132238" />
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3a86ff" />
+      <stop offset="100%" stop-color="#4ea8de" />
+    </linearGradient>
+  </defs>
+
+  <!-- Background Utama -->
+  <rect width="1200" height="1600" fill="url(#bgGrad)" />
+
+  <!-- Header Dokumen -->
+  <g transform="translate(50, 50)">
+    <rect width="1100" height="120" rx="12" fill="url(#cardGrad)" stroke="#4ea8de" stroke-width="2" />
+    <text x="40" y="45" font-size="28" font-weight="bold" fill="#ffffff">ZORE AI CREATIVE STUDIO — STORYBOARD BLUEPRINT</text>
+    <text x="40" y="80" font-size="16" fill="#a0aec0">Proyek: Pemerintah (Durasi: 45s) | Konsep: Satu Ketukan Menuju Transparansi (GovTech)</text>
+    <text x="850" y="80" font-size="16" font-weight="bold" fill="#4ea8de">Sinta Maharani (Storyboard)</text>
+  </g>
+
+  <!-- Grid Panel 1: Scene 1, Panel 1 (00:00 - 00:04) -->
+  <g transform="translate(50, 200)">
+    <rect width="525" height="280" rx="10" fill="url(#cardGrad)" stroke="#2a4365" stroke-width="1.5" />
+    <rect x="20" y="20" width="485" height="160" rx="6" fill="#0b132b" />
+    <!-- Ilustrasi Vektor Mini Panel 1 -->
+    <rect x="50" y="40" width="150" height="120" rx="4" fill="#1c2541" />
+    <circle cx="125" cy="80" r="25" fill="#e0e1dd" />
+    <path d="M100 130 Q125 105 150 130 Z" fill="#e0e1dd" />
+    <text x="220" y="60" font-size="14" font-weight="bold" fill="#4ea8de">SCENE 1 | PANEL 1 (00:00 - 00:04)</text>
+    <text x="220" y="85" font-size="12" fill="#ffffff">Shot: Medium Close Up | Angle: Eye Level</text>
+    <text x="220" y="110" font-size="12" fill="#a0aec0">Aksi: Warga mengeluh antrean panjang berkas.</text>
+    <text x="220" y="135" font-size="12" fill="#a0aec0">Audio: SFX Helaan nafas lelah & ketukan meja.</text>
+    <text x="20" y="225" font-size="13" fill="#e2e8f0">Komposisi: Off-center kiri, background buram kantor konvensional.</text>
+    <text x="20" y="250" font-size="13" font-weight="bold" fill="#38bdf8">Prompt: 2D vector style, worried citizen holding paperwork, moody lighting.</text>
+  </g>
+
+  <!-- Grid Panel 2: Scene 1, Panel 2 (00:04 - 00:08) -->
+  <g transform="translate(625, 200)">
+    <rect width="525" height="280" rx="10" fill="url(#cardGrad)" stroke="#2a4365" stroke-width="1.5" />
+    <rect x="20" y="20" width="485" height="160" rx="6" fill="#0b132b" />
+    <!-- Ilustrasi Vektor Mini Panel 2 -->
+    <rect x="50" y="40" width="150" height="120" rx="4" fill="#1c2541" />
+    <rect x="85" y="60" width="80" height="90" rx="8" fill="#38bdf8" />
+    <text x="220" y="60" font-size="14" font-weight="bold" fill="#4ea8de">SCENE 1 | PANEL 2 (00:04 - 00:08)</text>
+    <text x="220" y="85" font-size="12" fill="#ffffff">Shot: Close Up | Angle: High Angle</text>
+    <text x="220" y="110" font-size="12" fill="#a0aec0">Aksi: Jari menatap layar smartphone kusam.</text>
+    <text x="220" y="135" font-size="12" fill="#a0aec0">Audio: SFX notifikasi error berulang.</text>
+    <text x="20" y="225" font-size="13" fill="#e2e8f0">Komposisi: Central framing, fokus pada layar HP.</text>
+    <text x="20" y="250" font-size="13" font-weight="bold" fill="#38bdf8">Prompt: Macro shot smartphone screen showing loading error icon, minimalist vector.</text>
+  </g>
+
+  <!-- Grid Panel 3: Scene 2, Panel 3 (00:08 - 00:14) -->
+  <g transform="translate(50, 510)">
+    <rect width="525" height="280" rx="10" fill="url(#cardGrad)" stroke="#2a4365" stroke-width="1.5" />
+    <rect x="20" y="20" width="485" height="160" rx="6" fill="#0b132b" />
+    <!-- Ilustrasi Vektor Mini Panel 3 -->
+    <rect x="50" y="40" width="150" height="120" rx="4" fill="#1c2541" />
+    <circle cx="125" cy="100" r="35" fill="#10b981" />
+    <text x="220" y="60" font-size="14" font-weight="bold" fill="#4ea8de">SCENE 2 | PANEL 3 (00:08 - 00:14)</text>
+    <text x="220" y="85" font-size="12" fill="#ffffff">Shot: Medium Shot | Angle: Dutch Angle</text>
+    <text x="220" y="110" font-size="12" fill="#a0aec0">Aksi: Transisi mulus (Morphing) logo GovTech Super-App.</text>
+    <text x="220" y="135" font-size="12" fill="#a0aec0">Audio: SFX chime futuristik yang menyenangkan.</text>
+    <text x="20" y="225" font-size="13" fill="#e2e8f0">Komposisi: Simetris dinamis, cahaya emerald terang.</text>
+    <text x="20" y="250" font-size="13" font-weight="bold" fill="#38bdf8">Prompt: Dynamic smooth morphing transition into clean GovTech app interface, glowing green.</text>
+  </g>
+
+  <!-- Grid Panel 4: Scene 2, Panel 4 (00:14 - 00:20) -->
+  <g transform="translate(625, 510)">
+    <rect width="525" height="280" rx="10" fill="url(#cardGrad)" stroke="#2a4365" stroke-width="1.5" />
+    <rect x="20" y="20" width="485" height="160" rx="6" fill="#0b132b" />
+    <!-- Ilustrasi Vektor Mini Panel 4 -->
+    <rect x="50" y="40" width="150" height="120" rx="4" fill="#1c2541" />
+    <rect x="70" y="60" width="110" height="80" rx="6" fill="#6366f1" />
+    <text x="220" y="60" font-size="14" font-weight="bold" fill="#4ea8de">SCENE 2 | PANEL 4 (00:14 - 00:20)</text>
+    <text x="220" y="85" font-size="12" fill="#ffffff">Shot: Point of View (POV) | Angle: Eye Level</text>
+    <text x="220" y="110" font-size="12" fill="#a0aec0">Aksi: Satu ketukan jari mengaktifkan layanan terpadu.</text>
+    <text x="220" y="135" font-size="12" fill="#a0aec0">Audio: SFX tap lembut & riak gelombang air digital.</text>
+    <text x="20" y="225" font-size="13" fill="#e2e8f0">Komposisi: Close-up tangan berinteraksi dengan UI modern.</text>
+    <text x="20" y="250" font-size="13" font-weight="bold" fill="#38bdf8">Prompt: Finger touching sleek mobile dashboard, clean icons, isometric UI vector.</text>
+  </g>
+
+  <!-- Grid Panel 5: Scene 3, Panel 5 (00:20 - 00:27) -->
+  <g transform="translate(50, 820)">
+    <rect width="525" height="280" rx="10" fill="url(#cardGrad)" stroke="#2a4365" stroke-width="1.5" />
+    <rect x="20" y="20" width="485" height="160" rx="6" fill="#0b132b" />
+    <!-- Ilustrasi Vektor Mini Panel 5 -->
+    <rect x="50" y="40" width="150" height="120" rx="4" fill="#1c2541" />
+    <circle cx="125" cy="90" r="20" fill="#f59e0b" />
+    <path d="M90 130 L160 130" stroke="#f59e0b" stroke-width="4" />
+    <text x="220" y="60" font-size="14" font-weight="bold" fill="#4ea8de">SCENE 3 | PANEL 5 (00:20 - 00:27)</text>
+    <text x="220" y="85" font-size="12" fill="#ffffff">Shot: Medium Wide Shot | Angle: Low Angle</text>
+    <text x="220" y="110" font-size="12" fill="#a0aec0">Aksi: Warga tersenyum cerah, notifikasi hijau sukses.</text>
+    <text x="220" y="135" font-size="12" fill="#a0aec0">Audio: Narator: 'Satu ketukan, dokumen langsung jadi.'</text>
+    <text x="20" y="225" font-size="13" fill="#e2e8f0">Komposisi: Rule of thirds, latar belakang kota modern cerah.</text>
+    <text x="20" y="250" font-size="13" font-weight="bold" fill="#38bdf8">Prompt: Happy citizen smiling while holding phone, bright futuristic city background.</text>
+  </g>
+
+  <!-- Grid Panel 6: Scene 3, Panel 6 (00:27 - 00:35) -->
+  <g transform="translate(625, 820)">
+    <rect width="525" height="280" rx="10" fill="url(#cardGrad)" stroke="#2a4365" stroke-width="1.5" />
+    <rect x="20" y="20" width="485" height="160" rx="6" fill="#0b132b" />
+    <!-- Ilustrasi Vektor Mini Panel 6 -->
+    <rect x="50" y="40" width="150" height="120" rx="4" fill="#1c2541" />
+    <rect x="75" y="70" width="100" height="60" rx="4" fill="#06b6d4" />
+    <text x="220" y="60" font-size="14" font-weight="bold" fill="#4ea8de">SCENE 3 | PANEL 6 (00:27 - 00:35)</text>
+    <text x="220" y="85" font-size="12" fill="#ffffff">Shot: Tracking Shot | Angle: Eye Level</text>
+    <text x="220" y="110" font-size="12" fill="#a0aec0">Aksi: Dashboard transparansi anggaran real-time.</text>
+    <text x="220" y="135" font-size="12" fill="#a0aec0">Audio: SFX data analytics mengalir cepat.</text>
+    <text x="20" y="225" font-size="13" fill="#e2e8f0">Komposisi: Infografis interaktif memenuhi layar dengan rapi.</text>
+    <text x="20" y="250" font-size="13" font-weight="bold" fill="#38bdf8">Prompt: Transparent government budget dashboard, interactive data charts, vector art.</text>
+  </g>
+
+  <!-- Grid Panel 7: Scene 4, Panel 7 (00:35 - 00:40) -->
+  <g transform="translate(50, 1130)">
+    <rect width="525" height="280" rx="10" fill="url(#cardGrad)" stroke="#2a4365" stroke-width="1.5" />
+    <rect x="20" y="20" width="485" height="160" rx="6" fill="#0b132b" />
+    <!-- Ilustrasi Vektor Mini Panel 7 -->
+    <rect x="50" y="40" width="150" height="120" rx="4" fill="#1c2541" />
+    <circle cx="125" cy="100" r="30" fill="#3b82f6" />
+    <text x="220" y="60" font-size="14" font-weight="bold" fill="#4ea8de">SCENE 4 | PANEL 7 (00:35 - 00:40)</text>
+    <text x="220" y="85" font-size="12" fill="#ffffff">Shot: Medium Shot | Angle: Eye Level</text>
+    <text x="220" y="110" font-size="12" fill="#a0aec0">Aksi: Kolaborasi aktif warga & pemerintah digital.</text>
+    <text x="220" y="135" font-size="12" fill="#a0aec0">Audio: Musik latar menguat, optimis & inspiratif.</text>
+    <text x="20" y="225" font-size="13" fill="#e2e8f0">Komposisi: Balanced framing, warna hangat dan profesional.</text>
+    <text x="20" y="250" font-size="13" font-weight="bold" fill="#38bdf8">Prompt: Diverse community and digital officials collaborating, modern vector illustration.</text>
+  </g>
+
+  <!-- Grid Panel 8: Scene 4, Panel 8 (00:40 - 00:45) -->
+  <g transform="translate(625, 1130)">
+    <rect width="525" height="280" rx="10" fill="url(#cardGrad)" stroke="#2a4365" stroke-width="1.5" />
+    <rect x="20" y="20" width="485" height="160" rx="6" fill="#0b132b" />
+    <!-- Ilustrasi Vektor Mini Panel 8 -->
+    <rect x="50" y="40" width="150" height="120" rx="4" fill="#1c2541" />
+    <rect x="70" y="70" width="110" height="60" rx="8" fill="#10b981" />
+    <text x="220" y="60" font-size="14" font-weight="bold" fill="#4ea8de">SCENE 4 | PANEL 8 (00:40 - 00:45)</text>
+    <text x="220" y="85" font-size="12" fill="#ffffff">Shot: Wide Shot / Logo Reveal | Angle: Eye Level</text>
+    <text x="220" y="110" font-size="12" fill="#a0aec0">Aksi: Muncul Logo GovTech Super-App & Tagline Resmi.</text>
+    <text x="220" y="135" font-size="12" fill="#a0aec0">Audio: Tagline: 'Pemerintah Transparan, Rakyat Nyaman.'</text>
+    <text x="20" y="225" font-size="13" fill="#e2e8f0">Komposisi: Central logo placement, clean minimalist layout.</text>
+    <text x="20" y="250" font-size="13" font-weight="bold" fill="#38bdf8">Prompt: Official GovTech super app logo reveal, clean typography, minimalist vector art.</text>
+  </g>
+
+  <!-- Footer Keterangan -->
+  <g transform="translate(50, 1460)">
+    <rect width="1100" height="80" rx="10" fill="url(#cardGrad)" stroke="#4ea8de" stroke-width="1.5" />
+    <text x="40" y="45" font-size="14" fill="#e2e8f0">Catatan Produksi: Kesinambungan visual dijaga melalui palet warna konsisten (Navy Blue, Emerald Green, Warm Gold).</text>
+    <text x="930" y="45" font-size="14" font-weight="bold" fill="#10b981">STATUS: READY FOR 3D/2D</text>
+  </g>
+</svg>
