@@ -1,0 +1,209 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1800" width="1200" height="1800">
+  <defs>
+    <style>
+      .bg { fill: #0f172a; }
+      .card { fill: #1e293b; stroke: #334155; stroke-width: 2;
+      rx: 12px; }
+      .header-title { font-family: 'Segoe UI', Arial, sans-serif; font-size: 32px; font-weight: bold; fill: #38bdf8; }
+      .header-sub { font-family: 'Segoe UI', Arial, sans-serif; font-size: 16px; fill: #94a3b8; }
+      .panel-title { font-family: 'Segoe UI', Arial, sans-serif; font-size: 14px; font-weight: bold; fill: #f8fafc; }
+      .panel-text { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11px; fill: #cbd5e1; }
+      .panel-bg { fill: #0f172a; stroke: #475569; stroke-width: 1; rx: 6px; }
+      .accent { fill: #0ea5e9; }
+    </style>
+  </defs>
+  
+  <!-- Background -->
+  <rect width="1200" height="1800" class="bg" />
+  
+  <!-- Header -->
+  <rect x="40" y="40" width="1120" height="100" class="card" />
+  <text x="70" y="85" class="header-title">ZORE AI — STORYBOARD BLUEPRINT: SATU PINTU UNTUK SEMUA (45s)</text>
+  <text x="70" y="115" class="header-sub">Storyboard Artist: Sinta Maharani | Total 5 Scene / 15 Panel (3 detik per panel)</text>
+  
+  <!-- SCENE 1: Birokrasi Konvensional (0s - 9s) -->
+  <rect x="40" y="160" width="1120" height="300" class="card" />
+  <text x="70" y="195" class="panel-title" fill="#38bdf8">SCENE 1: Kompleksitas Birokrasi Konvensional (0s - 9s)</text>
+  
+  <!-- Panel 1.1 -->
+  <g transform="translate(70, 215)">
+    <rect width="340" height="220" class="panel-bg" />
+    <text x="15" y="25" class="panel-title">Panel 1.1 (0-3s) - Antrean Panjang</text>
+    <text x="15" y="45" class="panel-text">Shot: Wide Shot (WS) | Kamera: Static</text>
+    <text x="15" y="65" class="panel-text">Aksi: Warga menunggu dengan cemas di ruang tunggu sesak.</text>
+    <text x="15" y="85" class="panel-text">SFX: Suara bising antrean & keluhan warga.</text>
+    <circle cx="170" cy="140" r="35" fill="#334155" />
+    <text x="170" y="145" font-size="10" fill="#fff" text-anchor="middle">P1.1 WS</text>
+  </g>
+  
+  <!-- Panel 1.2 -->
+  <g transform="translate(430, 215)">
+    <rect width="340" height="220" class="panel-bg" />
+    <text x="15" y="25" class="panel-title">Panel 1.2 (3-6s) - Tumpukan Berkas</text>
+    <text x="15" y="45" class="panel-text">Shot: Medium Close Up (MCU) | Kamera: Pan Right</text>
+    <text x="15" y="65" class="panel-text">Aksi: Petugas kewalahan dengan map formulir kertas.</text>
+    <text x="15" y="85" class="panel-text">SFX: Suara kertas dibolak-balik.</text>
+    <circle cx="170" cy="140" r="35" fill="#334155" />
+    <text x="170" y="145" font-size="10" fill="#fff" text-anchor="middle">P1.2 MCU</text>
+  </g>
+
+  <!-- Panel 1.3 -->
+  <g transform="translate(790, 215)">
+    <rect width="340" height="220" class="panel-bg" />
+    <text x="15" y="25" class="panel-title">Panel 1.3 (6-9s) - Wajah Kelelahan</text>
+    <text x="15" y="45" class="panel-text">Shot: Close Up (CU) | Kamera: Zoom In</text>
+    <text x="15" y="65" class="panel-text">Aksi: Warga menghela nafas lelah melihat jam dinding.</text>
+    <text x="15" y="85" class="panel-text">SFX: Jam berdetik lambat.</text>
+    <circle cx="170" cy="140" r="35" fill="#334155" />
+    <text x="170" y="145" font-size="10" fill="#fff" text-anchor="middle">P1.3 CU</text>
+  </g>
+
+  <!-- SCENE 2: Solusi Satu Pintu (9s - 18s) -->
+  <rect x="40" y="480" width="1120" height="300" class="card" />
+  <text x="70" y="515" class="panel-title" fill="#38bdf8">SCENE 2: Pengenalan Solusi 'Satu Pintu' (9s - 18s)</text>
+  
+  <!-- Panel 2.1 -->
+  <g transform="translate(70, 535)">
+    <rect width="340" height="220" class="panel-bg" />
+    <text x="15" y="25" class="panel-title">Panel 2.1 (9-12s) - Transisi Digital</text>
+    <text x="15" y="45" class="panel-text">Shot: Medium Shot (MS) | Kamera: Wipe Transition</text>
+    <text x="15" y="65" class="panel-text">Aksi: Layar HP menyala menampilkan logo Portal Layanan.</text>
+    <text x="15" y="85" class="panel-text">SFX: Suara chime digital modern.</text>
+    <circle cx="170" cy="140" r="35" fill="#0284c7" />
+    <text x="170" y="145" font-size="10" fill="#fff" text-anchor="middle">P2.1 MS</text>
+  </g>
+
+  <!-- Panel 2.2 -->
+  <g transform="translate(430, 535)">
+    <rect width="340" height="220" class="panel-bg" />
+    <text x="15" y="25" class="panel-title">Panel 2.2 (12-15s) - Dashboard Terpadu</text>
+    <text x="15" y="45" class="panel-text">Shot: Close Up (CU) | Kamera: Push In</text>
+    <text x="15" y="65" class="panel-text">Aksi: Menu layanan publik rapi dalam satu layar.</text>
+    <text x="15" y="85" class="panel-text">SFX: Klik tombol lembut.</text>
+    <circle cx="170" cy="140" r="35" fill="#0284c7" />
+    <text x="170" y="145" font-size="10" fill="#fff" text-anchor="middle">P2.2 CU</text>
+  </g>
+
+  <!-- Panel 2.3 -->
+  <g transform="translate(790, 535)">
+    <rect width="340" height="220" class="panel-bg" />
+    <text x="15" y="25" class="panel-title">Panel 2.3 (15-18s) - Akses Mudah</text>
+    <text x="15" y="45" class="panel-text">Shot: Medium Shot (MS) | Kamera: Pan Left</text>
+    <text x="15" y="65" class="panel-text">Aksi: Warga tersenyum memegang smartphone.</text>
+    <text x="15" y="85" class="panel-text">SFX: Musik latar mengalir optimis.</text>
+    <circle cx="170" cy="140" r="35" fill="#0284c7" />
+    <text x="170" y="145" font-size="10" fill="#fff" text-anchor="middle">P2.3 MS</text>
+  </g>
+
+  <!-- SCENE 3: Proses Akses Cepat (18s - 27s) -->
+  <rect x="40" y="800" width="1120" height="300" class="card" />
+  <text x="70" y="835" class="panel-title" fill="#38bdf8">SCENE 3: Proses Akses Cepat & Mulus (18s - 27s)</text>
+  
+  <!-- Panel 3.1 -->
+  <g transform="translate(70, 855)">
+    <rect width="340" height="220" class="panel-bg" />
+    <text x="15" y="25" class="panel-title">Panel 3.1 (18-21s) - Tap & Verifikasi</text>
+    <text x="15" y="45" class="panel-text">Shot: Extreme Close Up (ECU) | Kamera: Static</text>
+    <text x="15" y="65" class="panel-text">Aksi: Jempol warga menyentuh sensor biometrik/login.</text>
+    <text x="15" y="85" class="panel-text">SFX: Biometric scanner beep.</text>
+    <circle cx="170" cy="140" r="35" fill="#0369a1" />
+    <text x="170" y="145" font-size="10" fill="#fff" text-anchor="middle">P3.1 ECU</text>
+  </g>
+
+  <!-- Panel 3.2 -->
+  <g transform="translate(430, 855)">
+    <rect width="340" height="220" class="panel-bg" />
+    <text x="15" y="25" class="panel-title">Panel 3.2 (21-24s) - Formulir Otomatis</text>
+    <text x="15" y="45" class="panel-text">Shot: Close Up (CU) | Kamera: Fast Scroll</text>
+    <text x="15" y="65" class="panel-text">Aksi: Data terisi otomatis tanpa ketik ulang manual.</text>
+    <text x="15" y="85" class="panel-text">SFX: Whoosh data sync.</text>
+    <circle cx="170" cy="140" r="35" fill="#0369a1" />
+    <text x="170" y="145" font-size="10" fill="#fff" text-anchor="middle">P3.2 CU</text>
+  </g>
+
+  <!-- Panel 3.3 -->
+  <g transform="translate(790, 855)">
+    <rect width="340" height="220" class="panel-bg" />
+    <text x="15" y="25" class="panel-title">Panel 3.3 (24-27s) - Status Live Update</text>
+    <text x="15" y="45" class="panel-text">Shot: Medium Shot (MS) | Kamera: Tilt Up</text>
+    <text x="15" y="65" class="panel-text">Aksi: Notifikasi 'Permohonan Disetujui' muncul instan.</text>
+    <text x="15" y="85" class="panel-text">SFX: Success chime ceria.</text>
+    <circle cx="170" cy="140" r="35" fill="#0369a1" />
+    <text x="170" y="145" font-size="10" fill="#fff" text-anchor="middle">P3.3 MS</text>
+  </g>
+
+  <!-- SCENE 4: Dampak & Kepuasan Warga (27s - 36s) -->
+  <rect x="40" y="1120" width="1120" height="300" class="card" />
+  <text x="70" y="1155" class="panel-title" fill="#38bdf8">SCENE 4: Dampak & Kepuasan Warga (27s - 36s)</text>
+  
+  <!-- Panel 4.1 -->
+  <g transform="translate(70, 1175)">
+    <rect width="340" height="220" class="panel-bg" />
+    <text x="15" y="25" class="panel-title">Panel 4.1 (27-30s) - Waktu Luang</text>
+    <text x="15" y="45" class="panel-text">Shot: Medium Shot (MS) | Kamera: Dolly Back</text>
+    <text x="15" y="65" class="panel-text">Aksi: Warga bersantai di taman menikmati kopi.</text>
+    <text x="15" y="85" class="panel-text">SFX: Suara alam & burung berkicau.</text>
+    <circle cx="170" cy="140" r="35" fill="#0284c7" />
+    <text x="170" y="145" font-size="10" fill="#fff" text-anchor="middle">P4.1 MS</text>
+  </g>
+
+  <!-- Panel 4.2 -->
+  <g transform="translate(430, 1175)">
+    <rect width="340" height="220" class="panel-bg" />
+    <text x="15" y="25" class="panel-title">Panel 4.2 (30-33s) - Efisiensi Nasional</text>
+    <text x="15" y="45" class="panel-text">Shot: Wide Shot (WS) | Kamera: Pan Up</text>
+    <text x="15" y="65" class="panel-text">Aksi: Visual infografis kota modern yang terhubung.</text>
+    <text x="15" y="85" class="panel-text">SFX: Electronic pulse.</text>
+    <circle cx="170" cy="140" r="35" fill="#0284c7" />
+    <text x="170" y="145" font-size="10" fill="#fff" text-anchor="middle">P4.2 WS</text>
+  </g>
+
+  <!-- Panel 4.3 -->
+  <g transform="translate(790, 1175)">
+    <rect width="340" height="220" class="panel-bg" />
+    <text x="15" y="25" class="panel-title">Panel 4.3 (33-36s) - Senyum Kepuasan</text>
+    <text x="15" y="45" class="panel-text">Shot: Close Up (CU) | Kamera: Static</text>
+    <text x="15" y="65" class="panel-text">Aksi: Warga tersenyum puas ke arah kamera.</text>
+    <text x="15" y="85" class="panel-text">SFX: Musik menghangat.</text>
+    <circle cx="170" cy="140" r="35" fill="#0284c7" />
+    <text x="170" y="145" font-size="10" fill="#fff" text-anchor="middle">P4.3 CU</text>
+  </g>
+
+  <!-- SCENE 5: Penutup & Branding (36s - 45s) -->
+  <rect x="40" y="1440" width="1120" height="300" class="card" />
+  <text x="70" y="1475" class="panel-title" fill="#38bdf8">SCENE 5: Penutup & Branding Negara Modern (36s - 45s)</text>
+  
+  <!-- Panel 5.1 -->
+  <g transform="translate(70, 1495)">
+    <rect width="340" height="220" class="panel-bg" />
+    <text x="15" y="25" class="panel-title">Panel 5.1 (36-39s) - Kolaborasi Layanan</text>
+    <text x="15" y="45" class="panel-text">Shot: Medium Shot (MS) | Kamera: Slow Zoom</text>
+    <text x="15" y="65" class="panel-text">Aksi: Berbagai kalangan warga tersenyum bersama.</text>
+    <text x="15" y="85" class="panel-text">SFX: Musik klimaks harmonis.</text>
+    <circle cx="170" cy="140" r="35" fill="#0369a1" />
+    <text x="170" y="145" font-size="10" fill="#fff" text-anchor="middle">P5.1 MS</text>
+  </g>
+
+  <!-- Panel 5.2 -->
+  <g transform="translate(430, 1495)">
+    <rect width="340" height="220" class="panel-bg" />
+    <text x="15" y="25" class="panel-title">Panel 5.2 (39-42s) - Tagline Pemerintah</text>
+    <text x="15" y="45" class="panel-text">Shot: Close Up (CU) | Kamera: Fade In Text</text>
+    <text x="15" y="65" class="panel-text">Aksi: Teks muncul: 'Satu Pintu untuk Semua Layanan'.</text>
+    <text x="15" y="85" class="panel-text">SFX: Audio branding resmi.</text>
+    <circle cx="170" cy="140" r="35" fill="#0369a1" />
+    <text x="170" y="145" font-size="10" fill="#fff" text-anchor="middle">P5.2 CU</text>
+  </g>
+
+  <!-- Panel 5.3 -->
+  <g transform="translate(790, 1495)">
+    <rect width="340" height="220" class="panel-bg" />
+    <text x="15" y="25" class="panel-title">Panel 5.3 (42-45s) - Call to Action</text>
+    <text x="15" y="45" class="panel-text">Shot: Wide Shot (WS) | Kamera: Static End</text>
+    <text x="15" y="65" class="panel-text">Aksi: Logo resmi pemerintah & URL portal di layar.</text>
+    <text x="15" y="85" class="panel-text">SFX: Closing tone.</text>
+    <circle cx="170" cy="140" r="35" fill="#0369a1" />
+    <text x="170" y="145" font-size="10" fill="#fff" text-anchor="middle">P5.3 WS</text>
+  </g>
+
+</svg>
