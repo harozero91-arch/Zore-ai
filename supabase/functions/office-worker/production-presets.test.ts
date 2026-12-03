@@ -30,3 +30,12 @@ Deno.test("Character acting standards are required in 3D animation guidance", ()
     }
   }
 });
+
+Deno.test("Living environment and cinematic atmosphere standards are required for 3D tasks", () => {
+  const prompt = cinematicPresetInstruction({title:"Animasi lingkungan kota 3D",instructions:"Buat scene Blender saat sore hari"});
+  for (const requirement of ["LIVING ENVIRONMENT", "foreground, midground, background", "Gerak halus", "aktivitas latar", "atmosfer", "establishing shot", "QA environment"]) {
+    if (!prompt.toLowerCase().includes(requirement.toLowerCase())) {
+      throw new Error("Missing environment requirement: " + requirement);
+    }
+  }
+});
