@@ -828,7 +828,7 @@ Kembalikan field technical_report sebagai objek JSON valid, bukan string. Field 
 Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalankan, tulis not_run. Jika file kode dibuat, cantumkan path dan bahasa. Laporan ini akan dibaca otomatis oleh karyawan berikutnya; gunakan nama file dan langkah serah-terima yang jelas. Field files tetap berisi file nyata seperti biasa. `;
     const qaOnlyTask = /chrome devtools|browser qa|qa browser|uji browser|tes browser|uji website|tes website|audit website|cek website|debug website/i.test(t.title + ' ' + t.instructions);
     const storyboardSourceTask = emp.idx === 3 && /storyboard|shot.?list|papan cerita|panel adegan/i.test(t.title + ' ' + t.instructions);
-    const characterDesignTask = emp.idx === 4 && /character|karakter|desain|design|model sheet|turnaround/i.test(t.title + ' ' + t.instructions);
+    const characterDesignTask = /character design source|character sheet|desain karakter|desain character|turnaround karakter|model sheet karakter/i.test(t.title + ' ' + t.instructions) || (emp.idx === 4 && /character|karakter|desain|design|model sheet|turnaround/i.test(t.title + ' ' + t.instructions));
     const expectsSourceFiles = !qaOnlyTask && /\bwebsite\b|\bweb app\b|\bhtml\b|\bcss\b|\bjavascript\b|\bcoding\b|\bsource code\b|\bprogram\b|\bdashboard\b|\baplikasi\b|\bsoftware\b|\bbuild\b|\bblender\b|\bpython\b|\bsvg\b|\bcharacter sheet\b|\bcharacter design\b|\benvironment\b|\bblueprint\b|\b3d asset\b|\basset source\b/i.test(t.title + ' ' + t.instructions);
     const sourceFileContract = storyboardSourceTask
       ? `\n\nKONTRAK FILE STORYBOARD WAJIB: Field files TIDAK BOLEH kosong. Serahkan minimal satu file nyata storyboard.svg dengan content_type image/svg+xml dan content berisi SVG mandiri lengkap (viewBox, panel storyboard tersusun, label scene/panel, framing kamera, komposisi, karakter/objek, arah gerak, serta catatan visual). Jangan hanya menulis spesifikasi dalam field hasil. Field hasil tetap memuat rincian lengkap setiap scene: durasi, shot size, angle, blocking, pose/ekspresi, aksi, gerak kamera, dialog/SFX, transisi, continuity, dan prompt visual. Balas JSON valid dengan files:[{path,content,content_type}]. SVG adalah source editable, bukan gambar hasil render.`
@@ -1217,8 +1217,17 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
       }
     }
     if (reportStatus !== 'completed' || reportConfidence === 'low' || unresolvedReportIssues > 0) {
+      const unresolvedIssueDetails = reportIssues
+        .filter((issue:any) => issue && !isInfrastructureIssue(issue) && !isNonBlockingFajarResearchLimitation(issue) &&
+          !/resolved|fixed|selesai|teratasi/i.test(String(issue.resolution || '')))
+        .map((issue:any) => {
+          const title = String(issue.issue || issue.description || 'Isu kualitas tanpa judul');
+          const resolution = String(issue.resolution || 'Belum ada bukti penyelesaian');
+          return title + ' (status: ' + resolution + ')';
+        }).slice(0, 5).join(' | ');
       throw new Error('Tahap belum memenuhi syarat selesai: status laporan=' + reportStatus + ', confidence=' + reportConfidence +
         ', isu kualitas belum terselesaikan=' + unresolvedReportIssues +
+        (unresolvedIssueDetails ? '. Detail isu: ' + unresolvedIssueDetails : '') +
         (hermesDispatchError ? '. Hermes tidak tersedia; dicatat sebagai peringatan terpisah.' : '') +
         '. Hasil ditahan untuk revisi dan tidak ditandai selesai.');
     }
