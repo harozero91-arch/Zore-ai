@@ -569,7 +569,23 @@ function renderWorkspace(){
   document.removeEventListener("click",handleWorkListClick,true);
   document.addEventListener("click",handleWorkListClick,true);
 }
-function selectEmployee(id){selectedEmployee=EMPLOYEE_PROFILES.find(e=>e.id===id)||EMPLOYEE_PROFILES[0];const panel=document.querySelector("#profile-panel");if(panel)panel.innerHTML=renderProfile(selectedEmployee);}
+function selectEmployee(id){
+  selectedEmployee=EMPLOYEE_PROFILES.find(e=>e.id===id)||EMPLOYEE_PROFILES[0];
+  const panel=document.querySelector("#profile-panel");
+  if(!panel)return;
+  panel.innerHTML=renderProfile(selectedEmployee);
+  panel.setAttribute("tabindex","-1");
+  panel.setAttribute("aria-live","polite");
+  panel.setAttribute("aria-label","Profil karyawan "+selectedEmployee.name);
+  panel.classList.remove("profile-panel-open");
+  // Wait for the new profile content to paint, then bring it into view on phones.
+  requestAnimationFrame(()=>{
+    panel.classList.add("profile-panel-open");
+    if(zoreLenis?.scrollTo)zoreLenis.scrollTo(panel,{offset:-24,duration:0.7});
+    else panel.scrollIntoView({behavior:prefersReducedMotion?"auto":"smooth",block:"start"});
+    panel.focus({preventScroll:true});
+  });
+}
 async function performOfficeSync(redraw=false){
   if(!supabase||!currentUser)return;
   const {data,error}=await supabase.rpc("office_sync");
