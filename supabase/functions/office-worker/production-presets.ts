@@ -25,22 +25,22 @@ export const ZORE_CINEMATIC_PRESET = Object.freeze({
 
 export function isBlender3DProduction(task: { title?: string; instructions?: string }) {
   const text = String(task.title ?? "") + " " + String(task.instructions ?? "");
-  return /\\b3d\\b|blender|model(?:ing)?\\s+3d|scene\\s+3d|animasi\\s+3d|3d\\s+animation|render\\s+3d/i.test(text);
+  return /\b3d\b|blender|model(?:ing)?\s+3d|scene\s+3d|animasi\s+3d|3d\s+animation|render\s+3d/i.test(text);
 }
 
 export function cinematicPresetInstruction(task: { title?: string; instructions?: string }) {
   if (!isBlender3DProduction(task)) return "";
-  return "\\n\\nZORE CINEMATIC PRODUCTION PRESET — DEFAULT WAJIB UNTUK TUGAS 3D/BLENDER\\n" +
-    "Gunakan konfigurasi terpusat berikut sebagai target source proyek:\\n" +
+  return "\n\nZORE CINEMATIC PRODUCTION PRESET — DEFAULT WAJIB UNTUK TUGAS 3D/BLENDER\n" +
+    "Gunakan konfigurasi terpusat berikut sebagai target source proyek:\n" +
     JSON.stringify(ZORE_CINEMATIC_PRESET, null, 2) +
-    "\\n\\nAturan implementasi:\\n" +
-    "- Sertakan production-config.json dengan nilai preset ini sebagai satu sumber konfigurasi proyek.\\n" +
-    "- Dalam Blender Python, atur resolution_x=1920, resolution_y=1080, resolution_percentage=100, fps=24, fps_base=1.0, dan color management AgX bila tersedia.\\n" +
-    "- Gunakan Eevee: pilih BLENDER_EEVEE_NEXT bila tersedia; jika tidak, gunakan BLENDER_EEVEE. Periksa engine yang tersedia; jangan diam-diam beralih ke Cycles.\\n" +
-    "- Aktifkan anti-aliasing, ambient occlusion, kualitas bayangan tinggi, dan glow/bloom halus hanya melalui API yang benar-benar tersedia pada versi Blender target. Gunakan hasattr/try-catch dan catat fitur yang tidak didukung; jangan menulis properti fiktif.\\n" +
-    "- Gunakan motion blur dan depth of field hanya jika sesuai kebutuhan shot.\\n" +
-    "- Tetapkan PNG sequence sebagai master output. Jika brief meminta MP4, sertakan petunjuk encoding H.264 untuk dijalankan pemilik secara eksternal setelah render. ZORE tidak menjalankan Blender, render, FFmpeg, encoding, atau workflow video.\\n" +
-    "- Semua script harus membaca production-config.json atau memakai nilai yang sama secara konsisten.\\n" +
-    "- Jangan mengklaim file .blend, PNG, atau MP4 telah dibuat. Serahkan source lengkap, konfigurasi, dependensi, dan instruksi menjalankan secara eksternal.\\n" +
+    "\n\nAturan implementasi:\n" +
+    "- Sertakan production-config.json dengan nilai preset ini sebagai satu sumber konfigurasi proyek.\n" +
+    "- Dalam Blender Python, atur resolution_x=1920, resolution_y=1080, resolution_percentage=100, fps=24, fps_base=1.0, dan color management AgX bila tersedia.\n" +
+    "- Gunakan Eevee: pilih BLENDER_EEVEE_NEXT bila tersedia; jika tidak, gunakan BLENDER_EEVEE. Periksa engine yang tersedia; jangan diam-diam beralih ke Cycles.\n" +
+    "- Aktifkan anti-aliasing, ambient occlusion, kualitas bayangan tinggi, dan glow/bloom halus hanya melalui API yang benar-benar tersedia pada versi Blender target. Gunakan hasattr/try-catch dan catat fitur yang tidak didukung; jangan menulis properti fiktif.\n" +
+    "- Gunakan motion blur dan depth of field hanya jika sesuai kebutuhan shot.\n" +
+    "- Tetapkan PNG sequence sebagai master output. Jika brief meminta MP4, sertakan petunjuk encoding H.264 untuk dijalankan pemilik secara eksternal setelah render. ZORE tidak menjalankan Blender, render, FFmpeg, encoding, atau workflow video.\n" +
+    "- Semua script harus membaca production-config.json atau memakai nilai yang sama secara konsisten.\n" +
+    "- Jangan mengklaim file .blend, PNG, atau MP4 telah dibuat. Serahkan source lengkap, konfigurasi, dependensi, dan instruksi menjalankan secara eksternal.\n" +
     "- Laporkan versi Blender target dan fitur yang memerlukan penyesuaian versi.";
 }
