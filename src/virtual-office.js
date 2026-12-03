@@ -9,7 +9,10 @@ import "@babylonjs/loaders/glTF";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 
 const canvas = document.getElementById("zore-office-canvas");
-const engine = new Engine(canvas, true, { antialias: true, preserveDrawingBuffer: false, stencil: true });
+const isMobileOffice = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || Math.min(window.innerWidth, window.innerHeight) < 700;
+// Keep the existing 3D scene, but reduce GPU pressure on mobile devices.
+const engine = new Engine(canvas, !isMobileOffice, { antialias: !isMobileOffice, preserveDrawingBuffer: false, stencil: false, powerPreference: "high-performance" });
+if (isMobileOffice) engine.setHardwareScalingLevel(Math.max(1.5, Math.min(2.25, (window.devicePixelRatio || 1) / 1.35)));
 const scene = new Scene(engine);
 scene.clearColor = new Color4(0.018, 0.035, 0.06, 1);
 
@@ -24,8 +27,11 @@ new HemisphericLight("ambient", new Vector3(0, 1, 0), scene).intensity = 0.85;
 const key = new DirectionalLight("key", new Vector3(-0.5, -1, -1), scene);
 key.position = new Vector3(12, 18, 24);
 key.intensity = 1.15;
-const glow = new GlowLayer("cyan-glow", scene);
-glow.intensity = 0.45;
+// GlowLayer uses extra full-screen GPU passes; retain it on desktop only.
+if (!isMobileOffice) {
+  const glow = new GlowLayer("cyan-glow", scene);
+  glow.intensity = 0.45;
+}
 
 function material(name, hex, emissive = false, alpha = 1) {
   const m = new StandardMaterial(name, scene);
@@ -351,7 +357,14 @@ function addEmployeeVisualAccent(actor,index,meshes,modelRoot){
 }
 
 async function loadBlenderEmployeeModels(){
-  const results=await Promise.allSettled(avatarActors.map(async(actor,index)=>{
+  // Import at most two GLB characters at once to avoid exhausting Android GPU memory.
+  const results=new Array(avatarActors.length);
+  let nextModelIndex=0;
+  const loadNextModel=async()=>{
+    while(nextModelIndex<avatarActors.length){
+      const index=nextModelIndex++;
+      const actor=avatarActors[index];
+      results[index]=await (async()=>{
     const file="employee-"+String(index+1).padStart(2,"0")+".glb";
     const imported=await SceneLoader.ImportMeshAsync("", "/models/employees/", file, scene);
     const importedMeshes=imported.meshes.filter(mesh=>mesh!==imported.meshes[0] || mesh.name!=="__root__");
@@ -380,7 +393,10 @@ async function loadBlenderEmployeeModels(){
     const idle=resolveGlbAnimation(actor.glbAnimations,"Idle");
     if(idle){idle.loopAnimation=true;idle.start(true);actor.activeGlbAnimation=idle.name;}
     return {file,meshes:renderableMeshes.length,skeletons:actor.glbSkeletons.length,animations:actor.glbAnimations.map(group=>group.name)};
-  }));
+      })().then(value=>({status:"fulfilled",value}),reason=>({status:"rejected",reason}));
+    }
+  };
+  await Promise.all(Array.from({length:Math.min(2,avatarActors.length)},()=>loadNextModel()));
   const loaded=results.filter(result=>result.status==="fulfilled").length;
   const failed=results.filter(result=>result.status==="rejected");
   const animationCount=results.filter(result=>result.status==="fulfilled").reduce((sum,result)=>sum+result.value.animations.length,0);
@@ -668,14 +684,34 @@ label("STRATEGY GALLERY", 0, 4.05, 8.5, 4.4);
 window.__zoreOffice3DReady = false;
 let firstOfficeFrame = true;
 engine.runRenderLoop(() => {
-  scene.render();
+  try {
+    scene.render();
+  } catch (error) {
+    window.__zoreOfficeRenderError = String(error?.stack || error);
+    console.error("ZORE office render frame failed:", error);
+  }
   if (firstOfficeFrame) {
     firstOfficeFrame = false;
     window.__zoreOffice3DReady = true;
     window.dispatchEvent(new CustomEvent("zore-office-render-ready", { detail: { renderer: "Babylon WebGL", employees: avatarActors.length } }));
   }
 });
-window.addEventListener("resize", () => engine.resize());
+window.addEventListener("resize", () => {
+  engine.resize();
+  if (isMobileOffice) engine.setHardwareScalingLevel(Math.max(1.5, Math.min(2.25, (window.devicePixelRatio || 1) / 1.35)));
+});
+canvas.addEventListener("webglcontextlost", event => {
+  event.preventDefault();
+  window.__zoreOfficeDiagnostics = { ...(window.__zoreOfficeDiagnostics || {}), renderer: "context-lost", message: "WebGL context hilang; browser kehabisan sumber daya grafis atau driver mereset GPU." };
+  const feed = document.getElementById("office-social-feed");
+  if (feed) feed.textContent = "Renderer 3D kehilangan WebGL context. Muat ulang halaman untuk memulihkan kantor.";
+  console.error("ZORE office WebGL context lost.");
+});
+canvas.addEventListener("webglcontextrestored", () => {
+  engine.resize();
+  window.__zoreOfficeDiagnostics = { ...(window.__zoreOfficeDiagnostics || {}), renderer: "Babylon WebGL 3D", contextRestored: true };
+  console.info("ZORE office WebGL context restored.");
+});
 window.addEventListener("beforeunload", () => { scene.dispose(); engine.dispose(); });
 
 
