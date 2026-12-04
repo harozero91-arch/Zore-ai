@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1600" width="1200" height="1600">
+  <defs>
+    <style>
+      .bg { fill: #0f172a; }
+      .card { fill: #1e293b; stroke: #334155; stroke-width: 2; rx: 12px; }
+      .header-title { font-family: 'Segoe UI', Arial, sans-serif; font-size: 30px; font-weight: bold; fill: #38bdf8; }
+      .header-sub { font-family: 'Segoe UI', Arial, sans-serif; font-size: 15px; fill: #94a3b8; }
+      .section-title { font-family: 'Segoe UI', Arial, sans-serif; font-size: 18px; font-weight: bold; fill: #38bdf8; }
+      .label { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; fill: #cbd5e1; }
+      .value { font-family: 'Segoe UI', Arial, sans-serif; font-size: 12px; font-weight: bold; fill: #f8fafc; }
+      .box { fill: #0f172a; stroke: #475569; stroke-width: 1; rx: 6px; }
+    </style>
+  </defs>
+  
+  <!-- Background -->
+  <rect width="1200" height="1600" class="bg" />
+  
+  <!-- Header -->
+  <rect x="40" y="40" width="1120" height="90" class="card" />
+  <text x="70" y="80" class="header-title">ZORE AI — CHARACTER DESIGN SOURCE: BIMA SANTOSO & SITI RAHMA</text>
+  <text x="70" y="105" class="header-sub">Character Artist: Bima Santoso | Project: Pemerintah (45s Video Blueprint)</text>
+  
+  <!-- SECTION 1: KARAKTER UTAMA - BIMA SANTOSO (Warga Negara) -->
+  <rect x="40" y="150" width="1120" height="650" class="card" />
+  <text x="70" y="185" class="section-title">1. KARAKTER UTAMA: BIMA SANTOSO (Warga Negara / Profesional Muda)</text>
+  
+  <!-- Sub-box Turnaround & Siluet -->
+  <g transform="translate(70, 210)">
+    <rect width="340" height="380" class="box" />
+    <text x="20" y="30" class="value" fill="#38bdf8">Turnaround & Siluet (T-Pose / Front / Side)</text>
+    <circle cx="170" cy="150" r="60" fill="#334155" />
+    <text x="170" y="155" font-size="12" fill="#fff" text-anchor="middle">Siluet Bima</text>
+    <text x="20" y="240" class="label">• Tinggi: 175 cm | Proporsi: 7.5 Kepala</text>
+    <text x="20" y="265" class="label">• Siluet: Tegas, ramah, aktif, postur tegap</text>
+    <text x="20" y="290" class="label">• Rambut: Hitam pendek rapi gaya profesional muda</text>
+    <text x="20" y="315" class="label">• Aksesori: Smartphone & tas kerja minimalis</text>
+  </g>
+
+  <!-- Sub-box Kostum & Palet Warna -->
+  <g transform="translate(430, 210)">
+    <rect width="340" height="380" class="box" />
+    <text x="20" y="30" class="value" fill="#38bdf8">Kostum & Palet Warna</text>
+    <text x="20" y="65" class="label">Kemeja Casual Formal (Biru Langit): #0ea5e9</text>
+    <rect x="20" y="80" width="60" height="20" fill="#0ea5e9" rx="4" />
+    
+    <text x="20" y="130" class="label">Celana Chinos (Navy Dark): #1e293b</text>
+    <rect x="20" y="145" width="60" height="20" fill="#1e293b" rx="4" stroke="#475569" />
+    
+    <text x="20" y="195" class="label">Aksen Kulit/Tas (Cokelat): #b45309</text>
+    <rect x="20" y="210" width="60" height="20" fill="#b45309" rx="4" />
+    
+    <text x="20" y="260" class="label">Sepatu Sneakers Casual (Putih): #f8fafc</text>
+    <rect x="20" y="275" width="60" height="20" fill="#f8fafc" rx="4" />
+    
+    <text x="20" y="330" class="label">• Filosofi: Melambangkan transparansi & akses modern.</text>
+  </g>
+
+  <!-- Sub-box Ekspresi & Pose Kunci -->
+  <g transform="translate(790, 210)">
+    <rect width="340" height="380" class="box" />
+    <text x="20" y="30" class="value" fill="#38bdf8">Ekspresi & Pose Kunci</text>
+    <text x="20" y="65" class="label">1. Cemas / Lelah (Scene 1): Dahi berkerut, pundak turun</text>
+    <text x="20" y="115" class="label">2. Fokus / Serius (Scene 2-3): Mata menatap layar HP</text>
+    <text x="20" y="165" class="label">3. Senyum Puas / Lega (Scene 4-5): Senyum lebar, rileks</text>
+    <circle cx="170" cy="270" r="50" fill="#0284c7" />
+    <text x="170" y="275" font-size="12" fill="#fff" text-anchor="middle">Pose Kunci Bima</text>
+  </g>
+
+  <!-- Catatan Anatomi & Aturan Konsistensi Bima -->
+  <g transform="translate(70, 610)">
+    <rect width="1060" height="160" class="box" />
+    <text x="20" y="30" class="value" fill="#38bdf8">Aturan Konsistensi Karakter Bima Santoso</text>
+    <text x="20" y="60" class="label">• Konsistensi Wajah: Garis rahang tegas, alis tebal natural, mata ekspresif.</text>
+    <text x="20" y="85" class="label">• Proporsi 3D: Siap dieksekusi ke model rig Blender oleh Maya Kusuma dengan skala standar humanoid.</text>
+    <text x="20" y="110" class="label">• Properti Pendukung: Smartphone (model sleek modern) selalu ada di tangan saat adegan digital.</text>
+  </g>
+
+  <!-- SECTION 2: KARAKTER PENDUKUNG - SITI RAHMA (Petugas Layanan Publik) -->
+  <rect x="40" y="820" width="1120" height="650" class="card" />
+  <text x="70" y="855" class="section-title">2. KARAKTER PENDUKUNG: SITI RAHMA (Petugas Layanan Publik / ASN Modern)</text>
+  
+  <!-- Sub-box Turnaround & Siluet Siti -->
+  <g transform="translate(70, 880)">
+    <rect width="340" height="380" class="box" />
+    <text x="20" y="30" class="value" fill="#38bdf8">Turnaround & Siluet (Siti Rahma)</text>
+    <circle cx="170" cy="150" r="60" fill="#334155" />
+    <text x="170" y="155" font-size="12" fill="#fff" text-anchor="middle">Siluet Siti</text>
+    <text x="20" y="240" class="label">• Tinggi: 165 cm | Proporsi: 7 Kepala</text>
+    <text x="20" y="265" class="label">• Siluet: Ramah, rapi, profesional birokrasi modern</text>
+    <text x="20" y="290" class="label">• Rambut/Hijab: Hijab rapi warna biru tua resmi</text>
+    <text x="20" y="315" class="label">• Aksesori: ID Badge resmi pemerintah di dada kiri</text>
+  </g>
+
+  <!-- Sub-box Kostum & Palet Warna Siti -->
+  <g transform="translate(430, 880)">
+    <rect width="340" height="380" class="box" />
+    <text x="20" y="30" class="value" fill="#38bdf8">Kostum & Palet Warna (ASN)</text>
+    <text x="20" y="65" class="label">Blazer Resmi ASN (Navy): #1e3a8a</text>
+    <rect x="20" y="80" width="60" height="20" fill="#1e3a8a" rx="4" />
+    
+    <text x="20" y="130" class="label">Kemeja Dalam (Putih Tulen): #f1f5f9</text>
+    <rect x="20" y="145" width="60" height="20" fill="#f1f5f9" rx="4" stroke="#475569" />
+    
+    <text x="20" y="195" class="label">Bawahan / Rok Panjang (Dark Grey): #334155</text>
+    <rect x="20" y="210" width="60" height="20" fill="#334155" rx="4" />
+    
+    <text x="20" y="260" class="label">Aksen Emblem Korpri / Badge: #fbbf24</text>
+    <rect x="20" y="275" width="60" height="20" fill="#fbbf24" rx="4" />
+    
+    <text x="20" y="330" class="label">• Filosofi: Menggambarkan keandalan & keramahan institusi.</text>
+  </g>
+
+  <!-- Sub-box Ekspresi & Pose Siti -->
+  <g transform="translate(790, 880)">
+    <rect width="340" height="380" class="box" />
+    <text x="20" y="30" class="value" fill="#38bdf8">Ekspresi & Pose Kunci</text>
+    <text x="20" y="65" class="label">1. Kewalahan (Scene 1): Menumpuk berkas kertas</text>
+    <text x="20" y="115" class="label">2. Senyum Menyambut (Scene 5): Gestur tangan terbuka</text>
+    <text x="20" y="165" class="label">3. Fokus Profesional: Senyum tipis ramah melayani</text>
+    <circle cx="170" cy="270" r="50" fill="#0369a1" />
+    <text x="170" y="275" font-size="12" fill="#fff" text-anchor="middle">Pose Kunci Siti</text>
+  </g>
+
+  <!-- Catatan Anatomi & Aturan Konsistensi Siti -->
+  <g transform="translate(70, 1280)">
+    <rect width="1060" height="160" class="box" />
+    <text x="20" y="30" class="value" fill="#38bdf8">Aturan Konsistensi Karakter Siti Rahma</text>
+    <text x="20" y="60" class="label">• Konsistensi Hijab & Seragam: Lipatan hijab konsisten, warna blazer seragam instansi.</text>
+    <text x="20" y="85" class="label">• Interaksi: Digunakan pada Scene 1 (birokrasi lama) dan Scene 5 (kolaborasi modern).</text>
+    <text x="20" y="110" class="label">• Kesiapan Rigging: Parameter mesh dirancang kompatibel untuk transisi 3D.</text>
+  </g>
+
+  <!-- Footer Info -->
+  <text x="600" y="1540" font-family="Segoe UI" font-size="12" fill="#64748b" text-anchor="middle">ZORE AI PIPELINE — CHARACTER SOURCE SPECIFICATION (SIAP DIALIHKAN KE MAYA KUSUMA)</text>
+</svg>
