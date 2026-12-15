@@ -1,8 +1,9 @@
 import {
   Engine, Scene, Vector3, Color3, Color4, ArcRotateCamera,
   HemisphericLight, DirectionalLight, MeshBuilder, StandardMaterial,
-  TransformNode, ActionManager, ExecuteCodeAction
+  TransformNode, ActionManager, ExecuteCodeAction, SceneLoader
 } from "@babylonjs/core";
+import "@babylonjs/loaders/glTF";
 import { supabase } from "./supabase.js";
 
 const canvas = document.getElementById("zore-office-canvas");
@@ -76,12 +77,11 @@ const M = {
 };
 const employees = [];
 const departmentData = [
-  ["Command Center", -8, -5, "Pusat arahan dan koordinasi operasional ZORE AI."],
-  ["Creative Studio", 0, -5, "Ruang ide, penulisan, storyboard, dan produksi kreatif."],
-  ["3D & Animation Lab", 8, -5, "Laboratorium aset 3D, rigging, dan animasi."],
-  ["Engineering", -8, 5, "Ruang pemrograman, integrasi, dan pengujian sistem."],
-  ["Research Hub", 0, 5, "Ruang riset, analisis, dan pengembangan konsep."],
-  ["Review & Meeting", 8, 5, "Ruang rapat, pemeriksaan hasil, dan keputusan tim."]
+  ["Executive Suite", 0, -10.5, "Ruang direktur utama dan pusat strategi ZORE AI."],
+  ["Creative Studio", -10.5, -4.2, "Ruang manajemen kreatif, penulisan, dan storyboard."],
+  ["Art & Worldbuilding Lab", 10.5, -4.2, "Ruang desain karakter dan lingkungan 3D."],
+  ["Animation & Technical Art Bay", -10, 5.8, "Ruang animasi 2D/3D, sculpting, dan technical art."],
+  ["R&D, Engineering & QA Core", 10, 5.8, "Ruang riset, software engineering, dan quality assurance."]
 ];
 const departments = [];
 
@@ -103,31 +103,32 @@ function addCylinder(name,x,y,z,diameter,height,material,tessellation=8) {
 }
 function addRoom(name,x,z,material) {
   const info = {name,description:departmentData.find(d=>d[0]===name)?.[3] || "Area fasilitas kantor ZORE AI."};
-  addBox(name+"-base",x,0.10,z,7.0,0.22,6.0,M.floor,info);
-  addBox(name+"-back",x,1.35,z+2.92,7.0,2.5,0.16,M.wall);
-  addBox(name+"-left",x-3.42,1.35,z,0.16,2.5,5.8,M.wall);
-  addBox(name+"-right",x+3.42,1.35,z,0.16,2.5,5.8,M.wall);
-  // Open-roof layout keeps the room interiors visible from the orbit camera.
-  addBox(name+"-front-glass",x,1.25,z-2.88,6.7,2.15,0.08,M.glass);
-  addBox(name+"-sign",x,2.0,z-2.98,3.4,0.16,0.12,M.cyan);
-  // One shared meeting/work island per room: deliberately low mesh count.
-  addBox(name+"-table",x,0.66,z,2.7,0.16,1.15,M.wood);
-  for (const dx of [-1.05,1.05]) addBox(name+"-monitor-"+dx,x+dx,1.05,z-0.12,0.48,0.62,0.08,M.dark);
+  addBox(name+"-base",x,0.10,z,9.0,0.22,8.0,M.floor,info);
+  addBox(name+"-back",x,1.35,z+3.92,9.0,2.5,0.16,M.wall);
+  addBox(name+"-left",x-4.42,1.35,z,0.16,2.5,7.8,M.wall);
+  addBox(name+"-right",x+4.42,1.35,z,0.16,2.5,7.8,M.wall);
+  // Open-roof layout keeps all workstations visible and touch-accessible.
+  addBox(name+"-front-glass",x,1.25,z-3.88,8.6,2.15,0.08,M.glass);
+  addBox(name+"-sign",x,2.0,z-3.98,4.0,0.16,0.12,M.cyan);
+  addBox(name+"-table",x,0.66,z,3.0,0.16,1.3,M.wood);
+  for (const dx of [-1.15,1.15]) addBox(name+"-monitor-"+dx,x+dx,1.05,z-0.12,0.5,0.62,0.08,M.dark);
+  addBox(name+"-workwall",x,1.45,z+2.7,3.8,0.9,0.12,M.dark);
+  addBox(name+"-workwall-light",x,1.92,z+2.62,2.7,0.07,0.04,M.cyan);
   return info;
 }
 
 // Compact modern campus: a single courtyard, six simple buildings and landscaping.
-addBox("campus-platform",0,-0.42,0,27,0.55,25,M.ground);
-addBox("courtyard",0,-0.08,0,13,0.12,20,M.floor);
-addBox("main-walkway",0,0.0,0,2.2,0.08,22,M.white);
-addBox("front-plaza",0,0.0,-10.1,16,0.08,3.0,M.dark);
-addBox("zore-entry-sign",0,1.0,-11.6,6.2,1.5,0.22,M.dark);
-addBox("zore-entry-light",0,1.15,-11.74,4.8,0.16,0.06,M.cyan);
+addBox("campus-platform",0,-0.42,0,34,0.55,29,M.ground);
+addBox("courtyard",0,-0.08,0,12,0.12,18,M.floor);
+addBox("main-walkway",0,0.0,0,2.2,0.08,27,M.white);
+addBox("front-plaza",0,0.0,-14.7,17,0.08,3.0,M.dark);
+addBox("zore-entry-sign",0,1.0,-16.0,6.2,1.5,0.22,M.dark);
+addBox("zore-entry-light",0,1.15,-16.14,4.8,0.16,0.06,M.cyan);
 for (const [name,x,z] of departmentData) {
   const info = addRoom(name,x,z,M.wall);
   departments.push({name,x,z,description:info.description});
 }
-for (const [x,z] of [[-11,-9],[11,-9],[-11,9],[11,9],[-5,0],[5,0]]) {
+for (const [x,z] of [[-15,-14],[15,-14],[-15,13],[15,13],[-5,0],[5,0]]) {
   addCylinder("garden-trunk",x,0.65,z,0.28,1.3,M.trunk,6);
   const crown = MeshBuilder.CreateSphere("garden-crown",{diameter:1.6,segments:6},scene);
   crown.position.set(x,1.65,z); crown.material=M.leaf;
@@ -148,8 +149,9 @@ function showInfo(info) {
 
 function makeEmployee(index) {
   const root = new TransformNode("employee-root-"+index,scene);
-  const x = [-8,-5.5,-2.5,0,2.5,5.5,8,-8,-4,0,4,8][index];
-  const z = index < 6 ? -1.8 : 8.4;
+  const initial = CHARACTER_ROSTER[index];
+  const x = initial.position[0];
+  const z = initial.position[2];
   root.position.set(x,0.12,z);
   const uniform = [M.navy,M.teal,M.violet,M.orange][index%4];
   const part = (name,diameter,height,material,y) => {
@@ -169,7 +171,7 @@ function makeEmployee(index) {
     const leg = MeshBuilder.CreateCylinder("leg-"+index+"-"+side,{diameter:0.18,height:0.68,tessellation:6},scene);
     leg.parent=root; leg.position.set(side*0.16,0.34,0); leg.material=M.chair;
   }
-  const actor = {employeeIdx:index, name:"Karyawan "+(index+1), root, head, status:"available", activity:"idle", target:null, phase:index*0.7, speed:0.85, taskTitle:""};
+  const actor = {employeeIdx:index, name:initial.name, role:initial.role, room:initial.room, modelFile:initial.file, root, head, status:"available", activity:"idle", target:null, phase:index*0.7, speed:0.85, taskTitle:"", animationGroups:[], currentClip:"", modelLoaded:false, placeholderMeshes:root.getChildMeshes().slice()};
   root.getChildMeshes().forEach(mesh=>{mesh.isPickable=true;mesh.metadata={employee:actor};});
   root.getChildMeshes().forEach(mesh=>{
     mesh.actionManager=new ActionManager(scene);
@@ -178,13 +180,83 @@ function makeEmployee(index) {
   employees.push(actor);
   return actor;
 }
-for (let i=0;i<12;i++) makeEmployee(i);
+const CHARACTER_ROSTER = [
+  {idx:0,name:"Arka Zore",role:"CEO",file:"arka-zore.glb",heightM:1.82,room:"Executive Suite",position:[0,0.12,-10.3],rotationY:0,defaultClip:"Idle_Natural"},
+  {idx:1,name:"Nadia Pratama",role:"AI Creative Manager",file:"nadia-pratama.glb",heightM:1.68,room:"Creative Studio",position:[-8.6,0.12,-5.3],rotationY:-0.55,defaultClip:"Sit_Working"},
+  {idx:2,name:"Raka Wibisono",role:"AI Scriptwriter",file:"raka-wibisono.glb",heightM:1.76,room:"Creative Studio",position:[-12,0.12,-2.4],rotationY:0.35,defaultClip:"Sit_Working"},
+  {idx:3,name:"Sinta Maharani",role:"AI Storyboard Artist",file:"sinta-maharani.glb",heightM:1.64,room:"Creative Studio",position:[-9.2,0.12,-2.3],rotationY:-0.35,defaultClip:"Sit_Working"},
+  {idx:4,name:"Bima Santoso",role:"AI Character Designer",file:"bima-santoso.glb",heightM:1.79,room:"Art & Worldbuilding Lab",position:[9,0.12,-5.2],rotationY:0.25,defaultClip:"Sit_Working"},
+  {idx:5,name:"Laras Ayu",role:"AI Environment Designer",file:"laras-ayu.glb",heightM:1.70,room:"Art & Worldbuilding Lab",position:[12.1,0.12,-3],rotationY:-0.65,defaultClip:"Idle_Natural"},
+  {idx:6,name:"Dimas Kurniawan",role:"AI 2D Animator",file:"dimas-kurniawan.glb",heightM:1.74,room:"Animation & Technical Art Bay",position:[-12.3,0.12,4.3],rotationY:0.4,defaultClip:"Sit_Working"},
+  {idx:7,name:"Putri Anindya",role:"AI Visual QA",file:"putri-anindya.glb",heightM:1.66,room:"R&D, Engineering & QA Core",position:[8.4,0.12,4.2],rotationY:-0.45,defaultClip:"Idle_Natural"},
+  {idx:8,name:"Fajar Nugroho",role:"AI Research Lead",file:"fajar-nugroho.glb",heightM:1.78,room:"R&D, Engineering & QA Core",position:[11.8,0.12,4.1],rotationY:0.5,defaultClip:"Idle_Natural"},
+  {idx:9,name:"Maya Kusuma",role:"AI 3D Modeler",file:"maya-kusuma.glb",heightM:1.69,room:"Animation & Technical Art Bay",position:[-8.3,0.12,4.4],rotationY:-0.35,defaultClip:"Sit_Working"},
+  {idx:10,name:"Rizky Aditya",role:"AI 3D Animator",file:"rizky-aditya.glb",heightM:1.80,room:"Animation & Technical Art Bay",position:[-10.3,0.12,7.4],rotationY:0.15,defaultClip:"Idle_Natural"},
+  {idx:11,name:"Naufal Pradana",role:"AI Software Engineer",file:"naufal-pradana.glb",heightM:1.77,room:"R&D, Engineering & QA Core",position:[10.1,0.12,7.3],rotationY:-0.2,defaultClip:"Sit_Working"}
+];
+for (let i=0;i<12;i++) {
+  const actor=makeEmployee(i);
+  actor.root.rotation.y=CHARACTER_ROSTER[i].rotationY;
+}
+function setCharacterAnimation(actor, clipName) {
+  if (!actor?.animationGroups?.length) return false;
+  const wanted=String(clipName||"").toLowerCase();
+  const group=actor.animationGroups.find(g=>g.name.toLowerCase()===wanted || g.name.toLowerCase().includes(wanted));
+  if (!group || actor.currentClip===group.name) return Boolean(group);
+  actor.animationGroups.forEach(g=>g.stop());
+  group.start(true);
+  actor.currentClip=group.name;
+  return true;
+}
+async function loadCharacterModel(actor) {
+  if (!actor?.modelFile || actor.modelLoaded) return;
+  try {
+    const result=await SceneLoader.ImportMeshAsync("", "/assets/characters/", actor.modelFile, scene);
+    const visual=new TransformNode("glb-visual-"+actor.employeeIdx,scene);
+    for(const node of [...result.transformNodes,...result.meshes]) {
+      if(!node.parent && node!==visual) node.parent=visual;
+    }
+    visual.parent=actor.root;
+    visual.computeWorldMatrix(true);
+    const meshes=result.meshes.filter(m=>m.getTotalVertices()>0);
+    let minY=Infinity,maxY=-Infinity;
+    for(const mesh of meshes){
+      mesh.computeWorldMatrix(true);
+      const box=mesh.getBoundingInfo().boundingBox;
+      minY=Math.min(minY,box.minimumWorld.y);
+      maxY=Math.max(maxY,box.maximumWorld.y);
+      mesh.isPickable=true;
+      mesh.metadata={employee:actor};
+      mesh.actionManager=new ActionManager(scene);
+      mesh.actionManager.registerAction(new ExecuteCodeAction(ActionManager.OnPickTrigger,()=>showEmployee(actor)));
+    }
+    const measured=maxY-minY;
+    if(Number.isFinite(measured)&&measured>0.05) visual.scaling.setAll((CHARACTER_ROSTER[actor.employeeIdx].heightM||1.72)/measured);
+    for(const placeholder of actor.placeholderMeshes||[]) placeholder.dispose(false,true);
+    actor.placeholderMeshes=[];
+    actor.head=null;
+    actor.animationGroups=result.animationGroups||[];
+    actor.modelLoaded=true;
+    setCharacterAnimation(actor,CHARACTER_ROSTER[actor.employeeIdx].defaultClip||"Idle_Natural");
+  } catch(error) {
+    console.warn("Model GLB gagal dimuat:",actor.modelFile,error);
+    actor.modelLoaded=false;
+  }
+}
+async function loadCharacterRoster() {
+  // Stagger requests so mid-range Android devices do not decode all GLBs at once.
+  for(const actor of employees) {
+    await loadCharacterModel(actor);
+    await new Promise(resolve=>setTimeout(resolve,mobile?90:20));
+  }
+}
+loadCharacterRoster().catch(error=>console.warn("Roster GLB ZORE:",error));
 
 function showEmployee(actor) {
   const panel = document.getElementById("office-info");
   if (!panel) return;
-  panel.querySelector("strong").textContent = actor.name+" · "+(actor.status==="in_progress"?"Sedang bekerja":"Siap bekerja");
-  panel.querySelector("span").textContent = (actor.taskTitle || "Belum ada tugas aktif")+" · "+actor.activity;
+  panel.querySelector("strong").textContent = actor.name+" · "+actor.role+" · "+(actor.status==="in_progress"?"Sedang bekerja":"Siap bekerja");
+  panel.querySelector("span").textContent = actor.room+" · "+(actor.taskTitle || "Belum ada tugas aktif")+" · "+actor.activity;
   panel.hidden = false;
   window.selectedOfficeActor = actor;
   const actions = document.getElementById("office-employee-actions");
@@ -238,7 +310,7 @@ supabase?.channel("zore-office-roster-lite")
  .subscribe();
 
 window.__zoreOfficeGame = {
-  getEmployees:()=>employees.map(a=>({idx:a.employeeIdx,name:a.name,status:a.status,taskTitle:a.taskTitle,activity:a.activity,position:{x:a.root.position.x,z:a.root.position.z}})),
+  getEmployees:()=>employees.map(a=>({idx:a.employeeIdx,name:a.name,role:a.role,room:a.room,modelFile:a.modelFile,modelLoaded:a.modelLoaded,status:a.status,taskTitle:a.taskTitle,activity:a.activity,position:{x:a.root.position.x,z:a.root.position.z}})),
   getDepartments:()=>departments.map((d,index)=>({index,name:d.name,x:d.x,z:d.z,description:d.description})),
   focusEmployee(idx){const a=employees.find(e=>e.employeeIdx===Number(idx));if(!a)return false;camera.setTarget(a.root.position.clone());camera.radius=17;showEmployee(a);return true;},
   sendEmployeeToDepartment(idx,departmentIndex){const a=employees.find(e=>e.employeeIdx===Number(idx));const d=departments[Number(departmentIndex)];if(!a||!d||a.employeeIdx===4)return false;a.target=new Vector3(d.x,0.12,d.z);a.activity="walking";return true;},
@@ -259,6 +331,7 @@ document.getElementById("office-talk-to-employee")?.addEventListener("click",()=
   const other=employees.find(e=>e!==a&&e.employeeIdx!==4);
   const feed=document.getElementById("office-social-feed");
   if(feed)feed.textContent=other?a.name+" sedang berdiskusi dengan "+other.name+".":"Belum ada rekan yang tersedia.";
+  setCharacterAnimation(a,"Talk_Wave_React");
 });
 document.getElementById("office-call-employee")?.addEventListener("click",()=>{
   const a=window.selectedOfficeActor;if(!a)return;
@@ -276,14 +349,14 @@ engine.runRenderLoop(()=>{
     if(a.target){
       const dx=a.target.x-a.root.position.x,dz=a.target.z-a.root.position.z;
       const dist=Math.hypot(dx,dz);
-      if(dist<0.18){a.target=null;a.activity="idle";}
-      else{a.root.position.x+=dx/dist*a.speed*dt;a.root.position.z+=dz/dist*a.speed*dt;a.root.rotation.y=Math.atan2(-dx,-dz);}
+      if(dist<0.18){a.target=null;a.activity="idle";setCharacterAnimation(a,CHARACTER_ROSTER[a.employeeIdx].defaultClip||"Idle_Natural");}
+      else{a.root.position.x+=dx/dist*a.speed*dt;a.root.position.z+=dz/dist*a.speed*dt;a.root.rotation.y=Math.atan2(-dx,-dz);setCharacterAnimation(a,"Walk_Cycle");}
     }else if(now/1000+a.phase>0 && a.employeeIdx!==4 && Math.sin(now*0.0002+a.phase)>0.998){
       const d=departments[(a.employeeIdx+Math.floor(now/30000))%departments.length];
       a.target=new Vector3(d.x+(a.employeeIdx%2?0.9:-0.9),0.12,d.z);
       a.activity="berjalan ke "+d.name;
     }
-    a.head.rotation.y=Math.sin(now*0.001+a.phase)*0.08;
+    if(a.head)a.head.rotation.y=Math.sin(now*0.001+a.phase)*0.08;
   }
   scene.render();
   if(!firstFrame){
