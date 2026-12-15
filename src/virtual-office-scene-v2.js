@@ -195,7 +195,7 @@ function makeEmployee(index) {
     const leg = MeshBuilder.CreateCylinder("leg-"+index+"-"+side,{diameter:0.18,height:0.68,tessellation:6},scene);
     leg.parent=root; leg.position.set(side*0.16,0.34,0); leg.material=M.chair;
   }
-  const actor = {employeeIdx:index, name:"Karyawan "+(index+1), root, head, status:"available", activity:"idle", target:null, phase:index*0.7, speed:0.85, taskTitle:""};
+  const actor = {employeeIdx:index, name:"Karyawan "+(index+1), root, head, placeholderMeshes:root.getChildMeshes(), status:"available", activity:"idle", target:null, phase:index*0.7, speed:0.85, taskTitle:""};
   root.getChildMeshes().forEach(mesh=>{mesh.isPickable=true;mesh.metadata={employee:actor};});
   root.getChildMeshes().forEach(mesh=>{
     mesh.actionManager=new ActionManager(scene);
@@ -259,9 +259,7 @@ async function loadEmployeeGLB(actor) {
       actor.animationGroups=imported.animationGroups||[];
       actor.glbRoot=visualRoot;
       actor.glbLoaded=true;
-      for (const mesh of actor.root.getChildMeshes(false)) {
-        if (!mesh.name.startsWith("glb-")) mesh.setEnabled(false);
-      }
+      for (const mesh of actor.placeholderMeshes||[]) mesh.setEnabled(false);
       setCharacterAnimation(actor,"Idle_Natural",true);
       return true;
     } catch(error) {
@@ -378,7 +376,7 @@ engine.runRenderLoop(()=>{
       const dx=a.target.x-a.root.position.x,dz=a.target.z-a.root.position.z;
       const dist=Math.hypot(dx,dz);
       if(dist<0.18){a.target=null;a.activity="idle";setCharacterAnimation(a,a.status==="in_progress"?"Sit_Working":"Idle_Natural",true);}
-      else{if(a.activity!=="walking"){a.activity="walking";setCharacterAnimation(a,"Walk_Cycle",true);}a.root.position.x+=dx/dist*a.speed*dt;a.root.position.z+=dz/dist*a.speed*dt;a.root.rotation.y=Math.atan2(-dx,-dz);}
+      else{if(a.activeAnimation!=="Walk_Cycle"){a.activity="walking";setCharacterAnimation(a,"Walk_Cycle",true);}a.root.position.x+=dx/dist*a.speed*dt;a.root.position.z+=dz/dist*a.speed*dt;a.root.rotation.y=Math.atan2(-dx,-dz);}
     }else if(now/1000+a.phase>0 && a.employeeIdx!==4 && Math.sin(now*0.0002+a.phase)>0.998){
       const d=departments[(a.employeeIdx+Math.floor(now/30000))%departments.length];
       a.target=new Vector3(d.x+(a.employeeIdx%2?0.9:-0.9),0.12,d.z);
