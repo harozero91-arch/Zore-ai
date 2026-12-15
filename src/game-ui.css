@@ -1,0 +1,164 @@
+/* ZORE GAME UI — additive presentation layer for the existing hybrid company simulator.
+   No game state, employee data, task rules, or backend behavior is changed here. */
+body.zore-game-ui{
+  --game-bg:#070b14;--game-panel:rgba(13,22,38,.94);--game-line:rgba(116,177,196,.22);
+  --game-cyan:#64e7e8;--game-blue:#7ea7ff;--game-gold:#f0c878;--game-muted:#9aabc2;
+  background:
+    radial-gradient(ellipse at 14% 0%,rgba(35,116,145,.22),transparent 34rem),
+    radial-gradient(ellipse at 88% 14%,rgba(91,73,174,.17),transparent 32rem),
+    linear-gradient(rgba(91,151,176,.035) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(91,151,176,.035) 1px,transparent 1px),var(--game-bg);
+  background-size:auto,auto,34px 34px,34px 34px,auto;
+  color:#edf7ff;
+}
+body.zore-game-ui .topbar{
+  position:sticky;top:0;z-index:30;display:flex;gap:18px;align-items:center;
+  padding:13px max(4%,calc((100% - 1400px)/2));
+  border-bottom:1px solid var(--game-line);
+  background:rgba(5,11,22,.92);backdrop-filter:blur(18px);
+}
+body.zore-game-ui .topbar h1{margin:2px 0;font-size:clamp(23px,3vw,31px);letter-spacing:.15em}
+body.zore-game-ui .topbar p{margin:2px 0;font-size:11px;color:var(--game-muted)}
+body.zore-game-ui .topbar .eyebrow{font-size:9px;letter-spacing:.22em}
+body.zore-game-ui .top-actions{margin-left:auto;flex-direction:row;gap:10px}
+body.zore-game-ui .signed-in{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#c5d8e8}
+body.zore-game-ui .office-indicator{display:inline-flex}
+body.zore-game-ui .quick-nav{
+  position:sticky;top:68px;z-index:29;display:flex;gap:8px;overflow-x:auto;
+  padding:10px max(4%,calc((100% - 1400px)/2));scrollbar-width:none;
+  border-bottom:1px solid var(--game-line);background:rgba(7,13,25,.88);backdrop-filter:blur(16px)
+}
+body.zore-game-ui .quick-nav::-webkit-scrollbar{display:none}
+body.zore-game-ui .quick-nav a{
+  flex:0 0 auto;padding:9px 14px;border:1px solid var(--game-line);border-radius:9px;
+  background:rgba(18,34,52,.76);color:#bcd0e2;font-size:11px;font-weight:750;letter-spacing:.03em
+}
+body.zore-game-ui .quick-nav a:hover,body.zore-game-ui .quick-nav a:focus-visible{
+  color:#fff;border-color:var(--game-cyan);background:rgba(25,111,126,.28)
+}
+body.zore-game-ui main{width:min(1400px,94%);padding:18px 0 56px}
+body.zore-game-ui .office-intro{
+  position:relative;isolation:isolate;overflow:hidden;text-align:left;
+  display:flex;flex-direction:column;align-items:flex-start;min-height:280px;
+  margin:14px 0 18px;padding:clamp(25px,5vw,58px);
+  border:1px solid rgba(100,231,232,.28);border-radius:22px;
+  background:
+    radial-gradient(ellipse at 78% 30%,rgba(67,191,204,.2),transparent 27rem),
+    linear-gradient(115deg,rgba(12,30,47,.97),rgba(13,21,43,.93) 62%,rgba(31,27,66,.9));
+  box-shadow:0 24px 70px rgba(0,0,0,.34)
+}
+body.zore-game-ui .office-intro:after{
+  content:"";position:absolute;z-index:-1;right:-70px;top:-110px;width:390px;height:390px;
+  border:1px solid rgba(100,231,232,.15);border-radius:50%;
+  box-shadow:0 0 0 34px rgba(100,231,232,.025),0 0 0 70px rgba(126,167,255,.025)
+}
+body.zore-game-ui .office-intro>span{color:var(--game-cyan);font-size:10px;letter-spacing:.22em}
+body.zore-game-ui .office-intro h2{
+  max-width:760px;margin:13px 0 10px;text-align:left;color:#f2f8ff;
+  font:850 clamp(30px,5vw,54px)/1.04 Inter,system-ui,sans-serif;letter-spacing:-.045em
+}
+body.zore-game-ui .office-intro p{max-width:620px;margin:0;color:#b2c4d8;font-size:14px;line-height:1.8}
+body.zore-game-ui .quick-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:23px}
+body.zore-game-ui .quick-actions a,body.zore-game-ui .dashboard-launchers .launcher{
+  display:inline-flex;align-items:center;gap:12px;text-decoration:none;
+  border:1px solid rgba(100,231,232,.34);border-radius:12px;
+  background:linear-gradient(130deg,rgba(18,111,129,.26),rgba(48,58,113,.25));
+  color:#edfbff;font-weight:800;box-shadow:0 9px 25px rgba(0,0,0,.18)
+}
+body.zore-game-ui .quick-actions a{padding:12px 16px}
+body.zore-game-ui .quick-actions a:hover,body.zore-game-ui .dashboard-launchers .launcher:hover{
+  transform:translateY(-2px);border-color:var(--game-cyan);background:rgba(20,111,128,.32)
+}
+body.zore-game-ui .quick-task-helper{
+  max-width:none;margin:18px 0;padding:17px 20px;border:1px solid var(--game-line);
+  border-radius:16px;background:var(--game-panel);box-shadow:0 12px 35px rgba(0,0,0,.18)
+}
+body.zore-game-ui .quick-task-helper strong{color:#f1f7ff}
+body.zore-game-ui .quick-task-helper span{color:var(--game-muted)}
+body.zore-game-ui .quick-task-buttons{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+body.zore-game-ui .quick-task-buttons button{
+  padding:9px 12px;border:1px solid var(--game-line);border-radius:9px;
+  background:rgba(26,43,65,.82);color:#cde3f1;font-size:11px;font-weight:700
+}
+body.zore-game-ui .dashboard-launchers{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:20px 0
+}
+body.zore-game-ui .dashboard-launchers .launcher{
+  min-width:0;min-height:90px;padding:16px;background:var(--game-panel);border-color:var(--game-line)
+}
+body.zore-game-ui .launcher-icon{
+  display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;
+  border:1px solid rgba(100,231,232,.25);border-radius:12px;
+  background:rgba(29,110,128,.18);color:var(--game-cyan);font-size:22px
+}
+body.zore-game-ui .launcher strong,body.zore-game-ui .launcher small{display:block}
+body.zore-game-ui .launcher strong{font-size:12px;color:#edf7ff}
+body.zore-game-ui .launcher small{margin-top:5px;color:var(--game-muted);font-size:10px}
+body.zore-game-ui .virtual-office-entry{
+  min-height:130px;padding:22px!important;border-color:rgba(100,231,232,.3)!important;
+  background:linear-gradient(110deg,rgba(13,65,80,.5),rgba(27,34,72,.62))!important
+}
+body.zore-game-ui .virtual-office-entry h2{font-weight:850;letter-spacing:-.03em}
+body.zore-game-ui .section-heading{gap:12px;align-items:flex-end}
+body.zore-game-ui .section-heading h2,body.zore-game-ui .task-panel h2,
+body.zore-game-ui .activity-heading h2{
+  color:#eff7ff;font-family:Inter,system-ui,sans-serif;font-weight:800;letter-spacing:-.025em
+}
+body.zore-game-ui .task-panel,body.zore-game-ui .org-section,body.zore-game-ui .work-monitor,
+body.zore-game-ui .activity-feed,body.zore-game-ui .google-tools-panel{
+  max-width:none;margin:22px 0;padding:clamp(17px,2.5vw,28px);
+  border:1px solid var(--game-line);border-radius:18px;background:var(--game-panel);
+  box-shadow:0 18px 48px rgba(0,0,0,.22)
+}
+body.zore-game-ui .task-panel{max-width:none}
+body.zore-game-ui .task-panel input,body.zore-game-ui .task-panel textarea,
+body.zore-game-ui .task-panel select{
+  background:#080f1d;border-color:rgba(131,166,194,.28);color:#edf7ff;border-radius:10px
+}
+body.zore-game-ui .primary,body.zore-game-ui .task-panel button.primary{
+  background:linear-gradient(110deg,#63e4e6,#8ba8ff);color:#06131c;border-radius:10px
+}
+body.zore-game-ui .secondary{background:#17283d;border-color:var(--game-line);color:#d8eafa}
+body.zore-game-ui .employee-card,body.zore-game-ui .org-person,body.zore-game-ui .org-unit,
+body.zore-game-ui .work-card,body.zore-game-ui .profile-grid>div{
+  border-color:var(--game-line);background:linear-gradient(145deg,#13233a,#0b1425)
+}
+body.zore-game-ui .work-stats>div{border-color:var(--game-line);background:#0a1424}
+body.zore-game-ui .work-stats strong{color:var(--game-cyan)}
+body.zore-game-ui .work-card h3,body.zore-game-ui .org-person strong{color:#edf7ff}
+body.zore-game-ui .progress-track i{background:linear-gradient(90deg,#58dfe2,#819dff)}
+body.zore-game-ui footer{border-color:var(--game-line);color:#8296af;background:rgba(5,10,20,.6)}
+body.zore-game-ui .notice{z-index:80}
+body.zore-game-ui #innovation-lab{scroll-margin-top:140px}
+body.zore-game-ui #task-panel,body.zore-game-ui #work-monitor,body.zore-game-ui #organization{scroll-margin-top:140px}
+@media(max-width:900px){
+  body.zore-game-ui .dashboard-launchers{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:600px){
+  body.zore-game-ui .topbar{padding:11px 14px;gap:8px}
+  body.zore-game-ui .topbar h1{font-size:23px}
+  body.zore-game-ui .topbar p{font-size:9px}
+  body.zore-game-ui .top-actions{gap:6px}
+  body.zore-game-ui .signed-in{max-width:112px;font-size:9px}
+  body.zore-game-ui .top-actions button{padding:7px 9px;font-size:10px}
+  body.zore-game-ui .quick-nav{top:61px;padding:8px 12px}
+  body.zore-game-ui main{width:calc(100% - 22px);padding-top:10px}
+  body.zore-game-ui .office-intro{min-height:260px;margin:9px 0 13px;padding:25px 19px;border-radius:17px}
+  body.zore-game-ui .office-intro h2{font-size:clamp(29px,9vw,40px)}
+  body.zore-game-ui .office-intro p{font-size:12px}
+  body.zore-game-ui .quick-actions a{padding:10px 12px;font-size:11px}
+  body.zore-game-ui .dashboard-launchers{gap:8px;margin:13px 0}
+  body.zore-game-ui .dashboard-launchers .launcher{min-height:76px;padding:10px;gap:8px}
+  body.zore-game-ui .launcher-icon{width:34px;height:34px;flex-basis:34px;font-size:18px}
+  body.zore-game-ui .launcher strong{font-size:10px}
+  body.zore-game-ui .launcher small{font-size:9px}
+  body.zore-game-ui .task-panel,body.zore-game-ui .org-section,body.zore-game-ui .work-monitor,
+  body.zore-game-ui .activity-feed,body.zore-game-ui .google-tools-panel{padding:14px;border-radius:15px}
+  body.zore-game-ui .section-heading{align-items:flex-start;flex-direction:column}
+  body.zore-game-ui .section-heading h2{font-size:20px}
+}
+@media(prefers-reduced-motion:reduce){
+  body.zore-game-ui *,body.zore-game-ui *:before,body.zore-game-ui *:after{
+    animation-duration:.01ms!important;transition-duration:.01ms!important
+  }
+}
