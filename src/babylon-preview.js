@@ -19,7 +19,7 @@ const status=document.getElementById("engineStatus");
 const qualitySelect=document.getElementById("quality");
 const mobile=matchMedia("(max-width:760px)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 let quality="auto",disposed=false,lastFrame=performance.now(),frames=0,fps=0;
-const engine=new Engine(canvas,false,{preserveDrawingBuffer:false,stencil:false,antialias:!mobile,powerPreference:"high-performance"},false);
+const engine=new Engine(canvas,false,{preserveDrawingBuffer:false,stencil:false,antialias:true,powerPreference:"high-performance"},false);
 const scene=new Scene(engine);
 scene.clearColor=new Color4(0,0,0,0);
 scene.ambientColor=new Color3(.22,.20,.17);
@@ -29,8 +29,8 @@ camera.lowerBetaLimit=.72;camera.upperBetaLimit=1.38;
 camera.lowerAlphaLimit=-Math.PI*.82;camera.upperAlphaLimit=Math.PI*.32;
 camera.panningSensibility=95;camera.wheelPrecision=45;camera.pinchPrecision=90;
 camera.attachControl(canvas,true);
-const hemi=new HemisphericLight("softAmbient",new Vector3(0,1,0),scene);hemi.intensity=.82;hemi.groundColor=new Color3(.30,.25,.20);
-const sun=new DirectionalLight("warmKey",new Vector3(-.45,-1,.35),scene);sun.position=new Vector3(-12,20,-8);sun.intensity=mobile?.8:1.05;
+const hemi=new HemisphericLight("softAmbient",new Vector3(0,1,0),scene);hemi.intensity=1.05;hemi.groundColor=new Color3(.30,.25,.20);
+const sun=new DirectionalLight("warmKey",new Vector3(-.45,-1,.35),scene);sun.position=new Vector3(-12,20,-8);sun.intensity=mobile?1.0:1.2;
 function mat(name,color,rough=.7,metal=0){
  const m=new PBRMaterial(name,scene);m.albedoColor=Color3.FromHexString(color);m.roughness=rough;m.metallic=metal;return m;
 }
@@ -144,7 +144,7 @@ let shadows=null;
 if(!mobile){shadows=new ShadowGenerator(1024,sun);shadows.useBlurExponentialShadowMap=true;shadows.blurKernel=16;for(const mesh of scene.meshes){if(mesh.name.includes("employee")||mesh.name.includes("desk")||mesh.name.includes("chair"))shadows.addShadowCaster(mesh);}}
 function applyQuality(next){
  quality=next;
- const level=next==="high"?1:next==="low"?(mobile?2.2:1.6):(mobile?1.65:1.15);
+ const level=next==="high"?1:next==="low"?(mobile?1.5:1.35):(mobile?1.1:1.05);
  engine.setHardwareScalingLevel(level);
  if(shadows)shadows.getShadowMap().refreshRate=next==="low"?2:1;
 }
