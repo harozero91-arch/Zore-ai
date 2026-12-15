@@ -96,7 +96,7 @@ if(app){
 }
 const OWNER_EMAIL="rendareza83@gmail.com";
 
-let currentUser=null, officeData={tasks:[],reports:[],activity:[]}, resultRows=[], selectedEmployee=EMPLOYEE_PROFILES[0], syncTimer=null;
+let currentUser=null, officeData={tasks:[],reports:[],activity:[]}, resultRows=[], repairRuns=[], selectedEmployee=EMPLOYEE_PROFILES[0], syncTimer=null;
 let googleNotebookAccessToken=null, notebookAutoSyncPaused=false, activeTaskFilter="queue", activeTaskPage=1;
 supabase?.auth.onAuthStateChange((event,session)=>{if(session?.provider_token)googleNotebookAccessToken=session.provider_token;if(event==="SIGNED_OUT")googleNotebookAccessToken=null;});
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -641,6 +641,8 @@ async function performOfficeSync(redraw=false){
   officeData={tasks:data?.tasks||[],reports:data?.reports||[],activity:data?.activity||[]};
   const ids=officeData.tasks.map(t=>t.id).filter(Boolean);
   if(ids.length){
+    const {data:repairRows}=await supabase.from("office_task_repair_runs").select("id,task_id,source_version,target_version,status,diagnosis,root_cause,collaborator_idx,blocked_reason,created_at,updated_at").in("task_id",ids).order("created_at",{ascending:false});
+    repairRuns=repairRows||[];
     const resultQuery=()=>supabase.from("office_task_results")
       .select("id,task_id,version,content,model,created_at,storage_path,file_name,content_type,build_status,build_run_id,build_workflow_url,build_branch,build_commit_sha,build_error,build_updated_at,build_attempt,files_manifest")
       .in("task_id",ids).order("version",{ascending:false});
@@ -662,7 +664,7 @@ async function performOfficeSync(redraw=false){
       const {data:refreshed,error:refreshError}=await resultQuery();
       if(!refreshError)resultRows=(refreshed||[]).map(r=>progressMap.has(r.id)?{...r,build_progress:progressMap.get(r.id)}:r);
     }
-  } else resultRows=[];
+  } else {resultRows=[];repairRuns=[];}
   if(googleNotebookAccessToken&&!notebookAutoSyncPaused)void syncFinalWorkToNotebook(true);
   if(redraw)renderWorkspace();
   else {
@@ -852,9 +854,9 @@ async function handleWorkListClick(event){
     const taskId=retryButton.dataset.retryTask;
     if(!taskId||!window.confirm("Masukkan kembali tahap yang gagal ke antrean? Versi baru akan dibuat dan hasil sebelumnya tetap disimpan."))return;
     const original=retryButton.textContent;retryButton.disabled=true;retryButton.textContent="Memasukkan ke antrean…";
-    const {error}=await supabase.rpc("office_retry_failed_task",{p_task:taskId});
-    if(error){retryButton.disabled=false;retryButton.textContent=original;showNotice("Percobaan ulang gagal disimpan: "+error.message,"error");return;}
-    await syncOffice(true);showNotice("Tahap berhasil dimasukkan kembali ke antrean. Worker akan mengambilnya otomatis.","success");
+    const {data,error}=await supabase.functions.invoke("office-self-repair",{body:{task_id:taskId}});
+    if(error||!data?.ok){retryButton.disabled=false;retryButton.textContent=original;showNotice("Self-Repair tidak dapat dimulai: "+(data?.error||error?.message||"respons backend tidak valid"),"error");return;}
+    await syncOffice(true);showNotice(data.needs_ceo?"Analisis selesai, tetapi menunggu keputusan CEO.":"Analisis akar masalah selesai. Revisi versi baru masuk antrean karyawan AI.","success");
     return;
   }
   const downloadButton=target.closest("[data-download-result]");
