@@ -218,35 +218,73 @@ function selectGameTab(tab,showTabs=true){
  document.querySelectorAll(".game-hud-view").forEach(v=>v.hidden=v.id!=="gameView-"+tab);
  if(["employees","tasks","overview","workforce"].includes(tab)){refreshGameData();if(tab==="workforce")renderAIWorkforce();}
 }
-function setZoreLayer(layer){
- const destinations=["office","employees","tasks","workforce","communication","company"];
- if(!destinations.includes(layer)&&layer!=="backend")layer="office";
- document.querySelectorAll("#layerNav [data-layer]").forEach(button=>{
-  const active=button.dataset.layer===layer;
-  button.classList.toggle("active",active);
-  if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");
- });
- hudPanel.classList.remove("open");
- communicationLayer.hidden=true;
- backendLayer.hidden=true;
- if(layer==="office")return;
- if(["employees","tasks","workforce","company"].includes(layer)){
-  hudPanel.classList.add("open");
-  const tabByLayer={employees:"employees",tasks:"tasks",workforce:"workforce",company:"overview"};
-  selectGameTab(tabByLayer[layer],false);
-  const heading=document.querySelector(".game-hud-header b");
-  if(heading)heading.textContent=({employees:"EMPLOYEE CENTER",tasks:"MISSION & TASK CENTER",workforce:"AI WORKFORCE CENTER",company:"COMPANY MANAGEMENT"})[layer];
-  return;
- }
- if(layer==="communication"){
-  communicationLayer.hidden=false;
-  loadNaturalChatList();
-  return;
- }
- if(layer==="backend"){
-  backendLayer.hidden=false;
-  updateBackendLayer();
- }
+function setZoreLayer(layer) {
+  const destinations = [
+    "office",
+    "employees",
+    "tasks",
+    "workforce",
+    "communication",
+    "company"
+  ];
+
+  if (!destinations.includes(layer) && layer !== "backend") {
+    layer = "office";
+  }
+
+  document.querySelectorAll("#layerNav [data-layer]").forEach((button) => {
+    const active = button.dataset.layer === layer;
+    button.classList.toggle("active", active);
+
+    if (active) {
+      button.setAttribute("aria-current", "page");
+    } else {
+      button.removeAttribute("aria-current");
+    }
+  });
+
+  hudPanel.classList.remove("open");
+  communicationLayer.hidden = true;
+  backendLayer.hidden = true;
+
+  if (layer === "office") {
+    return;
+  }
+
+  if (["employees", "tasks", "workforce", "company"].includes(layer)) {
+    hudPanel.classList.add("open");
+
+    const tabByLayer = {
+      employees: "employees",
+      tasks: "tasks",
+      workforce: "workforce",
+      company: "overview"
+    };
+
+    selectGameTab(tabByLayer[layer], false);
+
+    const heading = document.querySelector(".game-hud-header b");
+    if (heading) {
+      heading.textContent = {
+        employees: "EMPLOYEE CENTER",
+        tasks: "MISSION & TASK CENTER",
+        workforce: "AI WORKFORCE CENTER",
+        company: "COMPANY MANAGEMENT"
+      }[layer];
+    }
+    return;
+  }
+
+  if (layer === "communication") {
+    communicationLayer.hidden = false;
+    loadNaturalChatList();
+    return;
+  }
+
+  if (layer === "backend") {
+    backendLayer.hidden = false;
+    updateBackendLayer();
+  }
 }
 function updateBackendLayer(){
  const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
