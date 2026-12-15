@@ -48,14 +48,14 @@ engine.setHardwareScalingLevel(getOfficeHardwareScale());
 const scene = new Scene(engine);
 scene.clearColor = new Color4(0.018, 0.035, 0.06, 1);
 
-const camera = new ArcRotateCamera("ZORE-Isometric", -Math.PI / 4, 1.08, 42, new Vector3(0, 0, 1), scene);
+const camera = new ArcRotateCamera("ZORE-Isometric", -Math.PI / 4, 1.08, 58, new Vector3(0, 0, 0), scene);
 // Keep Babylon's native pointer input on the actual canvas. One finger orbits;
 // two fingers pinch to zoom and pan. Browser page gestures stay disabled only
 // inside the canvas; the HTML controls remain independently tappable.
 camera.attachControl(canvas, false);
 camera.inertia = 0.82;
-camera.lowerRadiusLimit = 19;
-camera.upperRadiusLimit = 65;
+camera.lowerRadiusLimit = 20;
+camera.upperRadiusLimit = 112;
 camera.lowerBetaLimit = 0.32;
 camera.upperBetaLimit = 1.48;
 camera.wheelPrecision = 42;
@@ -142,8 +142,50 @@ function showInfo(info) {
   panel.innerHTML = "<strong>" + escapeHtml(info.name) + "</strong><span>" + escapeHtml(info.description) + "</span>";
   panel.hidden = false;
 }
-box("campus-plinth", 0, -0.38, 0, 36, 0.55, 29, mats.ground);
-box("main-floor", 0, -0.12, 0, 33.5, 0.22, 26, mats.floor);
+box("campus-plinth", 0, -0.38, 0, 66, 0.55, 58, mats.ground);
+box("campus-paved-area", 0, -0.105, 0, 60, 0.12, 52, mats.wall);
+box("main-floor", 0, -0.02, 0, 33.5, 0.22, 26, mats.floor);
+
+// Expanded ZORE campus: arrival plaza, lobby, parking and landscaped outdoor space.
+// The existing 12 work zones remain in place; these additions extend the playable campus.
+const campusPathMat = material("Campus walkways", "#526879");
+const campusRoadMat = material("Campus road", "#202d39");
+const campusLineMat = material("Parking markings", "#a9c5d2");
+const treeMat = material("Campus greenery", "#347c68");
+const trunkMat = material("Tree trunks", "#76533a");
+const lobbyGlassMat = material("Lobby facade glass", "#3b91b3", true, 0.32);
+
+box("front-arrival-plaza", 0, 0.02, 17.2, 25, 0.16, 8, campusPathMat);
+box("front-walkway", 0, 0.025, 13.2, 8, 0.12, 5.2, mats.floor);
+box("campus-main-road", 0, -0.015, -22.1, 56, 0.13, 8.4, campusRoadMat);
+box("parking-lot", 0, 0.035, -21.6, 36, 0.10, 6.8, campusPathMat);
+for (let i = -8; i <= 8; i += 2) {
+  box("parking-bay-" + i, i, 0.105, -21.6, 0.055, 0.018, 5.8, campusLineMat);
+}
+box("parking-back-line", 0, 0.105, -18.7, 36, 0.018, 0.055, campusLineMat);
+box("parking-front-line", 0, 0.105, -24.5, 36, 0.018, 0.055, campusLineMat);
+
+// A distinct reception building at the front of the existing office floor.
+box("lobby-foundation", 0, 0.24, 18.6, 14, 0.36, 6.2, mats.floor);
+box("lobby-left-wing", -6.8, 1.65, 18.6, 0.4, 2.8, 6.2, mats.wall);
+box("lobby-right-wing", 6.8, 1.65, 18.6, 0.4, 2.8, 6.2, mats.wall);
+box("lobby-back-wall", 0, 1.65, 21.55, 13.2, 2.8, 0.25, mats.wall);
+box("lobby-glass-front", 0, 1.55, 15.55, 12.8, 2.5, 0.12, lobbyGlassMat);
+box("lobby-roof", 0, 3.12, 18.6, 14.4, 0.22, 6.5, mats.ground);
+box("lobby-entry-door-left", -0.72, 1.45, 15.42, 1.15, 2.3, 0.12, mats.glass);
+box("lobby-entry-door-right", 0.72, 1.45, 15.42, 1.15, 2.3, 0.12, mats.glass);
+box("lobby-sign", 0, 3.38, 15.5, 5.8, 0.42, 0.16, mats.cyan);
+label("ZORE AI · MAIN LOBBY", 0, 3.48, 18.2, 7.8);
+
+// Four landscaped garden islands around the expanded building wings.
+for (const [index, x, z] of [[0,-27,15],[1,27,15],[2,-27,-13],[3,27,-13]]) {
+  box("garden-bed-" + index, x, 0.16, z, 4.2, 0.32, 4.2, treeMat);
+  const trunk = MeshBuilder.CreateCylinder("garden-tree-trunk-" + index, {height:1.65,diameter:0.34,tessellation:8}, scene);
+  trunk.position.set(x,1.05,z); trunk.material=trunkMat;
+  const crown = MeshBuilder.CreateSphere("garden-tree-crown-" + index, {diameter:2.15,segments:8}, scene);
+  crown.position.set(x,2.2,z); crown.material=treeMat;
+}
+label("PARKIR & DROP-OFF", 0, 0.18, -25.7, 7.2);
 
 const departments = [
   ["PROGRAMMING", -11, 8, "Pengembangan aplikasi, sistem, dan otomasi."],
@@ -157,7 +199,12 @@ const departments = [
   ["OPERATIONS", -11, -10, "Koordinasi dan pemantauan operasional."],
   ["HR & PEOPLE", -4, -10, "Pengelolaan profil dan kolaborasi karyawan."],
   ["ADMINISTRATION", 4, -10, "Administrasi dan dokumentasi perusahaan."],
-  ["MEETING HUB", 11, -10, "Rapat, evaluasi, dan perencanaan tim."]
+  ["MEETING HUB", 11, -10, "Rapat, evaluasi, dan perencanaan tim."],
+  ["EXECUTIVE SUITE", -20, 8, "Kantor direktur dan pusat pengambilan keputusan."],
+  ["RECEPTION & LOBBY", 20, 8, "Penerimaan tamu dan pusat informasi perusahaan."],
+  ["TRAINING CENTER", -20, -7, "Ruang pelatihan, pembelajaran, dan pengembangan karyawan."],
+  ["CAFETERIA", 20, -7, "Area istirahat dan interaksi antar-karyawan."],
+  ["CONFERENCE HALL", 0, -18, "Aula besar untuk rapat perusahaan dan presentasi."]
 ];
 
 departments.forEach(([name, x, z, description], index) => {
