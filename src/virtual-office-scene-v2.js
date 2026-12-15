@@ -240,7 +240,7 @@ async function loadEmployeeGLB(actor) {
       const imported=await SceneLoader.ImportMeshAsync("", "/characters/", filename, scene);
       const visualRoot=new TransformNode("glb-visual-"+actor.employeeIdx,scene);
       for (const node of [...imported.meshes,...imported.transformNodes]) {
-        if (node.name!=="__root__" && !node.parent) node.parent=visualRoot;
+        if (!node.parent) node.parent=visualRoot;
       }
       visualRoot.parent=actor.root;
       visualRoot.computeWorldMatrix(true);
@@ -357,6 +357,7 @@ document.getElementById("office-talk-to-employee")?.addEventListener("click",()=
   const a=window.selectedOfficeActor;if(!a)return;
   const other=employees.find(e=>e!==a&&e.employeeIdx!==4);
   const feed=document.getElementById("office-social-feed");
+  setCharacterAnimation(a,"Talk_Wave_React",false);
   if(feed)feed.textContent=other?a.name+" sedang berdiskusi dengan "+other.name+".":"Belum ada rekan yang tersedia.";
 });
 document.getElementById("office-call-employee")?.addEventListener("click",()=>{
