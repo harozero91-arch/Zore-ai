@@ -276,6 +276,7 @@ function renderAIWorkforce(){
  const list=document.getElementById("aiEmployeeTests");
  const initiator=document.getElementById("aiDiscussionInitiator");
  const participants=document.getElementById("aiDiscussionParticipants");
+ const chatSpeaker=document.getElementById("aiChatSpeaker"),chatRecipient=document.getElementById("aiChatRecipient");
  if(!statusEl||!stats||!list)return;
  const enabledProfiles=gameProfiles.filter(p=>p.enabled).length;
  statusEl.textContent=gameEmployees.length+" identitas · "+enabledProfiles+" profil AI aktif · "+gameMinds.length+" memori identitas tersedia.";
@@ -284,6 +285,8 @@ function renderAIWorkforce(){
  const options=gameEmployees.map(e=>'<option value="'+Number(e.idx)+'">'+safeText(e.name)+' · '+safeText(e.role)+'</option>').join("");
  if(initiator&&!initiator.dataset.ready){initiator.innerHTML=options;initiator.value="1";initiator.dataset.ready="1";}
  if(participants&&!participants.dataset.ready){participants.innerHTML=options;[1,11].forEach(i=>{const o=[...participants.options].find(x=>Number(x.value)===i);if(o)o.selected=true;});participants.dataset.ready="1";}
+ if(chatSpeaker&&!chatSpeaker.dataset.ready){chatSpeaker.innerHTML=options;chatSpeaker.value="1";chatSpeaker.dataset.ready="1";}
+ if(chatRecipient&&!chatRecipient.dataset.ready){chatRecipient.innerHTML=options;chatRecipient.value="11";chatRecipient.dataset.ready="1";}
 }
 async function runEmployeeCapabilityTest(idx){
  const status=document.getElementById("ai-test-status-"+idx);
@@ -331,6 +334,62 @@ document.getElementById("aiStartDiscussion")?.addEventListener("click",async()=>
  }catch(error){result.textContent="Diskusi belum berhasil: "+String(error.message||error);}
  finally{button.disabled=false;}
 });
+
+async function startNaturalEmployeeChat(){
+ const speaker=Number(document.getElementById("aiChatSpeaker")?.value);
+ const recipient=Number(document.getElementById("aiChatRecipient")?.value);
+ const out=document.getElementById("aiNaturalChatResult");
+ const button=document.getElementById("aiStartNaturalChat");
+ if(speaker===recipient){out.textContent="Pilih dua karyawan yang berbeda.";return;}
+ button.disabled=true;out.textContent="Dua agen sedang bercakap berdasarkan identitas dan riwayat nyata…";
+ try{
+  const {data,error}=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"start_natural_chat",speaker_idx:speaker,recipient_idx:recipient,reason:"Menyapa rekan kerja dan menanyakan kabar secara alami"}});
+  if(error||data?.error)throw new Error(data?.message||data?.error||error?.message||"Obrolan gagal.");
+  out.innerHTML=data.messages.map(m=>'<div class="ai-natural-message"><b>'+safeText(m.name)+' · '+safeText(m.role)+'</b><br>'+safeText(m.content)+'</div>').join("");
+  await loadNaturalChatList();
+ }catch(e){out.textContent="Obrolan gagal: "+String(e.message||e);}
+ finally{button.disabled=false;}
+}
+async function loadNaturalChatList(){
+ const select=document.getElementById("aiChatHistorySelect");if(!select)return;
+ const {data,error}=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"chat_list"}});
+ if(error||data?.error)return;
+ select.innerHTML=(data.conversations||[]).map(c=>'<option value="'+safeText(c.id)+'">'+safeText(c.title)+' · '+new Date(c.last_message_at||c.created_at).toLocaleString("id-ID")+'</option>').join("");
+}
+async function showNaturalChatHistory(){
+ const id=document.getElementById("aiChatHistorySelect")?.value,out=document.getElementById("aiChatHistory");if(!id||!out)return;
+ out.textContent="Memuat riwayat…";
+ const {data,error}=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"chat_history",conversation_id:id}});
+ if(error||data?.error){out.textContent="Riwayat gagal dimuat: "+(data?.message||error?.message||data?.error);return;}
+ const names=new Map(gameEmployees.map(e=>[Number(e.idx),e.name]));
+ out.innerHTML=(data.messages||[]).map(m=>'<div class="ai-natural-message"><b>'+safeText(names.get(Number(m.employee_idx))||"Karyawan")+'</b><br>'+safeText(m.content)+'<small> · '+new Date(m.created_at).toLocaleString("id-ID")+'</small></div>').join("")||"Belum ada pesan.";
+}
+let naturalChatTimer=null;
+function setNaturalChatMode(enabled){
+ const button=document.getElementById("aiAutoChatToggle"),status=document.getElementById("aiNaturalChatStatus");
+ if(naturalChatTimer)clearInterval(naturalChatTimer);naturalChatTimer=null;
+ localStorage.setItem("zoreNaturalChatEnabled",enabled?"1":"0");
+ if(button)button.textContent=enabled?"Matikan interaksi spontan":"Aktifkan interaksi spontan saat kantor terbuka";
+ if(status)status.textContent=enabled?"Interaksi spontan aktif saat halaman kantor terbuka. Batas sistem: maksimal satu percakapan global per 30 menit dan jeda per karyawan 4 jam.":"Interaksi spontan nonaktif.";
+ if(enabled){
+  naturalChatTimer=setInterval(async()=>{
+   if(document.visibilityState!=="visible"||!gameUser)return;
+   const {data,error}=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"autonomous_chat_tick"}});
+   if(error||data?.error){if(status)status.textContent="Interaksi otomatis tertunda: "+(data?.message||error?.message||"provider belum tersedia");return;}
+   if(data?.success&&!data.skipped){
+    const out=document.getElementById("aiNaturalChatResult");
+    if(out)out.innerHTML=data.messages.map(m=>'<div class="ai-natural-message"><b>'+safeText(m.name)+' · '+safeText(m.role)+'</b><br>'+safeText(m.content)+'</div>').join("");
+    await loadNaturalChatList();
+    if(status)status.textContent="Percakapan spontan AI tersimpan · "+new Date().toLocaleTimeString("id-ID");
+   }
+  },15*60*1000);
+ }
+}
+document.getElementById("aiStartNaturalChat")?.addEventListener("click",startNaturalEmployeeChat);
+document.getElementById("aiLoadChatHistory")?.addEventListener("click",showNaturalChatHistory);
+document.getElementById("aiAutoChatToggle")?.addEventListener("click",()=>setNaturalChatMode(localStorage.getItem("zoreNaturalChatEnabled")!=="1"));
+if(localStorage.getItem("zoreNaturalChatEnabled")==="1")setNaturalChatMode(true);
+
 async function gameAssignTask(idx){
  const e=gameEmployees.find(x=>Number(x.idx)===Number(idx));if(!e)return;
  const title=prompt("Judul tugas untuk "+e.name+":");if(!title?.trim())return;
