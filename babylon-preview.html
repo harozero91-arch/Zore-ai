@@ -239,11 +239,93 @@ body.compact .mobile-dashboard-back{display:inline-flex}
 
 .ai-workforce-section select{max-width:100%;min-height:40px}.ai-workforce-section button{margin:5px 4px 5px 0}.ai-discussion-result{overflow-wrap:anywhere}
 .ai-natural-message{padding:10px;margin:8px 0;border:1px solid #28465b;border-radius:10px;background:#0c1d30;font-size:12px;line-height:1.55}.ai-natural-message b{color:#72dce2}
+
+/* ZORE six-layer workspace: explicit stacking contexts and independent scroll regions */
+#app{position:relative;isolation:isolate;min-height:0}
+#layerNav{position:relative;z-index:20;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 12px;background:#071523;border-bottom:1px solid #27485d;min-width:0}
+.layer-nav-links,.layer-camera-tools{display:flex;align-items:center;gap:6px;min-width:0}
+.layer-nav-links{overflow-x:auto;scrollbar-width:thin;flex:1}
+#layerNav button,#layerNav a{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 11px;border:1px solid #294d63;border-radius:9px;background:#10263a;color:#e9f7ff;text-decoration:none;font:600 11px Inter,system-ui,sans-serif;white-space:nowrap;cursor:pointer}
+#layerNav [data-layer].active{background:#08677d;border-color:#59d7df;color:#fff}
+.layer-camera-tools{border-left:1px solid #29485b;padding-left:8px}
+#viewport{position:relative;z-index:0;min-width:0;min-height:0;flex:1 1 auto}
+#viewport canvas{position:absolute;inset:0;width:100%;height:100%}
+#viewport .stats{display:none;z-index:5;right:12px;bottom:12px;max-width:calc(100% - 24px)}
+body.zore-debug-on #viewport .stats{display:block}
+#gameHud{position:fixed;z-index:30;inset:0;pointer-events:none}
+.game-hud-toggle{display:none!important}
+.game-hud-panel{position:fixed;z-index:30;inset:calc(env(safe-area-inset-top,0px) + 58px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);width:auto;max-width:none;max-height:none;margin:0;border-radius:16px;overflow:hidden;display:none;flex-direction:column;pointer-events:auto}
+.game-hud-panel.open{display:flex}
+.game-hud-header,.game-hud-tabs{flex:0 0 auto}
+.game-hud-tabs{overflow-x:auto;scrollbar-width:thin}
+.game-hud-view{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain}
+.game-hud-columns{min-height:0}
+.game-employee-list,.game-employee-details,.game-task-list,.ai-workforce-wrap{min-width:0;max-height:none;overflow:visible}
+.ai-workforce-wrap{padding:14px;overflow-y:auto}
+#communicationLayer,#backendLayer{position:fixed;z-index:32;inset:calc(env(safe-area-inset-top,0px) + 58px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);min-width:0;min-height:0;overflow:hidden;border:1px solid #315a70;border-radius:16px;background:#061322f7;color:#eaf7ff;box-shadow:0 16px 55px #0009;display:flex;flex-direction:column}
+#communicationLayer[hidden],#backendLayer[hidden]{display:none}
+.layer-workspace-header{position:relative;z-index:2;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px;background:#0c2136;border-bottom:1px solid #29485b}
+.layer-workspace-header small{font-size:10px;letter-spacing:.15em;color:#65dce4}
+.layer-workspace-header h2{margin:4px 0;font-size:20px}
+.layer-workspace-header p{margin:0;color:#a9c1d3;font-size:12px;line-height:1.5}
+.layer-workspace-header button{flex:0 0 auto}
+.communication-content{flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:14px;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,.9fr);gap:14px;align-items:start}
+#naturalChatSection{min-width:0;margin:0;padding:14px;border:1px solid #28465b;border-radius:12px;background:#0b1d30}
+#employeeChat{position:relative;inset:auto;z-index:auto;width:100%;height:min(620px,72dvh);min-height:360px;border-radius:12px;box-shadow:none}
+#employeeChat[hidden]{display:none}
+.backend-status-grid{flex:1 1 auto;min-height:0;overflow:auto;padding:16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-content:start;gap:12px}
+.backend-status-grid article{min-width:0;padding:15px;border:1px solid #28465b;border-radius:12px;background:#0b1d30}
+.backend-status-grid small,.backend-status-grid strong,.backend-status-grid span{display:block;overflow-wrap:anywhere}
+.backend-status-grid small{color:#91b3c8;font-size:11px}.backend-status-grid strong{margin:8px 0;color:#6de0e4;font-size:20px}.backend-status-grid span,.backend-note{color:#b4c9d9;font-size:12px;line-height:1.5}
+.backend-note{padding:0 16px 16px;margin:0}
+#viewport .hint{z-index:4;max-width:min(440px,calc(100% - 24px))}
+@media(max-width:760px){
+ #layerNav{padding:6px 8px;align-items:stretch;flex-direction:column;gap:5px;padding-top:calc(6px + env(safe-area-inset-top,0px))}
+ .layer-nav-links{width:100%;gap:5px}
+ .layer-nav-links button,.layer-nav-links a{min-height:40px;padding:8px 10px;font-size:11px}
+ .layer-camera-tools{border:0;padding:0;justify-content:flex-end}
+ .layer-camera-tools button{min-width:42px;min-height:38px}
+ .game-hud-panel{inset:calc(env(safe-area-inset-top,0px) + 104px) 6px calc(env(safe-area-inset-bottom,0px) + 6px);border-radius:13px}
+ #communicationLayer,#backendLayer{inset:calc(env(safe-area-inset-top,0px) + 104px) 6px calc(env(safe-area-inset-bottom,0px) + 6px);border-radius:13px}
+ .layer-workspace-header{padding:11px;align-items:flex-start}
+ .layer-workspace-header h2{font-size:17px}
+ .layer-workspace-header p{font-size:11px}
+ .layer-workspace-header button{font-size:10px;padding:8px}
+ .communication-content{grid-template-columns:minmax(0,1fr);padding:9px;gap:10px}
+ #employeeChat{height:58dvh;min-height:320px}
+ .backend-status-grid{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px;gap:8px}
+ .backend-status-grid article{padding:11px}
+ .backend-status-grid strong{font-size:17px}
+ .game-hud-columns{grid-template-columns:minmax(0,1fr)}
+ .game-employee-list{border-right:0;border-bottom:1px solid #20384d;max-height:32dvh}
+ .game-employee-details{padding:12px}
+}
+@media(max-width:380px){
+ .layer-nav-links button,.layer-nav-links a{font-size:10px;padding:7px 8px}
+ .layer-workspace-header{flex-direction:column}
+ .backend-status-grid{grid-template-columns:minmax(0,1fr)}
+}
 </style>
 </head>
 <body><div id="app">
 <header class="top"><div><div class="brand">ZORE AI · RENDER ENGINE TEST</div><div class="heading">Kantor Virtual · Babylon.js</div></div><div class="tools"><a class="home-link" href="/" aria-label="Kembali ke dashboard ZORE">← Dashboard</a><select id="quality" aria-label="Kualitas grafis"><option value="auto">Otomatis</option><option value="low">Ringan</option><option value="high">Tinggi</option></select><button id="loadOffice" type="button">Muat model Blender</button><button id="restoreOffice" type="button" hidden>Kembalikan kantor</button><input id="officeModel" type="file" accept=".glb,model/gltf-binary" hidden><button id="zoomIn" type="button" aria-label="Perbesar tampilan">＋ Zoom</button><button id="zoomOut" type="button" aria-label="Perkecil tampilan">− Zoom</button><button id="reset" type="button">Reset kamera</button></div></header>
 <a class="mobile-dashboard-back" href="/" aria-label="Kembali ke web utama ZORE">← Web utama</a>
+<nav id="layerNav" aria-label="Navigasi enam layer ZORE">
+ <div class="layer-nav-links">
+  <button type="button" data-layer="office" class="active" aria-current="page">🏢 Kantor 3D</button>
+  <button type="button" data-layer="employees">👥 Karyawan</button>
+  <a href="/" data-layer-link="company">🏛️ Manajemen</a>
+  <button type="button" data-layer="game">🎮 Game Center</button>
+  <button type="button" data-layer="communication">💬 Komunikasi</button>
+  <button type="button" data-layer="backend">⚙️ AI & Backend</button>
+ </div>
+ <div class="layer-camera-tools" aria-label="Kontrol kamera">
+  <button type="button" id="layerZoomOut" aria-label="Perkecil">−</button>
+  <button type="button" id="layerZoomIn" aria-label="Perbesar">＋</button>
+  <button type="button" id="layerCameraReset">Reset</button>
+  <button type="button" id="layerDebugToggle" aria-pressed="false">Debug</button>
+ </div>
+</nav>
 <main id="viewport"><canvas id="renderCanvas" aria-label="Pratinjau kantor virtual Babylon.js"></canvas><div class="hint">Geser untuk memutar · cubit untuk zoom · dua jari untuk menggeser</div><div class="stats" id="stats">Menyiapkan mesin 3D…</div></main>
 <section id="gameHud" aria-label="Tool karyawan dan game"><button id="gameHudToggle" class="game-hud-toggle" type="button">👥 Karyawan & Game <span>＋</span></button><div id="gameHudPanel" class="game-hud-panel"><header class="game-hud-header"><div><b>ZORE GAME CENTER</b><small id="gameCoinBalance">Menghubungkan data ZORE…</small></div><div><button id="gameHudRefresh" type="button">↻</button><button id="gameHudClose" type="button">×</button></div></header><nav class="game-hud-tabs"><button data-game-tab="overview" class="active" type="button">Perusahaan</button><button data-game-tab="employees" type="button">Karyawan</button><button data-game-tab="tasks" type="button">Misi & Tugas</button><button data-game-tab="workforce" type="button">AI Workforce</button></nav><div id="gameView-overview" class="game-hud-view"><div id="gameOverview" class="game-overview"><p>Memuat perkembangan perusahaan…</p></div></div><div id="gameView-employees" class="game-hud-view"><div class="game-hud-columns"><div id="gameEmployeeList" class="game-employee-list"><p>Memuat karyawan…</p></div><div id="gameEmployeeDetails" class="game-employee-details"><p>Pilih karyawan.</p></div></div></div><div id="gameView-tasks" class="game-hud-view" hidden><div id="gameTaskList" class="game-task-list"></div></div>
 <div id="gameView-workforce" class="game-hud-view" hidden><div class="ai-workforce-wrap">
@@ -252,7 +334,7 @@ body.compact .mobile-dashboard-back{display:inline-flex}
 <section class="ai-workforce-section"><h3>Uji kompetensi individual</h3><p>Pengujian memanggil AI berdasarkan identitas, jabatan, dan instruksi spesifik. Uji seluruh karyawan memakai hingga 12 permintaan AI.</p><button id="aiTestAll" class="game-primary" type="button">Uji seluruh 12 karyawan</button><div id="aiEmployeeTests" class="ai-employee-tests"></div></section>
 <section class="ai-workforce-section"><h3>Mulai diskusi AI-ke-AI</h3><label>Topik diskusi<input id="aiDiscussionTopic" maxlength="2000" placeholder="Contoh: Evaluasi kendala pekerjaan dan usulkan solusi"></label><div class="ai-discussion-fields"><label>Penginisiasi<select id="aiDiscussionInitiator"></select></label><label>Peserta (pilih 2–4)<select id="aiDiscussionParticipants" multiple size="5"></select></label></div><button id="aiStartDiscussion" class="game-primary" type="button">Mulai diskusi nyata</button><div id="aiDiscussionResult" class="ai-discussion-result" aria-live="polite"></div></section>
 
-<section class="ai-workforce-section"><h3>Percakapan alami antar karyawan</h3>
+<section id="naturalChatSection" class="ai-workforce-section"><h3>Percakapan alami antar karyawan</h3>
 <p>AI menghasilkan sapaan dan balasan dari profil masing-masing serta riwayat yang tersimpan. Percakapan spontan dibatasi agar tidak menjadi spam; fitur otomatis berjalan saat kantor virtual tetap terbuka.</p>
 <div class="ai-discussion-fields"><label>Yang memulai<select id="aiChatSpeaker"></select></label><label>Rekan bicara<select id="aiChatRecipient"></select></label></div>
 <button id="aiStartNaturalChat" class="game-primary" type="button">Mulai obrolan AI nyata</button><label>Peserta grup (3–4 karyawan)<select id="aiChatGroupParticipants" multiple size="4"></select></label><button id="aiStartGroupChat" class="game-primary" type="button">Mulai obrolan grup AI</button>
@@ -263,6 +345,22 @@ body.compact .mobile-dashboard-back{display:inline-flex}
 <div id="aiChatHistory" class="ai-discussion-result"></div>
 </section>
 </div></div></div></section>
+<section id="communicationLayer" class="layer-workspace" hidden aria-label="Communication Center">
+ <header class="layer-workspace-header"><div><small>ZORE AI · LAYER 5</small><h2>Communication Center</h2><p>Chat pribadi, percakapan AI-ke-AI, grup, dan riwayat tersimpan.</p></div><button type="button" data-layer-close>← Kembali ke kantor</button></header>
+ <div class="communication-content" id="communicationContent"></div>
+</section>
+<section id="backendLayer" class="layer-workspace" hidden aria-label="Backend dan AI Engine">
+ <header class="layer-workspace-header"><div><small>ZORE AI · LAYER 6</small><h2>Backend & AI Engine</h2><p>Ringkasan koneksi dan data yang dibaca dari sesi aktif. Panel ini tidak menampilkan rahasia atau API key.</p></div><button type="button" data-layer-close>← Kembali ke kantor</button></header>
+ <div class="backend-status-grid">
+  <article><small>Database Supabase</small><strong id="backendDbStatus">Memeriksa…</strong><span>Data dibaca melalui sesi pengguna yang aktif.</span></article>
+  <article><small>Roster karyawan</small><strong id="backendEmployeeCount">—</strong><span>Identitas karyawan dari database ZORE.</span></article>
+  <article><small>Profil AI aktif</small><strong id="backendProfileCount">—</strong><span>Profil AI yang tersedia pada sesi.</span></article>
+  <article><small>Memori individual</small><strong id="backendMindCount">—</strong><span>Konfigurasi identitas dan memori karyawan.</span></article>
+  <article><small>Antrean tugas terbaca</small><strong id="backendTaskCount">—</strong><span>Jumlah tugas yang dimuat untuk dashboard Game Center.</span></article>
+  <article><small>Engine 3D</small><strong id="backendRenderStatus">Babylon.js</strong><span id="backendRenderDetail">Kanvas kantor virtual.</span></article>
+ </div>
+ <p class="backend-note">Informasi ini merupakan status data yang berhasil dimuat di browser, bukan klaim bahwa seluruh worker, provider AI, antrean, atau layanan eksternal sedang aktif. Pemeriksaan log server dan health check provider belum ditambahkan ke panel ini.</p>
+</section>
 <section id="employeeChat" class="employee-chat" hidden aria-label="Percakapan karyawan">
   <header class="employee-chat-head"><div><small>RUANG KOMUNIKASI ZORE</small><strong id="employeeChatName">Karyawan</strong><span id="employeeChatRole"></span></div><button id="employeeChatClose" type="button" aria-label="Tutup percakapan">×</button></header>
   <div id="employeeChatMessages" class="employee-chat-messages" aria-live="polite"><p class="chat-empty">Mulai percakapan dengan karyawan ini.</p></div>
