@@ -202,6 +202,61 @@ document.addEventListener("visibilitychange",()=>{if(document.hidden){engine.sto
 function render(){if(disposed||document.hidden)return;scene.render();frames++;const now=performance.now();if(now-lastFrame>=1000){fps=Math.round(frames*1000/(now-lastFrame));frames=0;lastFrame=now;stats.textContent=fps+" FPS · "+(mobile?"Android/mobile":"desktop")+" · "+quality+" · "+engine.getRenderWidth()+"×"+engine.getRenderHeight();}}
 engine.runRenderLoop(render);
 
+
+/* SIX-LAYER NAVIGATION — keeps each workspace isolated while retaining the live 3D scene. */
+const layerNav=document.getElementById("layerNav");
+const communicationLayer=document.getElementById("communicationLayer");
+const backendLayer=document.getElementById("backendLayer");
+const communicationContent=document.getElementById("communicationContent");
+const naturalChatSection=document.getElementById("naturalChatSection");
+const employeeChatElement=document.getElementById("employeeChat");
+if(communicationContent&&naturalChatSection)communicationContent.appendChild(naturalChatSection);
+if(communicationContent&&employeeChatElement)communicationContent.appendChild(employeeChatElement);
+function selectGameTab(tab){
+ document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("active",b.dataset.gameTab===tab));
+ document.querySelectorAll(".game-hud-view").forEach(v=>v.hidden=v.id!=="gameView-"+tab);
+ if(["employees","tasks","overview","workforce"].includes(tab)){refreshGameData();if(tab==="workforce")renderAIWorkforce();}
+}
+function setZoreLayer(layer){
+ document.querySelectorAll("[data-layer]").forEach(b=>{
+  const active=b.dataset.layer===layer;b.classList.toggle("active",active);
+  if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
+ });
+ hudPanel.classList.remove("open");
+ communicationLayer.hidden=true;backendLayer.hidden=true;
+ if(layer==="office"){return;}
+ if(layer==="employees"||layer==="game"){
+  hudPanel.classList.add("open");selectGameTab(layer==="employees"?"employees":"overview");return;
+ }
+ if(layer==="communication"){
+  communicationLayer.hidden=false;loadNaturalChatList();return;
+ }
+ if(layer==="backend"){
+  backendLayer.hidden=false;updateBackendLayer();return;
+ }
+}
+function updateBackendLayer(){
+ const set=(id,value)=>{const el=document.getElementById(id);if(el)el.textContent=value;};
+ set("backendDbStatus",gameUser?"Terhubung · sesi aktif":"Belum ada sesi database");
+ set("backendEmployeeCount",gameEmployees.length+"/12");
+ set("backendProfileCount",gameProfiles.filter(p=>p.enabled).length+"/12");
+ set("backendMindCount",gameMinds.length+"/12");
+ set("backendTaskCount",String(gameTasks.length));
+ set("backendRenderStatus",engine?"Babylon.js aktif":"Engine belum siap");
+ set("backendRenderDetail",engine.getRenderWidth()+" × "+engine.getRenderHeight()+" · "+quality+" · "+(mobile?"mobile":"desktop"));
+}
+layerNav?.addEventListener("click",event=>{
+ const button=event.target.closest("[data-layer]");if(button)setZoreLayer(button.dataset.layer);
+});
+document.querySelectorAll("[data-layer-close]").forEach(button=>button.addEventListener("click",()=>setZoreLayer("office")));
+document.getElementById("layerZoomIn")?.addEventListener("click",()=>{camera.radius=Math.max(camera.lowerRadiusLimit,camera.radius-4);});
+document.getElementById("layerZoomOut")?.addEventListener("click",()=>{camera.radius=Math.min(camera.upperRadiusLimit,camera.radius+4);});
+document.getElementById("layerCameraReset")?.addEventListener("click",()=>{camera.setTarget(new Vector3(0,0,0));camera.alpha=-Math.PI/2;camera.beta=1.08;camera.radius=18;});
+document.getElementById("layerDebugToggle")?.addEventListener("click",event=>{
+ const enabled=document.body.classList.toggle("zore-debug-on");event.currentTarget.setAttribute("aria-pressed",String(enabled));
+ event.currentTarget.textContent=enabled?"Debug: ON":"Debug";
+});
+
 /* ZORE GAME DATA HUD — live employee roster, tasks, approvals and coin ledger. */
 const hud=document.getElementById("gameHud"),hudPanel=document.getElementById("gameHudPanel");
 const hudBalance=document.getElementById("gameCoinBalance"),hudRoster=document.getElementById("gameEmployeeList"),hudDetails=document.getElementById("gameEmployeeDetails"),hudOverview=document.getElementById("gameOverview");
