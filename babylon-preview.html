@@ -48,6 +48,60 @@
 .mobile-dashboard-back{display:none;position:fixed;z-index:80;top:max(12px,env(safe-area-inset-top));left:12px;align-items:center;justify-content:center;min-height:44px;padding:10px 15px;border:1px solid #53d3dc;border-radius:13px;background:#071d32ed;color:#effbff;text-decoration:none;font-size:13px;font-weight:800;box-shadow:0 7px 22px #0008;backdrop-filter:blur(10px)}
 @media(max-width:760px){.mobile-dashboard-back{display:inline-flex}}
 body.compact .mobile-dashboard-back{display:inline-flex}
+
+/* Mobile layout: separate navigation and game controls into distinct corners */
+@media(max-width:760px){
+  .mobile-dashboard-back{
+    top:max(10px,env(safe-area-inset-top));
+    left:10px;
+    right:auto;
+    z-index:90;
+    min-height:42px;
+    padding:9px 13px;
+  }
+  #gameHud{
+    position:fixed;
+    top:auto;
+    right:10px;
+    bottom:max(12px,env(safe-area-inset-bottom));
+    left:10px;
+    z-index:70;
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    gap:8px;
+    pointer-events:none;
+  }
+  #gameHud > *{pointer-events:auto}
+  .game-hud-toggle{
+    width:auto;
+    min-width:0;
+    min-height:48px;
+    padding:12px 17px;
+    font-size:14px;
+    border-radius:14px;
+  }
+  .game-hud-panel{
+    position:fixed;
+    top:auto;
+    right:10px;
+    bottom:calc(max(12px,env(safe-area-inset-bottom)) + 60px);
+    left:10px;
+    width:auto;
+    max-width:none;
+    max-height:min(70dvh,620px);
+    margin:0;
+    overflow:auto;
+  }
+  .game-hud-header{padding:11px 13px}
+  .game-hud-tabs{position:sticky;top:0;z-index:3;background:#071321}
+  .game-hud-columns{display:block}
+  .game-employee-list{max-height:25dvh;overflow:auto}
+  .game-employee-details{max-height:25dvh;overflow:auto}
+}
+@media(min-width:761px){
+  .mobile-dashboard-back{display:none}
+}
 </style>
 </head>
 <body><div id="app">
