@@ -48,10 +48,37 @@ async function boot(){
       window.addEventListener("zore-office-render-ready",()=>{clearTimeout(timer);resolve(true);},{once:true});
     });
     if(!ready)throw new Error("Renderer Babylon.js tidak menghasilkan frame 3D pertama dalam 10 detik.");
-    window.__zoreOfficeDiagnostics={renderer:"Babylon WebGL 3D",employees:12,viewport:{width:innerWidth,height:innerHeight}};
-    if(feed)feed.textContent="Kantor 3D aktif · 12 karakter sedang beraktivitas.";
-    showStatus("Kantor 3D aktif","Scene 3D berhasil dirender. 12 karakter dan lingkungan kantor telah dimuat.");
-    setTimeout(()=>panel?.remove(),4500);
+    const assets=await new Promise(resolve=>{
+      if(window.__zoreEmployeeAssetsReady){
+        resolve({report:window.zoreEmployeeAssetReport||[]});
+        return;
+      }
+      const timer=setTimeout(()=>resolve({timeout:true,report:window.zoreEmployeeAssetReport||[]}),25000);
+      window.addEventListener("zore-office-assets-ready",event=>{
+        clearTimeout(timer);
+        resolve(event.detail||{report:window.zoreEmployeeAssetReport||[]});
+      },{once:true});
+    });
+    const report=assets.report||[];
+    const loaded=Number.isInteger(assets.loaded)?assets.loaded:report.filter(item=>item.status==="loaded").length;
+    const fallback=Number.isInteger(assets.failed)?assets.failed:report.filter(item=>item.status==="fallback").length;
+    window.__zoreOfficeDiagnostics={
+      renderer:"Babylon WebGL 3D",employees:12,glbLoaded:loaded,glbFallback:fallback,
+      assetLoadTimedOut:!!assets.timeout,assetReport:report,
+      viewport:{width:innerWidth,height:innerHeight}
+    };
+    if(feed)feed.textContent=assets.timeout
+      ?"Kantor 3D tampil · model karakter masih dimuat."
+      :"Kantor 3D aktif · "+loaded+"/12 karakter GLB · "+fallback+" cadangan.";
+    if(assets.timeout){
+      showStatus("Kantor 3D tampil · karakter masih dimuat","Scene 3D sudah dirender. Pemuatan model GLB belum selesai dalam 25 detik; status akan tercatat di diagnosis, tanpa mengklaim semua model sudah aktif.");
+    }else if(fallback){
+      const failed=report.filter(item=>item.status==="fallback").map(item=>"Karyawan "+item.employee+": "+(item.error||"gagal dimuat")).join("\\n");
+      showStatus("Kantor 3D aktif · "+loaded+"/12 model GLB",fallback+" karakter memakai model cadangan. Periksa diagnosis teknis untuk daftar aset yang gagal.\\n"+failed);
+    }else{
+      showStatus("Kantor 3D aktif","12 model karakter GLB berhasil dimuat. Status mesh dan animasi tersedia pada diagnosis.");
+    }
+    setTimeout(()=>panel?.remove(),(assets.timeout||fallback)?12000:4500);
   }catch(error){
     console.error("ZORE Virtual Office 3D renderer failed:",error);
     window.__zoreOfficeDiagnostics={renderer:"failed",webgl:webglStatus(),error:String(error?.stack||error)};
