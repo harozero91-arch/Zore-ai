@@ -1,0 +1,39 @@
+{
+  "project_name": "Denah Rumah 3D Modern Tropis",
+  "studio": "ZORE AI",
+  "version": "1.0.0",
+  "units": {
+    "system": "metric",
+    "scale_length": 1.0
+  },
+  "site_specifications": {
+    "total_land_area_m2": 1000,
+    "building_footprint_m2": 280,
+    "dimensions": {
+      "width_m": 14.0,
+      "length_m": 20.0,
+      "height_m": 3.2
+    },
+    "room_count": 3,
+    "features": [
+      "Inner Courtyard",
+      "Open Plan Living",
+      "Natural Ventilation"
+    ]
+  },
+  "hierarchy": {
+    "root_collection": "ZORE_Tropical_House_Collection",
+    "sub_collections": [
+      "Floors",
+      "Exterior_Walls",
+      "Interior_Walls",
+      "Openings_Doors_Windows"
+    ]
+  },
+  "export_settings": {
+    "format": "GLB",
+    "apply_modifiers": true,
+    "include_materials": true,
+    "z_up": true
+  }
+}
