@@ -130,7 +130,7 @@ body.compact .mobile-dashboard-back{display:inline-flex}
 .employee-chat-actions button{border:1px solid #3e8798;background:#0b6175;color:#fff;border-radius:10px;padding:9px 12px;font-weight:700}
 .employee-chat-actions button:disabled{opacity:.5}
 .employee-chat-foot{display:flex;justify-content:space-between;gap:8px;padding:0 12px 11px;color:#8daabd;font-size:10px}
-.employee-chat-foot label{display:flex;gap:5px;align-items:center;white-space:nowrap}
+.employee-chat-foot label{display:flex;gap:5px;align-items:center;white-space:nowrap}.employee-chat-foot button{background:#0b5369;color:#fff;border:1px solid #36859a;border-radius:8px;padding:5px 8px;font-size:10px;white-space:nowrap}
 @media(max-width:760px){#employeeChat{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:min(70dvh,560px);}}
 </style>
 </head>
@@ -143,6 +143,6 @@ body.compact .mobile-dashboard-back{display:inline-flex}
   <header class="employee-chat-head"><div><small>RUANG KOMUNIKASI ZORE</small><strong id="employeeChatName">Karyawan</strong><span id="employeeChatRole"></span></div><button id="employeeChatClose" type="button" aria-label="Tutup percakapan">×</button></header>
   <div id="employeeChatMessages" class="employee-chat-messages" aria-live="polite"><p class="chat-empty">Mulai percakapan dengan karyawan ini.</p></div>
   <div class="employee-chat-actions"><button id="employeeChatMic" type="button" title="Dikte suara">🎙</button><input id="employeeChatInput" type="text" maxlength="12000" placeholder="Tulis instruksi atau pertanyaan…" autocomplete="off"><button id="employeeChatSend" type="button">Kirim</button></div>
-  <div class="employee-chat-foot"><label><input id="employeeChatSpeak" type="checkbox" checked> Bacakan jawaban</label><span id="employeeChatStatus">Percakapan tersimpan otomatis</span></div>
+  <div class="employee-chat-foot"><label><input id="employeeChatSpeak" type="checkbox" checked> Bacakan jawaban</label><button id="employeeChatAssign" type="button">＋ Beri tugas</button><span id="employeeChatStatus">Percakapan tersimpan otomatis</span></div>
 </section><footer class="foot"><span>BABYLON.JS · IMPOR MODEL BLENDER GLB</span><span class="status" id="engineStatus">Memuat Babylon.js</span></footer>
 </div><script>if(new URLSearchParams(location.search).has("compact"))document.body.classList.add("compact");</script><script type="module" src="/src/babylon-preview.js"></script></body></html>
