@@ -259,9 +259,11 @@ async function refreshGameData(){
  const [er,tr,lr,pr,mr]=await Promise.all([
   supabase.from("office_employees").select("idx,name,role,persona").eq("owner_id",gameUser.id).order("idx"),
   supabase.from("office_tasks").select("id,employee_idx,title,status,progress,created_at,approved_at").eq("owner_id",gameUser.id).order("created_at",{ascending:false}).limit(100),
-  supabase.from("zore_coin_ledger").select("employee_idx,entry_type,amount,task_id,created_at").eq("owner_id",gameUser.id).order("created_at",{ascending:false}).limit(500)
+  supabase.from("zore_coin_ledger").select("employee_idx,entry_type,amount,task_id,created_at").eq("owner_id",gameUser.id).order("created_at",{ascending:false}).limit(500),
+  supabase.from("office_employee_ai_profiles").select("employee_idx,enabled,provider,model").eq("owner_id",gameUser.id),
+  supabase.from("office_employee_minds").select("employee_idx").eq("owner_id",gameUser.id)
  ]);
- const err=er.error||tr.error||lr.error;if(err){hudRoster.innerHTML="<p>Gagal memuat data: "+safeText(err.message)+"</p>";return;}
+ const err=er.error||tr.error||lr.error||pr.error||mr.error;if(err){hudRoster.innerHTML="<p>Gagal memuat data: "+safeText(err.message)+"</p>";return;}
  gameEmployees=er.data||[];gameTasks=tr.data||[];gameLedger=lr.data||[];gameProfiles=pr.data||[];gameMinds=mr.data||[];
  if(!selectedGameEmployee&&gameEmployees.length)selectedGameEmployee=gameEmployees.find(e=>Number(e.idx)===1)||gameEmployees[0];
  renderGameHud();
