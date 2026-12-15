@@ -113,11 +113,36 @@ body.compact .mobile-dashboard-back{display:inline-flex}
 }
 @media(min-width:761px){
   .mobile-dashboard-back{display:none}
-}</style>
+} 
+#employeeChat{position:fixed;z-index:80;right:14px;top:14px;bottom:14px;width:min(410px,calc(100vw - 28px));display:flex;flex-direction:column;border:1px solid #45cbd4;border-radius:18px;background:#061322f5;color:#eaf7ff;box-shadow:0 18px 70px #000b;overflow:hidden;font-family:Inter,system-ui,sans-serif}
+#employeeChat[hidden]{display:none}
+.employee-chat-head{display:flex;justify-content:space-between;align-items:center;padding:14px 16px;background:linear-gradient(120deg,#0d3045,#10203b);border-bottom:1px solid #285268}
+.employee-chat-head small,.employee-chat-head strong,.employee-chat-head span{display:block}
+.employee-chat-head small{font-size:10px;letter-spacing:.14em;color:#61dce2}.employee-chat-head strong{font-size:17px;margin:5px 0}.employee-chat-head span{font-size:12px;color:#abc5d8}
+.employee-chat-head button{background:#17334a;color:#fff;border:1px solid #3d7186;border-radius:10px;padding:7px 12px;font-size:20px}
+.employee-chat-messages{flex:1;min-height:120px;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.chat-bubble{max-width:88%;padding:10px 12px;border-radius:13px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.chat-bubble.user{align-self:flex-end;background:#0b5970;border:1px solid #2a9cb0}
+.chat-bubble.assistant{align-self:flex-start;background:#152a40;border:1px solid #31506a}
+.chat-empty{color:#a9c0d0;font-size:13px;text-align:center;margin:auto}
+.employee-chat-actions{display:flex;gap:7px;padding:10px;border-top:1px solid #23445a}
+.employee-chat-actions input{min-width:0;flex:1;background:#0b1c2e;border:1px solid #35566d;border-radius:10px;color:#fff;padding:10px;font-size:13px}
+.employee-chat-actions button{border:1px solid #3e8798;background:#0b6175;color:#fff;border-radius:10px;padding:9px 12px;font-weight:700}
+.employee-chat-actions button:disabled{opacity:.5}
+.employee-chat-foot{display:flex;justify-content:space-between;gap:8px;padding:0 12px 11px;color:#8daabd;font-size:10px}
+.employee-chat-foot label{display:flex;gap:5px;align-items:center;white-space:nowrap}
+@media(max-width:760px){#employeeChat{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:min(70dvh,560px);}}
+</style>
 </head>
 <body><div id="app">
 <header class="top"><div><div class="brand">ZORE AI · RENDER ENGINE TEST</div><div class="heading">Kantor Virtual · Babylon.js</div></div><div class="tools"><a class="home-link" href="/" aria-label="Kembali ke dashboard ZORE">← Dashboard</a><select id="quality" aria-label="Kualitas grafis"><option value="auto">Otomatis</option><option value="low">Ringan</option><option value="high">Tinggi</option></select><button id="loadOffice" type="button">Muat model Blender</button><button id="restoreOffice" type="button" hidden>Kembalikan kantor</button><input id="officeModel" type="file" accept=".glb,model/gltf-binary" hidden><button id="zoomIn" type="button" aria-label="Perbesar tampilan">＋ Zoom</button><button id="zoomOut" type="button" aria-label="Perkecil tampilan">− Zoom</button><button id="reset" type="button">Reset kamera</button></div></header>
 <a class="mobile-dashboard-back" href="/" aria-label="Kembali ke web utama ZORE">← Web utama</a>
 <main id="viewport"><canvas id="renderCanvas" aria-label="Pratinjau kantor virtual Babylon.js"></canvas><div class="hint">Geser untuk memutar · cubit untuk zoom · dua jari untuk menggeser</div><div class="stats" id="stats">Menyiapkan mesin 3D…</div></main>
-<section id="gameHud" aria-label="Tool karyawan dan game"><button id="gameHudToggle" class="game-hud-toggle" type="button">👥 Karyawan & Game <span>＋</span></button><div id="gameHudPanel" class="game-hud-panel"><header class="game-hud-header"><div><b>ZORE GAME CENTER</b><small id="gameCoinBalance">Menghubungkan data ZORE…</small></div><div><button id="gameHudRefresh" type="button">↻</button><button id="gameHudClose" type="button">×</button></div></header><nav class="game-hud-tabs"><button data-game-tab="overview" class="active" type="button">Perusahaan</button><button data-game-tab="employees" type="button">Karyawan</button><button data-game-tab="tasks" type="button">Misi & Tugas</button></nav><div id="gameView-overview" class="game-hud-view"><div id="gameOverview" class="game-overview"><p>Memuat perkembangan perusahaan…</p></div></div><div id="gameView-employees" class="game-hud-view"><div class="game-hud-columns"><div id="gameEmployeeList" class="game-employee-list"><p>Memuat karyawan…</p></div><div id="gameEmployeeDetails" class="game-employee-details"><p>Pilih karyawan.</p></div></div></div><div id="gameView-tasks" class="game-hud-view" hidden><div id="gameTaskList" class="game-task-list"></div></div></div></section><footer class="foot"><span>BABYLON.JS · IMPOR MODEL BLENDER GLB</span><span class="status" id="engineStatus">Memuat Babylon.js</span></footer>
+<section id="gameHud" aria-label="Tool karyawan dan game"><button id="gameHudToggle" class="game-hud-toggle" type="button">👥 Karyawan & Game <span>＋</span></button><div id="gameHudPanel" class="game-hud-panel"><header class="game-hud-header"><div><b>ZORE GAME CENTER</b><small id="gameCoinBalance">Menghubungkan data ZORE…</small></div><div><button id="gameHudRefresh" type="button">↻</button><button id="gameHudClose" type="button">×</button></div></header><nav class="game-hud-tabs"><button data-game-tab="overview" class="active" type="button">Perusahaan</button><button data-game-tab="employees" type="button">Karyawan</button><button data-game-tab="tasks" type="button">Misi & Tugas</button></nav><div id="gameView-overview" class="game-hud-view"><div id="gameOverview" class="game-overview"><p>Memuat perkembangan perusahaan…</p></div></div><div id="gameView-employees" class="game-hud-view"><div class="game-hud-columns"><div id="gameEmployeeList" class="game-employee-list"><p>Memuat karyawan…</p></div><div id="gameEmployeeDetails" class="game-employee-details"><p>Pilih karyawan.</p></div></div></div><div id="gameView-tasks" class="game-hud-view" hidden><div id="gameTaskList" class="game-task-list"></div></div></div></section>
+<section id="employeeChat" class="employee-chat" hidden aria-label="Percakapan karyawan">
+  <header class="employee-chat-head"><div><small>RUANG KOMUNIKASI ZORE</small><strong id="employeeChatName">Karyawan</strong><span id="employeeChatRole"></span></div><button id="employeeChatClose" type="button" aria-label="Tutup percakapan">×</button></header>
+  <div id="employeeChatMessages" class="employee-chat-messages" aria-live="polite"><p class="chat-empty">Mulai percakapan dengan karyawan ini.</p></div>
+  <div class="employee-chat-actions"><button id="employeeChatMic" type="button" title="Dikte suara">🎙</button><input id="employeeChatInput" type="text" maxlength="12000" placeholder="Tulis instruksi atau pertanyaan…" autocomplete="off"><button id="employeeChatSend" type="button">Kirim</button></div>
+  <div class="employee-chat-foot"><label><input id="employeeChatSpeak" type="checkbox" checked> Bacakan jawaban</label><span id="employeeChatStatus">Percakapan tersimpan otomatis</span></div>
+</section><footer class="foot"><span>BABYLON.JS · IMPOR MODEL BLENDER GLB</span><span class="status" id="engineStatus">Memuat Babylon.js</span></footer>
 </div><script>if(new URLSearchParams(location.search).has("compact"))document.body.classList.add("compact");</script><script type="module" src="/src/babylon-preview.js"></script></body></html>
