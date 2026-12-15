@@ -78,6 +78,28 @@ for(const x of [-10,0,10]){cylinder("gold column",.16,7,x,3.5,-8,gold,16);cylind
 for(const x of [-8,0,8]){box("ceiling light",3,.08,.55,x,7.5,-2,gold);box("light diffuser",2.7,.04,.42,x,7.43,-2,marble);}
 const generatedOfficeMeshes=new Set(scene.meshes);
 let importedOfficeRoot=null;
+let importedAnimationGroups=[];
+let activeChatEmployee=null,activeChatConversation=null;
+const chatPanel=document.getElementById("employeeChat"),chatMessages=document.getElementById("employeeChatMessages"),chatInput=document.getElementById("employeeChatInput"),chatStatus=document.getElementById("employeeChatStatus"),chatName=document.getElementById("employeeChatName"),chatRole=document.getElementById("employeeChatRole");
+const chatHistoryByEmployee=new Map();
+function addChatBubble(role,text){const empty=chatMessages.querySelector(".chat-empty");if(empty)empty.remove();const bubble=document.createElement("div");bubble.className="chat-bubble "+(role==="user"?"user":"assistant");bubble.textContent=String(text||"");chatMessages.appendChild(bubble);chatMessages.scrollTop=chatMessages.scrollHeight;}
+async function openEmployeeChat(employee){
+ if(!employee||!gameUser)return;activeChatEmployee=employee;activeChatConversation=null;chatName.textContent=employee.name;chatRole.textContent=employee.role||"Karyawan ZORE AI";chatPanel.hidden=false;chatMessages.innerHTML='<p class="chat-empty">Memuat riwayat percakapan…</p>';chatInput.focus();
+ const cached=chatHistoryByEmployee.get(Number(employee.idx));if(cached){activeChatConversation=cached.id;chatMessages.innerHTML="";for(const m of cached.messages)addChatBubble(m.role,m.content);return;}
+ try{const {data:cs,error}=await supabase.from("ai_conversations").select("id,employee_idx,updated_at").eq("owner_id",gameUser.id).eq("employee_idx",Number(employee.idx)).order("updated_at",{ascending:false}).limit(1);if(error)throw error;
+ if(cs?.length){activeChatConversation=cs[0].id;const {data:rows,error:me}=await supabase.from("ai_messages").select("role,content,created_at").eq("owner_id",gameUser.id).eq("conversation_id",activeChatConversation).order("created_at",{ascending:true}).limit(80);if(me)throw me;chatMessages.innerHTML="";for(const m of rows||[])addChatBubble(m.role,m.content);chatHistoryByEmployee.set(Number(employee.idx),{id:activeChatConversation,messages:rows||[]});if(!rows?.length)chatMessages.innerHTML='<p class="chat-empty">Belum ada pesan. Mulai percakapan.</p>';}else chatMessages.innerHTML='<p class="chat-empty">Belum ada percakapan. Kirim pertanyaan atau instruksi pertama.</p>';chatStatus.textContent="Riwayat tersimpan di ZORE";
+ }catch(error){chatMessages.innerHTML="";addChatBubble("assistant","Riwayat gagal dimuat: "+error.message);chatStatus.textContent="Koneksi percakapan bermasalah";}
+}
+async function sendEmployeeChat(){
+ const message=chatInput.value.trim();if(!message||!activeChatEmployee)return;chatInput.value="";addChatBubble("user",message);chatStatus.textContent="Karyawan sedang berpikir…";const send=document.getElementById("employeeChatSend");send.disabled=true;
+ try{const {data,error}=await supabase.functions.invoke("zore-ai-chat",{body:{message,employee_idx:Number(activeChatEmployee.idx),conversation_id:activeChatConversation}});if(error)throw error;if(data?.error)throw new Error(data.message||data.error);activeChatConversation=data.conversation_id;addChatBubble("assistant",data.reply);const idx=Number(activeChatEmployee.idx),cached=chatHistoryByEmployee.get(idx)||{id:activeChatConversation,messages:[]};cached.id=activeChatConversation;cached.messages.push({role:"user",content:message},{role:"assistant",content:data.reply});chatHistoryByEmployee.set(idx,cached);chatStatus.textContent="Dijawab "+String(data.provider||"AI")+" · tersimpan";
+ if(document.getElementById("employeeChatSpeak").checked&&"speechSynthesis"in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(data.reply);u.lang="id-ID";u.rate=.96;const voice=speechSynthesis.getVoices().find(v=>/^id(-|_)/i.test(v.lang));if(voice)u.voice=voice;speechSynthesis.speak(u);}
+ }catch(error){addChatBubble("assistant","Belum berhasil diproses: "+String(error.message||error)+". Periksa koneksi AI dan coba lagi.");chatStatus.textContent="Gagal menghubungi AI";}
+ finally{send.disabled=false;chatInput.focus();}
+}
+document.getElementById("employeeChatSend").addEventListener("click",sendEmployeeChat);chatInput.addEventListener("keydown",e=>{if(e.key==="Enter")sendEmployeeChat();});document.getElementById("employeeChatClose").addEventListener("click",()=>{chatPanel.hidden=true;if("speechSynthesis"in window)speechSynthesis.cancel();});
+document.getElementById("employeeChatMic").addEventListener("click",()=>{const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Rec){chatStatus.textContent="Dikte suara tidak didukung browser ini.";return;}const r=new Rec();r.lang="id-ID";r.interimResults=false;r.onresult=e=>{chatInput.value=e.results[0][0].transcript;chatStatus.textContent="Suara dikenali";chatInput.focus();};r.onerror=e=>chatStatus.textContent="Mikrofon: "+e.error;chatStatus.textContent="Mendengarkan…";r.start();});
+
 const modelInput=document.getElementById("officeModel");
 const restoreButton=document.getElementById("restoreOffice");
 async function loadBundledOffice(){
@@ -95,6 +117,7 @@ async function loadBundledOffice(){
   try{
    if(importedOfficeRoot){importedOfficeRoot.dispose(false,true);importedOfficeRoot=null;}
    const result=await SceneLoader.ImportMeshAsync("", "", url, scene, undefined, ".glb");
+   importedAnimationGroups=result.animationGroups||[];importedAnimationGroups.forEach(g=>{try{g.start(true);}catch(error){console.warn("Animation group gagal dijalankan",g.name,error);}});console.info("ZORE rig check",{animationGroups:importedAnimationGroups.map(g=>g.name),skeletons:(result.skeletons||[]).map(sk=>({name:sk.name,bones:sk.bones.length}))});
    const meshes=result.meshes.filter(mesh=>mesh.getTotalVertices()>0);
    if(!meshes.length)throw new Error("Model GLB tidak berisi mesh.");
    let min=new Vector3(Infinity,Infinity,Infinity),max=new Vector3(-Infinity,-Infinity,-Infinity);
@@ -201,7 +224,7 @@ function renderGameHud(){
 function renderSelectedGameEmployee(){
  if(!selectedGameEmployee){hudDetails.innerHTML="<p>Pilih nama pada struktur organisasi untuk melihat profil dan tugas.</p>";return;}
  const e=selectedGameEmployee,tasks=gameTasks.filter(t=>Number(t.employee_idx)===Number(e.idx)).slice(0,8);
- hudDetails.innerHTML='<div class="game-detail-head"><div><span>PROFIL KARYAWAN ZORE #'+e.idx+'</span><h3>'+safeText(e.name)+'</h3><p>'+safeText(e.role)+'</p></div><strong>🪙 '+employeeCoins(e.idx)+' koin</strong></div><p class="game-persona">'+safeText(e.persona||"Spesialis tim ZORE AI.")+'</p>'+(Number(e.idx)>0&&Number(e.idx)!==4?'<button class="game-primary" data-game-assign="'+e.idx+'">＋ Beri tugas kepada '+safeText(e.name)+'</button>':'<p class="game-persona">Peran ini tidak menerima penugasan langsung.</p>')+'<h4>Tugas karyawan</h4>'+ (tasks.map(t=>'<article class="game-task-row"><b>'+safeText(t.title)+'</b><small>'+safeText(gameStatus[t.status]||t.status)+' · '+Math.round(Number(t.progress||0)*100)+'%</small>'+(t.status==="submitted"?'<button data-game-approve="'+t.id+'">Setujui hasil & berikan koin</button>':"")+'</article>').join("")||"<p>Belum ada tugas.</p>");
+ hudDetails.innerHTML='<button class="game-primary" data-game-chat="'+e.idx+'">💬 Bicara dengan '+safeText(e.name)+'</button><div class="game-detail-head"><div><span>PROFIL KARYAWAN ZORE #'+e.idx+'</span><h3>'+safeText(e.name)+'</h3><p>'+safeText(e.role)+'</p></div><strong>🪙 '+employeeCoins(e.idx)+' koin</strong></div><p class="game-persona">'+safeText(e.persona||"Spesialis tim ZORE AI.")+'</p>'+(Number(e.idx)>0&&Number(e.idx)!==4?'<button class="game-primary" data-game-assign="'+e.idx+'">＋ Beri tugas kepada '+safeText(e.name)+'</button>':'<p class="game-persona">Peran ini tidak menerima penugasan langsung.</p>')+'<h4>Tugas karyawan</h4>'+ (tasks.map(t=>'<article class="game-task-row"><b>'+safeText(t.title)+'</b><small>'+safeText(gameStatus[t.status]||t.status)+' · '+Math.round(Number(t.progress||0)*100)+'%</small>'+(t.status==="submitted"?'<button data-game-approve="'+t.id+'">Setujui hasil & berikan koin</button>':"")+'</article>').join("")||"<p>Belum ada tugas.</p>");
 }
 async function refreshGameData(){
  if(!supabase){hudRoster.innerHTML="<p>Koneksi database tidak tersedia.</p>";return;}
@@ -239,8 +262,9 @@ document.querySelectorAll("[data-game-tab]").forEach(button=>button.addEventList
  if(tab==="employees"||tab==="tasks"||tab==="overview")refreshGameData();
 }));
 hud.addEventListener("click",async event=>{
- const eb=event.target.closest("[data-game-employee]"),ab=event.target.closest("[data-game-assign]"),ok=event.target.closest("[data-game-approve]"),tb=event.target.closest("[data-game-open-tab]");
+ const eb=event.target.closest("[data-game-employee]"),ab=event.target.closest("[data-game-assign]"),ok=event.target.closest("[data-game-approve]"),tb=event.target.closest("[data-game-open-tab]"),cb=event.target.closest("[data-game-chat]");
  if(eb){selectedGameEmployee=gameEmployees.find(e=>Number(e.idx)===Number(eb.dataset.gameEmployee));renderGameHud();}
+ if(cb){const e=gameEmployees.find(x=>Number(x.idx)===Number(cb.dataset.gameChat));if(e)await openEmployeeChat(e);}
  if(ab)await gameAssignTask(ab.dataset.gameAssign);
  if(ok)await gameApproveTask(ok.dataset.gameApprove);
  if(tb){const tab=tb.dataset.gameOpenTab;document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("active",b.dataset.gameTab===tab));document.querySelectorAll(".game-hud-view").forEach(v=>v.hidden=v.id!=="gameView-"+tab);}
@@ -249,7 +273,8 @@ document.getElementById("gameHudToggle").addEventListener("click",()=>hudPanel.c
 document.getElementById("gameHudClose").addEventListener("click",()=>hudPanel.classList.remove("open"));
 document.getElementById("gameHudRefresh").addEventListener("click",refreshGameData);
 refreshGameData();
-
+function employeeIdxFromNode(node){let cur=node;while(cur){const m=cur.metadata||{},v=m.employeeIdx??m.employee_idx;if(v!==undefined&&Number.isInteger(Number(v))&&Number(v)>=0&&Number(v)<=11)return Number(v);const name=String(cur.name||"");const match=name.match(/(?:employee|karyawan|character|char|staff|agent)[_\\s-]*(\\d{1,2})/i);if(match){const n=Number(match[1]);if(n>=1&&n<=12)return n-1;if(n===0)return 0;}const e=gameEmployees.find(x=>x.name&&name.toLowerCase().includes(x.name.toLowerCase()));if(e)return Number(e.idx);cur=cur.parent;}return null;}
+let clickStart=null;canvas.addEventListener("pointerdown",e=>{clickStart={x:e.clientX,y:e.clientY,t:performance.now()};},{passive:true});canvas.addEventListener("pointerup",e=>{if(!clickStart)return;const p=clickStart;clickStart=null;if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>7||performance.now()-p.t>500)return;const hit=scene.pick(scene.pointerX,scene.pointerY);if(!hit?.hit||!hit.pickedMesh)return;const idx=employeeIdxFromNode(hit.pickedMesh),employee=gameEmployees.find(x=>Number(x.idx)===idx);if(employee)openEmployeeChat(employee);else if(idx===null)status.textContent="Klik karakter belum memiliki ID mesh; pilih karyawan dari panel Karyawan untuk membuka chat.";});
 loadBundledOffice();
 status.textContent="Babylon.js aktif · siap memuat model Blender (.glb)";
 window.addEventListener("beforeunload",()=>{disposed=true;resizeObserver.disconnect();engine.dispose();});
