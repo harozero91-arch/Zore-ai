@@ -18,7 +18,7 @@ canvas.style.pointerEvents = "auto";
 // Keep mobile rendering sharp without forcing the GPU to draw every pixel
 // of very high-DPR phone screens. Target 1.6 physical pixels per CSS pixel;
 // the render loop can lower this further if the phone starts dropping frames.
-let officeTargetPixelRatio = isMobileOffice ? 1.6 : (window.devicePixelRatio || 1);
+let officeTargetPixelRatio = isMobileOffice ? 1.15 : (window.devicePixelRatio || 1);
 const getOfficeHardwareScale = () => {
   const dpr = window.devicePixelRatio || 1;
   return isMobileOffice ? Math.max(1, dpr / officeTargetPixelRatio) : 1;
@@ -26,7 +26,7 @@ const getOfficeHardwareScale = () => {
 function adaptOfficeRenderQuality() {
   if (!isMobileOffice || engine.isDisposed) return;
   const fps = engine.getFps();
-  const nextTarget = fps < 22 ? 1.2 : fps < 27 ? 1.4 : 1.6;
+  const nextTarget = fps < 20 ? 0.9 : fps < 25 ? 1.0 : 1.15;
   if (Math.abs(nextTarget - officeTargetPixelRatio) < 0.05) return;
   officeTargetPixelRatio = nextTarget;
   engine.setHardwareScalingLevel(getOfficeHardwareScale());
@@ -856,9 +856,9 @@ let consecutiveRenderErrors = 0;
 let officeRenderFrameCount = 0;
 engine.runRenderLoop(() => {
   const frameNow = performance.now();
-  // A stable 30 FPS cap avoids heat spikes; adaptive resolution below reduces
-  // GPU load if a phone cannot sustain it while the camera is moving.
-  if (isMobileOffice && frameNow - lastMobileRenderAt < 1000 / 30) return;
+  // A conservative 24 FPS cap reduces heat and GPU pressure on mid-range Android.
+  // Adaptive resolution below lowers pixel cost further when the camera is moving.
+  if (isMobileOffice && frameNow - lastMobileRenderAt < 1000 / 24) return;
   lastMobileRenderAt = frameNow;
   try {
     scene.render();
