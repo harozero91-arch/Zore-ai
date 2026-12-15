@@ -242,7 +242,8 @@ hud.addEventListener("click",async event=>{
  const eb=event.target.closest("[data-game-employee]"),ab=event.target.closest("[data-game-assign]"),ok=event.target.closest("[data-game-approve]"),tb=event.target.closest("[data-game-open-tab]");
  if(eb){selectedGameEmployee=gameEmployees.find(e=>Number(e.idx)===Number(eb.dataset.gameEmployee));renderGameHud();}
  if(ab)await gameAssignTask(ab.dataset.gameAssign);
- if(ok)await gameApproveTask(ok.dataset.gameApprove);\n if(tb){const tab=tb.dataset.gameOpenTab;document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("active",b.dataset.gameTab===tab));document.querySelectorAll(".game-hud-view").forEach(v=>v.hidden=v.id!=="gameView-"+tab);}
+ if(ok)await gameApproveTask(ok.dataset.gameApprove);
+ if(tb){const tab=tb.dataset.gameOpenTab;document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("active",b.dataset.gameTab===tab));document.querySelectorAll(".game-hud-view").forEach(v=>v.hidden=v.id!=="gameView-"+tab);}
 });
 document.getElementById("gameHudToggle").addEventListener("click",()=>hudPanel.classList.toggle("open"));
 document.getElementById("gameHudClose").addEventListener("click",()=>hudPanel.classList.remove("open"));
