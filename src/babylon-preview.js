@@ -1,3 +1,4 @@
+import { supabase } from "./supabase.js";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -157,6 +158,82 @@ const resizeObserver=new ResizeObserver(()=>engine.resize());resizeObserver.obse
 document.addEventListener("visibilitychange",()=>{if(document.hidden){engine.stopRenderLoop();}else if(!disposed)engine.runRenderLoop(render);});
 function render(){if(disposed||document.hidden)return;scene.render();frames++;const now=performance.now();if(now-lastFrame>=1000){fps=Math.round(frames*1000/(now-lastFrame));frames=0;lastFrame=now;stats.textContent=fps+" FPS · "+(mobile?"Android/mobile":"desktop")+" · "+quality+" · "+engine.getRenderWidth()+"×"+engine.getRenderHeight();}}
 engine.runRenderLoop(render);
+
+/* ZORE GAME DATA HUD — live employee roster, tasks, approvals and coin ledger. */
+const hud=document.getElementById("gameHud"),hudPanel=document.getElementById("gameHudPanel");
+const hudBalance=document.getElementById("gameCoinBalance"),hudRoster=document.getElementById("gameEmployeeList"),hudDetails=document.getElementById("gameEmployeeDetails");
+let gameUser=null,gameEmployees=[],gameTasks=[],gameLedger=[],selectedGameEmployee=null;
+const safeText=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const gameStatus={queued:"Antrean",in_progress:"Bekerja",submitted:"Menunggu persetujuan",revision:"Revisi",approved:"Disetujui",failed:"Gagal"};
+function employeeCoins(idx){return gameLedger.filter(x=>Number(x.employee_idx)===Number(idx)&&["employee_reward","quality_bonus"].includes(x.entry_type)).reduce((n,x)=>n+Number(x.amount||0),0);}
+function renderGameTasks(){
+ const target=document.getElementById("gameTaskList");
+ target.innerHTML=gameTasks.slice(0,60).map(t=>{
+ const e=gameEmployees.find(x=>Number(x.idx)===Number(t.employee_idx));
+ return '<article class="game-task-row"><b>'+safeText(t.title)+'</b><small>'+safeText(e?.name||"Karyawan tidak diketahui")+' · '+safeText(gameStatus[t.status]||t.status)+' · '+Math.round(Number(t.progress||0)*100)+'%</small>'+(t.status==="submitted"?'<button data-game-approve="'+t.id+'">Setujui hasil & berikan koin</button>':"")+'</article>';
+ }).join("")||"<p>Belum ada tugas.</p>";
+}
+function renderGameHud(){
+ const treasury=gameLedger.filter(x=>x.entry_type==="company_treasury").reduce((n,x)=>n+Number(x.amount||0),0);
+ const total=gameLedger.filter(x=>["employee_reward","quality_bonus"].includes(x.entry_type)).reduce((n,x)=>n+Number(x.amount||0),0);
+ hudBalance.textContent=total.toLocaleString("id-ID")+" koin karyawan · "+treasury.toLocaleString("id-ID")+" kas perusahaan";
+ hudRoster.innerHTML=gameEmployees.map(e=>{
+  const active=gameTasks.find(t=>Number(t.employee_idx)===Number(e.idx)&&["in_progress","queued","revision","submitted"].includes(t.status));
+  return '<button class="game-employee-row '+(selectedGameEmployee?.idx===e.idx?"active":"")+'" data-game-employee="'+e.idx+'"><span class="game-avatar">'+(e.idx===0?"★":"👤")+'</span><span class="game-employee-meta"><b>'+safeText(e.name)+'</b><small>'+safeText(e.role)+'</small><small>'+(active?safeText(active.title)+" · "+(gameStatus[active.status]||active.status):"Tidak ada tugas aktif")+'</small></span><strong class="game-employee-coins">🪙 '+employeeCoins(e.idx)+'</strong></button>';
+ }).join("");
+ renderSelectedGameEmployee();renderGameTasks();
+}
+function renderSelectedGameEmployee(){
+ if(!selectedGameEmployee){hudDetails.innerHTML="<p>Pilih karyawan.</p>";return;}
+ const e=selectedGameEmployee,tasks=gameTasks.filter(t=>Number(t.employee_idx)===Number(e.idx)).slice(0,8);
+ hudDetails.innerHTML='<div class="game-detail-head"><div><span>KARYAWAN ZORE #'+e.idx+'</span><h3>'+safeText(e.name)+'</h3><p>'+safeText(e.role)+'</p></div><strong>🪙 '+employeeCoins(e.idx)+' koin</strong></div><p class="game-persona">'+safeText(e.persona||"Spesialis tim ZORE AI.")+'</p><button class="game-primary" data-game-assign="'+e.idx+'">＋ Beri tugas kepada '+safeText(e.name)+'</button><h4>Tugas karyawan</h4>'+ (tasks.map(t=>'<article class="game-task-row"><b>'+safeText(t.title)+'</b><small>'+safeText(gameStatus[t.status]||t.status)+' · '+Math.round(Number(t.progress||0)*100)+'%</small>'+(t.status==="submitted"?'<button data-game-approve="'+t.id+'">Setujui hasil & berikan koin</button>':"")+'</article>').join("")||"<p>Belum ada tugas.</p>");
+}
+async function refreshGameData(){
+ if(!supabase){hudRoster.innerHTML="<p>Koneksi database tidak tersedia.</p>";return;}
+ const {data:{session},error:se}=await supabase.auth.getSession();
+ if(se||!session?.user){hudRoster.innerHTML="<p>Sesi tidak ditemukan. Masuk melalui dashboard ZORE terlebih dahulu.</p>";hudBalance.textContent="Belum terhubung";return;}
+ gameUser=session.user;
+ const [er,tr,lr]=await Promise.all([
+  supabase.from("office_employees").select("idx,name,role,persona").eq("owner_id",gameUser.id).order("idx"),
+  supabase.from("office_tasks").select("id,employee_idx,title,status,progress,created_at,approved_at").eq("owner_id",gameUser.id).order("created_at",{ascending:false}).limit(100),
+  supabase.from("zore_coin_ledger").select("employee_idx,entry_type,amount,task_id,created_at").eq("owner_id",gameUser.id).order("created_at",{ascending:false}).limit(500)
+ ]);
+ const err=er.error||tr.error||lr.error;if(err){hudRoster.innerHTML="<p>Gagal memuat data: "+safeText(err.message)+"</p>";return;}
+ gameEmployees=er.data||[];gameTasks=tr.data||[];gameLedger=lr.data||[];
+ if(!selectedGameEmployee&&gameEmployees.length)selectedGameEmployee=gameEmployees.find(e=>Number(e.idx)===1)||gameEmployees[0];
+ renderGameHud();
+}
+async function gameAssignTask(idx){
+ const e=gameEmployees.find(x=>Number(x.idx)===Number(idx));if(!e)return;
+ const title=prompt("Judul tugas untuk "+e.name+":");if(!title?.trim())return;
+ const instructions=prompt("Instruksi dan kriteria hasil:")||"";
+ const {error}=await supabase.rpc("office_assign_task",{p_idx:Number(idx),p_title:title.trim(),p_instr:instructions,p_est:30});
+ if(error){alert("Tugas gagal dikirim: "+error.message);return;}
+ await refreshGameData();alert("Tugas tersimpan dan terhubung dengan "+e.name+". Worker ZORE akan memprosesnya sesuai antrean.");
+}
+async function gameApproveTask(id){
+ if(!confirm("Setujui hasil ini? Koin hanya diberikan setelah validasi hasil oleh server."))return;
+ const {error}=await supabase.rpc("office_review_task",{p_task:id,p_approve:true,p_note:null});
+ if(error){alert("Persetujuan ditolak: "+error.message);return;}
+ await refreshGameData();alert("Hasil disetujui. Saldo koin diperbarui.");
+}
+document.querySelectorAll("[data-game-tab]").forEach(button=>button.addEventListener("click",()=>{
+ const tab=button.dataset.gameTab;
+ document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("active",b===button));
+ document.querySelectorAll(".game-hud-view").forEach(v=>v.hidden=v.id!=="gameView-"+tab);
+ if(tab==="employees"||tab==="tasks")refreshGameData();
+}));
+hud.addEventListener("click",async event=>{
+ const eb=event.target.closest("[data-game-employee]"),ab=event.target.closest("[data-game-assign]"),ok=event.target.closest("[data-game-approve]");
+ if(eb){selectedGameEmployee=gameEmployees.find(e=>Number(e.idx)===Number(eb.dataset.gameEmployee));renderGameHud();}
+ if(ab)await gameAssignTask(ab.dataset.gameAssign);
+ if(ok)await gameApproveTask(ok.dataset.gameApprove);
+});
+document.getElementById("gameHudToggle").addEventListener("click",()=>hudPanel.classList.toggle("open"));
+document.getElementById("gameHudClose").addEventListener("click",()=>hudPanel.classList.remove("open"));
+document.getElementById("gameHudRefresh").addEventListener("click",refreshGameData);
+refreshGameData();
+
 loadBundledOffice();
 status.textContent="Babylon.js aktif · siap memuat model Blender (.glb)";
 window.addEventListener("beforeunload",()=>{disposed=true;resizeObserver.disconnect();engine.dispose();});
