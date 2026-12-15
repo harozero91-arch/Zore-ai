@@ -236,6 +236,9 @@ body.compact .mobile-dashboard-back{display:inline-flex}
 .ai-discussion-result{margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:11px;line-height:1.55;color:#c1d6e5}
 .ai-discussion-result .ai-result-message{padding:9px;margin:7px 0;border-left:2px solid #36b9c8;background:#10263a;border-radius:0 8px 8px 0}
 @media(max-width:760px){.game-hud-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}.ai-workforce-wrap{padding:10px}.ai-workforce-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.ai-discussion-fields{grid-template-columns:1fr}.ai-employee-test{grid-template-columns:minmax(0,1fr) auto}.ai-employee-test small{grid-column:1/-1}}
+
+.ai-workforce-section select{max-width:100%;min-height:40px}.ai-workforce-section button{margin:5px 4px 5px 0}.ai-discussion-result{overflow-wrap:anywhere}
+.ai-natural-message{padding:10px;margin:8px 0;border:1px solid #28465b;border-radius:10px;background:#0c1d30;font-size:12px;line-height:1.55}.ai-natural-message b{color:#72dce2}
 </style>
 </head>
 <body><div id="app">
@@ -248,6 +251,17 @@ body.compact .mobile-dashboard-back{display:inline-flex}
 <div id="aiWorkforceStats" class="ai-workforce-stats"></div>
 <section class="ai-workforce-section"><h3>Uji kompetensi individual</h3><p>Pengujian memanggil AI berdasarkan identitas, jabatan, dan instruksi spesifik. Uji seluruh karyawan memakai hingga 12 permintaan AI.</p><button id="aiTestAll" class="game-primary" type="button">Uji seluruh 12 karyawan</button><div id="aiEmployeeTests" class="ai-employee-tests"></div></section>
 <section class="ai-workforce-section"><h3>Mulai diskusi AI-ke-AI</h3><label>Topik diskusi<input id="aiDiscussionTopic" maxlength="2000" placeholder="Contoh: Evaluasi kendala pekerjaan dan usulkan solusi"></label><div class="ai-discussion-fields"><label>Penginisiasi<select id="aiDiscussionInitiator"></select></label><label>Peserta (pilih 2–4)<select id="aiDiscussionParticipants" multiple size="5"></select></label></div><button id="aiStartDiscussion" class="game-primary" type="button">Mulai diskusi nyata</button><div id="aiDiscussionResult" class="ai-discussion-result" aria-live="polite"></div></section>
+
+<section class="ai-workforce-section"><h3>Percakapan alami antar karyawan</h3>
+<p>AI menghasilkan sapaan dan balasan dari profil masing-masing serta riwayat yang tersimpan. Percakapan spontan dibatasi agar tidak menjadi spam; fitur otomatis berjalan saat kantor virtual tetap terbuka.</p>
+<div class="ai-discussion-fields"><label>Yang memulai<select id="aiChatSpeaker"></select></label><label>Rekan bicara<select id="aiChatRecipient"></select></label></div>
+<button id="aiStartNaturalChat" class="game-primary" type="button">Mulai obrolan AI nyata</button>
+<button id="aiAutoChatToggle" class="game-primary" type="button">Aktifkan interaksi spontan saat kantor terbuka</button>
+<div id="aiNaturalChatStatus" class="ai-discussion-result" aria-live="polite">Interaksi spontan nonaktif.</div>
+<div id="aiNaturalChatResult" class="ai-discussion-result" aria-live="polite"></div>
+<div class="ai-discussion-fields"><label>Riwayat percakapan<select id="aiChatHistorySelect"></select></label><button id="aiLoadChatHistory" type="button">Buka riwayat</button></div>
+<div id="aiChatHistory" class="ai-discussion-result"></div>
+</section>
 </div></div></div></section>
 <section id="employeeChat" class="employee-chat" hidden aria-label="Percakapan karyawan">
   <header class="employee-chat-head"><div><small>RUANG KOMUNIKASI ZORE</small><strong id="employeeChatName">Karyawan</strong><span id="employeeChatRole"></span></div><button id="employeeChatClose" type="button" aria-label="Tutup percakapan">×</button></header>
