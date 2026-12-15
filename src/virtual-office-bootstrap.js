@@ -41,7 +41,7 @@ async function boot(){
   showStatus("Memuat kantor 3D","Menyiapkan scene Babylon.js, kamera, pencahayaan, ruangan, meja, dan 12 karakter…");
   if(feed)feed.textContent="Memuat visual kantor 3D…";
   try{
-    await import("./virtual-office-scene-v2.js");
+    await import("./virtual-office.js");
     const ready=await new Promise(resolve=>{
       if(window.__zoreOffice3DReady){resolve(true);return;}
       const timer=setTimeout(()=>resolve(!!window.__zoreOffice3DReady),10000);
