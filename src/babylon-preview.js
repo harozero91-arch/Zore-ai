@@ -342,7 +342,7 @@ async function startNaturalEmployeeChat(){
  const out=document.getElementById("aiNaturalChatResult");
  const button=document.getElementById("aiStartNaturalChat");
  if(speaker===recipient){out.textContent="Pilih dua karyawan yang berbeda.";return;}
- button.disabled=true;out.textContent="Dua agen sedang bercakap berdasarkan identitas dan riwayat nyata…";
+ button.disabled=true;out.textContent="AI "+safeText(gameEmployees.find(e=>Number(e.idx)===speaker)?.name||"karyawan")+" sedang mengetik…";
  try{
   const {data,error}=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"start_natural_chat",speaker_idx:speaker,recipient_idx:recipient,reason:"Menyapa rekan kerja dan menanyakan kabar secara alami"}});
   if(error||data?.error)throw new Error(data?.message||data?.error||error?.message||"Obrolan gagal.");
@@ -359,7 +359,7 @@ async function startNaturalGroupChat(){
  if(!participants.includes(speaker))participants.unshift(speaker);
  const unique=[...new Set(participants)].slice(0,4);
  if(unique.length<3){out.textContent="Pilih 3–4 karyawan untuk obrolan grup.";return;}
- button.disabled=true;out.textContent="Para karyawan sedang bertukar pesan sebagai agen AI individual…";
+ button.disabled=true;out.textContent="Beberapa karyawan sedang mengetik dan menanggapi satu sama lain…";
  try{
   const {data,error}=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"start_group_chat",speaker_idx:speaker,recipient_idx:unique.find(i=>i!==speaker),participant_indices:unique,reason:"Obrolan santai antar rekan kerja"}});
   if(error||data?.error)throw new Error(data?.message||data?.error||error?.message||"Obrolan grup gagal.");
@@ -376,13 +376,22 @@ async function loadNaturalChatList(){
  if(error||data?.error)return;
  select.innerHTML=(data.conversations||[]).map(c=>'<option value="'+safeText(c.id)+'">'+safeText(c.title)+' · '+new Date(c.last_message_at||c.created_at).toLocaleString("id-ID")+'</option>').join("");
 }
+let naturalChatRealtimeChannel=null;
+function renderNaturalChatMessages(messages){
+ const out=document.getElementById("aiChatHistory"),names=new Map(gameEmployees.map(e=>[Number(e.idx),e.name]));if(!out)return;
+ out.innerHTML=(messages||[]).map(m=>'<div class="ai-natural-message"><b>'+safeText(names.get(Number(m.employee_idx))||"Karyawan")+'</b><br>'+safeText(m.content)+'<small> · '+new Date(m.created_at).toLocaleString("id-ID")+'</small></div>').join("")||"Belum ada pesan.";
+}
 async function showNaturalChatHistory(){
  const id=document.getElementById("aiChatHistorySelect")?.value,out=document.getElementById("aiChatHistory");if(!id||!out)return;
  out.textContent="Memuat riwayat…";
  const {data,error}=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"chat_history",conversation_id:id}});
  if(error||data?.error){out.textContent="Riwayat gagal dimuat: "+(data?.message||error?.message||data?.error);return;}
- const names=new Map(gameEmployees.map(e=>[Number(e.idx),e.name]));
- out.innerHTML=(data.messages||[]).map(m=>'<div class="ai-natural-message"><b>'+safeText(names.get(Number(m.employee_idx))||"Karyawan")+'</b><br>'+safeText(m.content)+'<small> · '+new Date(m.created_at).toLocaleString("id-ID")+'</small></div>').join("")||"Belum ada pesan.";
+ renderNaturalChatMessages(data.messages||[]);
+ if(naturalChatRealtimeChannel){await supabase.removeChannel(naturalChatRealtimeChannel);naturalChatRealtimeChannel=null;}
+ naturalChatRealtimeChannel=supabase.channel("zore-ai-chat-"+id).on("postgres_changes",{event:"INSERT",schema:"public",table:"office_ai_chat_messages",filter:"conversation_id=eq."+id},async()=>{
+  const latest=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"chat_history",conversation_id:id}});
+  if(!latest.error&&!latest.data?.error)renderNaturalChatMessages(latest.data.messages||[]);
+ }).subscribe();
 }
 let naturalChatTimer=null;
 function setNaturalChatMode(enabled){
