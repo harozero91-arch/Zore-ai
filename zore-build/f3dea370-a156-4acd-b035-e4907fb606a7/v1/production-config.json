@@ -1,0 +1,19 @@
+{
+  "project_name": "ZORE_Tropical_House_1000m2",
+  "version": "1.0.0",
+  "author": "Naufal Pradana & Maya Kusuma (ZORE AI Studio)",
+  "specifications": {
+    "site_area_sqm": 1000,
+    "building_footprint_sqm": 140,
+    "bedrooms": 3,
+    "bathrooms": 2,
+    "style": "Modern Tropical Architecture",
+    "unit_system": "metric"
+  },
+  "export_settings": {
+    "format": "GLTF_EMBEDDED",
+    "include_materials": true,
+    "include_cameras": true,
+    "include_lights": true
+  }
+}

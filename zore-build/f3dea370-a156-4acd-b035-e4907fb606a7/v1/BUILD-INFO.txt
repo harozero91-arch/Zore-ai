@@ -1,0 +1,4 @@
+ZORE AI source artifact
+Task: f3dea370-a156-4acd-b035-e4907fb606a7
+Version: 1
+Employee: Naufal Pradana — AI Software Engineer & Visual Reverse Engineer
