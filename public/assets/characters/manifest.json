@@ -1,0 +1,18 @@
+{
+  "company": "ZORE AI",
+  "total_characters": 12,
+  "characters": [
+    {"id":"01","file":"arka-zore.glb","name":"Arka Zore","role":"CEO","height_m":1.82,"animations":["Idle_Natural","Walk_Cycle","Sit_Working","Talk_Wave_React"]},
+    {"id":"02","file":"nadia-pratama.glb","name":"Nadia Pratama","role":"AI Creative Manager","height_m":1.68,"animations":["Idle_Natural","Walk_Cycle","Sit_Working","Talk_Wave_React"]},
+    {"id":"03","file":"raka-wibisono.glb","name":"Raka Wibisono","role":"AI Scriptwriter","height_m":1.76,"animations":["Idle_Natural","Walk_Cycle","Sit_Working","Talk_Wave_React"]},
+    {"id":"04","file":"sinta-maharani.glb","name":"Sinta Maharani","role":"AI Storyboard Artist","height_m":1.64,"animations":["Idle_Natural","Walk_Cycle","Sit_Working","Talk_Wave_React"]},
+    {"id":"05","file":"bima-santoso.glb","name":"Bima Santoso","role":"AI Character Designer","height_m":1.79,"animations":["Idle_Natural","Walk_Cycle","Sit_Working","Talk_Wave_React"]},
+    {"id":"06","file":"laras-ayu.glb","name":"Laras Ayu","role":"AI Environment Designer","height_m":1.70,"animations":["Idle_Natural","Walk_Cycle","Sit_Working","Talk_Wave_React"]},
+    {"id":"07","file":"dimas-kurniawan.glb","name":"Dimas Kurniawan","role":"AI 2D Animator","height_m":1.74,"animations":["Idle_Natural","Walk_Cycle","Sit_Working","Talk_Wave_React"]},
+    {"id":"08","file":"putri-anindya.glb","name":"Putri Anindya","role":"AI Visual QA","height_m":1.66,"animations":["Idle_Natural","Walk_Cycle","Sit_Working","Talk_Wave_React"]},
+    {"id":"09","file":"fajar-nugroho.glb","name":"Fajar Nugroho","role":"AI Research Lead","height_m":1.78,"animations":["Idle_Natural","Walk_Cycle","Sit_Working","Talk_Wave_React"]},
+    {"id":"10","file":"maya-kusuma.glb","name":"Maya Kusuma","role":"AI 3D Modeler","height_m":1.69,"animations":["Idle_Natural","Walk_Cycle","Sit_Working","Talk_Wave_React"]},
+    {"id":"11","file":"rizky-aditya.glb","name":"Rizky Aditya","role":"AI 3D Animator","height_m":1.80,"animations":["Idle_Natural","Walk_Cycle","Sit_Working","Talk_Wave_React"]},
+    {"id":"12","file":"naufal-pradana.glb","name":"Naufal Pradana","role":"AI Software Engineer","height_m":1.77,"animations":["Idle_Natural","Walk_Cycle","Sit_Working","Talk_Wave_React"]}
+  ]
+}
