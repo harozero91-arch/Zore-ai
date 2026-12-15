@@ -86,10 +86,6 @@ if (toolbar && !$("#zore-game-toggle")) {
   }
   function activeTasks() { return tasks.filter(task => Number(task.employee_idx) !== 4); }
   function approvedTasks() { return activeTasks().filter(task => task.status === "approved"); }
-  function pendingRewards() {
-    const claimed = new Set(save.claimedTaskIds);
-    return approvedTasks().filter(task => !claimed.has(String(task.id)));
-  }
   function levelData() {
     const xp = approvedTasks().length * 100 + Object.values(save.upgrades).reduce((sum, value) => sum + value * 50, 0);
     return { xp, level: Math.floor(xp / 500) + 1, next: 500 - xp % 500 };
@@ -162,8 +158,8 @@ if (toolbar && !$("#zore-game-toggle")) {
     return UPGRADE_CATALOG.map(item => {
       const level = save.upgrades[item.id] || 0;
       const cost = item.baseCost * (level + 1);
-      return `<div class="zg-upgrade"><div class="zg-row"><strong>${item.icon} ${item.name}</strong><strong>Lv. ${level}</strong></div><p class="zg-muted">${item.description}</p><div class="zg-row"><span class="zg-muted">Biaya: 🪙 ${cost}</span><button class="zg-action" data-upgrade="${item.id}" ${save.credits < cost ? "disabled" : ""}>Tingkatkan</button></div></div>`;
-    }).join("") + '<div class="zg-notice">Upgrade dan kredit disimpan lokal di browser ini. Belum memengaruhi tagihan, database, atau layanan berbayar.</div>';
+      return `<div class="zg-upgrade"><div class="zg-row"><strong>${item.icon} ${item.name}</strong><strong>Lv. ${level}</strong></div><p class="zg-muted">${item.description}</p><div class="zg-row"><span class="zg-muted">Biaya: 🪙 ${cost}</span><button class="zg-action" data-upgrade="${item.id}" disabled>Segera</button></div></div>`;
+    }).join("") + '<div class="zg-notice">Kas perusahaan tersimpan di Supabase. Belanja fasilitas dikunci sementara sampai transaksi pengeluaran aman tersedia.</div>';
   }
   function render() {
     const tabs = [["overview","Ringkas"],["employees","Karyawan"],["world","Dunia"],["missions","Misi"],["buildings","Bangunan"]];
@@ -178,13 +174,6 @@ if (toolbar && !$("#zore-game-toggle")) {
     $(".zg-close", panel)?.addEventListener("click", () => setOpen(false));
     panel.querySelectorAll("[data-tab]").forEach(button => button.addEventListener("click", () => { activeTab = button.dataset.tab; render(); }));
     panel.querySelectorAll("[data-go-tab]").forEach(button => button.addEventListener("click", () => { activeTab = button.dataset.goTab; render(); }));
-    $("[data-action=claim]", panel)?.addEventListener("click", () => {
-      const rewards = pendingRewards();
-      if (!rewards.length) return;
-      save.credits += rewards.length * 25;
-      save.claimedTaskIds.push(...rewards.map(task => String(task.id)));
-      persist(); render();
-    });
     panel.querySelectorAll("[data-upgrade]").forEach(button => button.addEventListener("click", () => {
       const item = UPGRADE_CATALOG.find(entry => entry.id === button.dataset.upgrade);
       if (!item) return;
