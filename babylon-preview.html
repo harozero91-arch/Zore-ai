@@ -306,19 +306,115 @@ body.zore-debug-on #viewport .stats{display:block}
  .layer-workspace-header{flex-direction:column}
  .backend-status-grid{grid-template-columns:minmax(0,1fr)}
 }
+
+/* ZORE unified six-destination navigation: one active workspace at a time. */
+#layerNav{z-index:40}
+#layerNav [data-layer]{min-height:44px;padding:9px 13px;font-size:12px}
+.game-hud-panel,.layer-workspace{box-shadow:0 18px 56px #0008}
+.game-hud-header{flex-shrink:0}
+.game-hud-view{min-height:0}
+.game-hud-tabs[hidden]{display:none!important}
+#employeeChat{position:relative;inset:auto;width:100%;max-width:100%;height:min(620px,72dvh);min-height:320px;max-height:none}
+#employeeChat[hidden]{display:none!important}
+#communicationLayer[hidden],#backendLayer[hidden]{display:none!important}
+@media(max-width:760px){
+ #layerNav{
+  position:fixed;top:auto;right:0;bottom:0;left:0;z-index:45;
+  display:flex;flex-direction:column-reverse;gap:6px;
+  padding:7px 8px calc(7px + env(safe-area-inset-bottom,0px));
+  border-top:1px solid #31576b;border-bottom:0;
+  background:linear-gradient(180deg,#071523f5,#06111ffb);
+  backdrop-filter:blur(16px);
+ }
+ .layer-nav-links{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%;overflow:visible}
+ #layerNav .layer-nav-links button{width:100%;min-width:0;min-height:46px;padding:7px 4px;font-size:10px;white-space:normal;text-align:center;line-height:1.2}
+ .layer-camera-tools{position:absolute;right:8px;bottom:calc(100% + 8px);gap:5px;padding:5px;border:1px solid #31576b;border-radius:12px;background:#071523e8;backdrop-filter:blur(12px)}
+ .layer-camera-tools button{min-width:42px;min-height:42px}
+ #viewport{margin-bottom:118px}
+ .game-hud-panel{inset:calc(env(safe-area-inset-top,0px) + 8px) 6px calc(118px + env(safe-area-inset-bottom,0px));}
+ #communicationLayer,#backendLayer{inset:calc(env(safe-area-inset-top,0px) + 8px) 6px calc(118px + env(safe-area-inset-bottom,0px));}
+ .communication-content{grid-template-columns:minmax(0,1fr);padding:9px;gap:10px}
+ #employeeChat{height:54dvh;min-height:280px}
+}
+@media(min-width:761px){
+ #gameHud .game-hud-panel{inset:74px 18px 18px auto;width:min(880px,calc(100vw - 36px));max-width:880px}
+ #communicationLayer,#backendLayer{inset:74px 18px 18px auto;width:min(880px,calc(100vw - 36px));left:auto}
+}
+
+
+/* Expanded ZORE Game Center: spacious desktop workspace and readable mobile layout */
+#gameHud .game-hud-panel{
+  inset:74px 18px 18px 18px;
+  width:auto;
+  max-width:none;
+  border-radius:22px;
+}
+#gameHud .game-hud-header{padding:20px 24px}
+#gameHud .game-hud-header b{font-size:18px;letter-spacing:.16em}
+#gameHud .game-hud-header small{font-size:14px}
+#gameHud .game-hud-header button{min-width:48px;min-height:46px;font-size:19px}
+#gameHud .game-hud-tabs{gap:12px;padding:14px 20px}
+#gameHud .game-hud-tabs button{min-height:50px;padding:12px 18px;font-size:14px}
+#gameHud .game-hud-view{font-size:15px}
+#gameHud .game-overview{padding:24px;gap:18px}
+#gameHud .game-welcome{padding:26px}
+#gameHud .game-welcome h2{font-size:30px}
+#gameHud .game-welcome p,#gameHud .game-welcome small{font-size:14px}
+#gameHud .game-stat-grid{gap:14px}
+#gameHud .game-stat-grid article{padding:20px}
+#gameHud .game-stat-grid b{font-size:22px}
+#gameHud .game-stat-grid small{font-size:13px}
+#gameHud .game-hud-columns{grid-template-columns:minmax(300px,1fr) minmax(360px,1.1fr)}
+#gameHud .game-employee-list{padding:20px}
+#gameHud .game-employee-row{padding:13px;gap:12px}
+#gameHud .game-employee-meta b{font-size:14px}
+#gameHud .game-employee-meta small{font-size:11px}
+#gameHud .game-employee-details{padding:24px}
+#gameHud .game-detail-head h3{font-size:25px}
+#gameHud .game-detail-head p,#gameHud .game-persona{font-size:15px}
+#gameHud .game-task-list{padding:22px}
+#gameHud .game-task-row{padding:15px;margin:10px 0}
+#gameHud .game-task-row b{font-size:14px}
+#gameHud .game-task-row small{font-size:12px}
+#gameHud .ai-workforce-wrap{padding:24px;gap:18px}
+#gameHud .ai-workforce-section{padding:20px}
+@media(max-width:760px){
+  #gameHud .game-hud-panel{
+    inset:calc(env(safe-area-inset-top,0px) + 6px) 5px calc(118px + env(safe-area-inset-bottom,0px));
+    border-radius:17px;
+  }
+  #gameHud .game-hud-header{padding:13px 14px}
+  #gameHud .game-hud-header b{font-size:14px}
+  #gameHud .game-hud-header small{font-size:11px}
+  #gameHud .game-hud-tabs{padding:9px;gap:6px}
+  #gameHud .game-hud-tabs button{min-height:44px;padding:9px 6px;font-size:11px}
+  #gameHud .game-overview{padding:13px;gap:11px}
+  #gameHud .game-welcome{padding:17px}
+  #gameHud .game-welcome h2{font-size:22px}
+  #gameHud .game-stat-grid article{padding:13px}
+  #gameHud .game-stat-grid b{font-size:17px}
+  #gameHud .game-hud-columns{grid-template-columns:minmax(0,1fr)}
+  #gameHud .game-employee-list{padding:11px;max-height:34dvh;overflow:auto}
+  #gameHud .game-employee-details{padding:15px;max-height:none}
+  #gameHud .game-detail-head h3{font-size:20px}
+  #gameHud .game-task-list{padding:13px}
+  #gameHud .ai-workforce-wrap{padding:13px;gap:12px}
+  #gameHud .ai-workforce-section{padding:14px}
+}
+
 </style>
 </head>
 <body><div id="app">
 <header class="top"><div><div class="brand">ZORE AI · RENDER ENGINE TEST</div><div class="heading">Kantor Virtual · Babylon.js</div></div><div class="tools"><a class="home-link" href="/" aria-label="Kembali ke dashboard ZORE">← Dashboard</a><select id="quality" aria-label="Kualitas grafis"><option value="auto">Otomatis</option><option value="low">Ringan</option><option value="high">Tinggi</option></select><button id="loadOffice" type="button">Muat model Blender</button><button id="restoreOffice" type="button" hidden>Kembalikan kantor</button><input id="officeModel" type="file" accept=".glb,model/gltf-binary" hidden><button id="zoomIn" type="button" aria-label="Perbesar tampilan">＋ Zoom</button><button id="zoomOut" type="button" aria-label="Perkecil tampilan">− Zoom</button><button id="reset" type="button">Reset kamera</button></div></header>
 <a class="mobile-dashboard-back" href="/" aria-label="Kembali ke web utama ZORE">← Web utama</a>
-<nav id="layerNav" aria-label="Navigasi enam layer ZORE">
+<nav id="layerNav" aria-label="Navigasi utama ZORE AI">
  <div class="layer-nav-links">
-  <button type="button" data-layer="office" class="active" aria-current="page">🏢 Kantor 3D</button>
+  <button type="button" data-layer="office" class="active" aria-current="page">🏢 Virtual Office</button>
   <button type="button" data-layer="employees">👥 Karyawan</button>
-  <a href="/" data-layer-link="company">🏛️ Manajemen</a>
-  <button type="button" data-layer="game">🎮 Game Center</button>
+  <button type="button" data-layer="tasks">📋 Misi & Tugas</button>
+  <button type="button" data-layer="workforce">🧠 AI Workforce</button>
   <button type="button" data-layer="communication">💬 Komunikasi</button>
-  <button type="button" data-layer="backend">⚙️ AI & Backend</button>
+  <button type="button" data-layer="company">🏛️ Manajemen</button>
  </div>
  <div class="layer-camera-tools" aria-label="Kontrol kamera">
   <button type="button" id="layerZoomOut" aria-label="Perkecil">−</button>
