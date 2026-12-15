@@ -79,6 +79,39 @@ const generatedOfficeMeshes=new Set(scene.meshes);
 let importedOfficeRoot=null;
 const modelInput=document.getElementById("officeModel");
 const restoreButton=document.getElementById("restoreOffice");
+async function loadBundledOffice(){
+ status.textContent="Mengunduh paket kantor ZORE…";
+ try{
+  const response=await fetch("/assets/zore-virtual-office-12-employees.zip");
+  if(!response.ok)throw new Error("Paket GLB tidak ditemukan ("+response.status+").");
+  const zipBytes=await response.arrayBuffer();
+  const {default:JSZip}=await import("https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm");
+  const archive=await JSZip.loadAsync(zipBytes);
+  const entry=archive.file("zore_virtual_office_12_employees.glb");
+  if(!entry)throw new Error("Model utama tidak ditemukan di dalam ZIP.");
+  const glb=await entry.async("blob");
+  const url=URL.createObjectURL(glb);
+  try{
+   if(importedOfficeRoot){importedOfficeRoot.dispose(false,true);importedOfficeRoot=null;}
+   const result=await SceneLoader.ImportMeshAsync("", "", url, scene);
+   const meshes=result.meshes.filter(mesh=>mesh.getTotalVertices()>0);
+   if(!meshes.length)throw new Error("Model GLB tidak berisi mesh.");
+   let min=new Vector3(Infinity,Infinity,Infinity),max=new Vector3(-Infinity,-Infinity,-Infinity);
+   for(const mesh of meshes){mesh.computeWorldMatrix(true);const b=mesh.getBoundingInfo().boundingBox;min=Vector3.Minimize(min,b.minimumWorld);max=Vector3.Maximize(max,b.maximumWorld);}
+   const size=max.subtract(min),largest=Math.max(size.x,size.y,size.z);
+   if(!Number.isFinite(largest)||largest<=0)throw new Error("Ukuran model tidak valid.");
+   importedOfficeRoot=new TransformNode("zore-campus-root",scene);
+   for(const mesh of meshes)if(!mesh.parent)mesh.parent=importedOfficeRoot;
+   const scale=26/largest;importedOfficeRoot.scaling.setAll(scale);
+   importedOfficeRoot.position.set(-(min.x+max.x)*.5*scale,-min.y*scale,-(min.z+max.z)*.5*scale);
+   for(const mesh of generatedOfficeMeshes)mesh.setEnabled(false);
+   camera.target.set(0,2,0);camera.radius=38;
+   restoreButton.hidden=false;
+   status.textContent="Kantor GLB ZORE aktif · 12 karyawan";
+  }finally{URL.revokeObjectURL(url);}
+ }catch(error){status.textContent="Paket kantor gagal dimuat: "+(error?.message||"kesalahan tidak diketahui");console.error("ZORE bundled GLB load failed",error);}
+}
+
 document.getElementById("loadOffice").addEventListener("click",()=>modelInput.click());
 modelInput.addEventListener("change",async()=>{
  const file=modelInput.files?.[0];if(!file)return;
@@ -122,5 +155,6 @@ const resizeObserver=new ResizeObserver(()=>engine.resize());resizeObserver.obse
 document.addEventListener("visibilitychange",()=>{if(document.hidden){engine.stopRenderLoop();}else if(!disposed)engine.runRenderLoop(render);});
 function render(){if(disposed||document.hidden)return;scene.render();frames++;const now=performance.now();if(now-lastFrame>=1000){fps=Math.round(frames*1000/(now-lastFrame));frames=0;lastFrame=now;stats.textContent=fps+" FPS · "+(mobile?"Android/mobile":"desktop")+" · "+quality+" · "+engine.getRenderWidth()+"×"+engine.getRenderHeight();}}
 engine.runRenderLoop(render);
+loadBundledOffice();
 status.textContent="Babylon.js aktif · siap memuat model Blender (.glb)";
 window.addEventListener("beforeunload",()=>{disposed=true;resizeObserver.disconnect();engine.dispose();});
