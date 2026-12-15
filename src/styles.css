@@ -1567,3 +1567,9 @@ footer { padding: 24px 16px; text-align: center; }
   .employee-profile-dialog .profile-grid { grid-template-columns: 1fr; }
   .employee-profile-dialog .profile-heading h2 { font-size: 23px; overflow-wrap: anywhere; }
 }
+
+/* ZORE AI self-repair status and evidence panel */
+.self-repair-card{margin:12px 0;padding:13px 14px;border:1px solid rgba(67,211,220,.38);border-radius:13px;background:linear-gradient(135deg,rgba(8,55,73,.62),rgba(9,22,43,.92));color:#e9f7ff}
+.self-repair-card strong{display:block;color:#75e1e8;font-size:11px;letter-spacing:.09em}
+.self-repair-card p{margin:8px 0;color:#d5e4f1;font-size:12px;line-height:1.55;overflow-wrap:anywhere}
+.self-repair-card small{display:block;margin-top:6px;color:#a9c7d9;font-size:11px;overflow-wrap:anywhere}
