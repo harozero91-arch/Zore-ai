@@ -150,7 +150,9 @@ function applyQuality(next){
 }
 qualitySelect.addEventListener("change",()=>applyQuality(qualitySelect.value));
 applyQuality("auto");
-document.getElementById("reset").addEventListener("click",()=>{camera.alpha=-Math.PI/4;camera.beta=1.02;camera.radius=35;camera.target.set(0,2,0);});
+document.getElementById("reset").addEventListener("click",()=>{camera.alpha=-Math.PI/4;camera.beta=1.02;camera.radius=38;camera.target.set(0,2,0);});
+document.getElementById("zoomIn").addEventListener("click",()=>{camera.radius=Math.max(camera.lowerRadiusLimit,camera.radius-4);});
+document.getElementById("zoomOut").addEventListener("click",()=>{camera.radius=Math.min(camera.upperRadiusLimit,camera.radius+4);});
 const resizeObserver=new ResizeObserver(()=>engine.resize());resizeObserver.observe(viewport);
 document.addEventListener("visibilitychange",()=>{if(document.hidden){engine.stopRenderLoop();}else if(!disposed)engine.runRenderLoop(render);});
 function render(){if(disposed||document.hidden)return;scene.render();frames++;const now=performance.now();if(now-lastFrame>=1000){fps=Math.round(frames*1000/(now-lastFrame));frames=0;lastFrame=now;stats.textContent=fps+" FPS · "+(mobile?"Android/mobile":"desktop")+" · "+quality+" · "+engine.getRenderWidth()+"×"+engine.getRenderHeight();}}
