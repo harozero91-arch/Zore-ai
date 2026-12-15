@@ -557,9 +557,9 @@ function renderWorkspace(){
 <a href="/babylon-preview.html" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 14px;border:1px solid #3b8199;border-radius:12px;color:#d9f5ff;text-decoration:none;font-weight:700">Buka layar penuh ↗</a>
 </div>
 <div id="zore-game-screen" style="overflow:hidden;border:1px solid #3b8199;border-radius:16px;background:#17130f">
-<iframe title="Kantor Virtual 3D ZORE Game" src="/babylon-preview.html" loading="lazy" allow="fullscreen; accelerometer; gyroscope" style="display:block;width:100%;height:clamp(480px,78vh,760px);border:0;background:#17130f"></iframe>
+<iframe title="Kantor Virtual 3D ZORE Game" src="/babylon-preview.html?compact=1" loading="lazy" allow="fullscreen; accelerometer; gyroscope" style="display:block;width:100%;height:clamp(210px,34vh,290px);border:0;background:#17130f"></iframe>
 </div>
-<div style="margin-top:14px;padding:14px;border-radius:14px;background:#07101f;border:1px solid #263c5d">
+<div style="margin-top:10px;padding:11px;border-radius:14px;background:#07101f;border:1px solid #263c5d">
 <strong style="display:block;color:#48c6d8;margin-bottom:8px">TOOL GAME YANG TERSEDIA</strong>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:9px">
 <div style="padding:10px;background:#13243a;border-radius:10px"><b>🕹️ Gerak kamera</b><small style="display:block;color:#b8c9df;margin-top:4px">Geser layar untuk memutar sudut pandang.</small></div>
