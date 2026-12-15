@@ -287,6 +287,7 @@ function renderAIWorkforce(){
  if(participants&&!participants.dataset.ready){participants.innerHTML=options;[1,11].forEach(i=>{const o=[...participants.options].find(x=>Number(x.value)===i);if(o)o.selected=true;});participants.dataset.ready="1";}
  if(chatSpeaker&&!chatSpeaker.dataset.ready){chatSpeaker.innerHTML=options;chatSpeaker.value="1";chatSpeaker.dataset.ready="1";}
  if(chatRecipient&&!chatRecipient.dataset.ready){chatRecipient.innerHTML=options;chatRecipient.value="11";chatRecipient.dataset.ready="1";}
+ if(chatGroup&&!chatGroup.dataset.ready){chatGroup.innerHTML=options;[1,5,11].forEach(i=>{const o=[...chatGroup.options].find(x=>Number(x.value)===i);if(o)o.selected=true;});chatGroup.dataset.ready="1";}
 }
 async function runEmployeeCapabilityTest(idx){
  const status=document.getElementById("ai-test-status-"+idx);
@@ -350,6 +351,25 @@ async function startNaturalEmployeeChat(){
  }catch(e){out.textContent="Obrolan gagal: "+String(e.message||e);}
  finally{button.disabled=false;}
 }
+
+async function startNaturalGroupChat(){
+ const speaker=Number(document.getElementById("aiChatSpeaker")?.value);
+ const participants=[...(document.getElementById("aiChatGroupParticipants")?.selectedOptions||[])].map(o=>Number(o.value));
+ const out=document.getElementById("aiNaturalChatResult"),button=document.getElementById("aiStartGroupChat");
+ if(!participants.includes(speaker))participants.unshift(speaker);
+ const unique=[...new Set(participants)].slice(0,4);
+ if(unique.length<3){out.textContent="Pilih 3–4 karyawan untuk obrolan grup.";return;}
+ button.disabled=true;out.textContent="Para karyawan sedang bertukar pesan sebagai agen AI individual…";
+ try{
+  const {data,error}=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"start_group_chat",speaker_idx:speaker,recipient_idx:unique.find(i=>i!==speaker),participant_indices:unique,reason:"Obrolan santai antar rekan kerja"}});
+  if(error||data?.error)throw new Error(data?.message||data?.error||error?.message||"Obrolan grup gagal.");
+  out.innerHTML=data.messages.map(m=>'<div class="ai-natural-message"><b>'+safeText(m.name)+' · '+safeText(m.role)+'</b><br>'+safeText(m.content)+'</div>').join("");
+  await loadNaturalChatList();
+ }catch(e){out.textContent="Obrolan grup gagal: "+String(e.message||e);}
+ finally{button.disabled=false;}
+}
+document.getElementById("aiStartGroupChat")?.addEventListener("click",startNaturalGroupChat);
+
 async function loadNaturalChatList(){
  const select=document.getElementById("aiChatHistorySelect");if(!select)return;
  const {data,error}=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"chat_list"}});
