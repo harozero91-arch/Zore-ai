@@ -161,11 +161,20 @@ engine.runRenderLoop(render);
 
 /* ZORE GAME DATA HUD — live employee roster, tasks, approvals and coin ledger. */
 const hud=document.getElementById("gameHud"),hudPanel=document.getElementById("gameHudPanel");
-const hudBalance=document.getElementById("gameCoinBalance"),hudRoster=document.getElementById("gameEmployeeList"),hudDetails=document.getElementById("gameEmployeeDetails");
+const hudBalance=document.getElementById("gameCoinBalance"),hudRoster=document.getElementById("gameEmployeeList"),hudDetails=document.getElementById("gameEmployeeDetails"),hudOverview=document.getElementById("gameOverview");
 let gameUser=null,gameEmployees=[],gameTasks=[],gameLedger=[],selectedGameEmployee=null;
 const safeText=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const gameStatus={queued:"Antrean",in_progress:"Bekerja",submitted:"Menunggu persetujuan",revision:"Revisi",approved:"Disetujui",failed:"Gagal"};
 function employeeCoins(idx){return gameLedger.filter(x=>Number(x.employee_idx)===Number(idx)&&["employee_reward","quality_bonus"].includes(x.entry_type)).reduce((n,x)=>n+Number(x.amount||0),0);}
+function renderGameOverview(){
+ const approved=gameTasks.filter(t=>t.status==="approved").length;
+ const active=gameTasks.filter(t=>["queued","in_progress","revision","submitted"].includes(t.status)).length;
+ const failed=gameTasks.filter(t=>t.status==="failed").length;
+ const level=1+Math.floor(approved/5),progress=(approved%5)*20;
+ const earned=gameLedger.filter(x=>["employee_reward","quality_bonus"].includes(x.entry_type)).reduce((n,x)=>n+Number(x.amount||0),0);
+ const treasury=gameLedger.filter(x=>x.entry_type==="company_treasury").reduce((n,x)=>n+Number(x.amount||0),0);
+ hudOverview.innerHTML='<section class="game-welcome"><span>SIMULASI PERUSAHAAN ZORE</span><h2>Level Perusahaan '+level+'</h2><p>'+approved+' hasil kerja disetujui · '+active+' pekerjaan berjalan</p><div class="game-level-track"><i style="width:'+progress+'%"></i></div><small>'+progress+'% menuju level '+(level+1)+' · '+(5-approved%5)+' persetujuan lagi</small></section><div class="game-stat-grid"><article><b>🪙 '+earned.toLocaleString("id-ID")+'</b><small>Total koin karyawan</small></article><article><b>🏦 '+treasury.toLocaleString("id-ID")+'</b><small>Kas perusahaan</small></article><article><b>👥 '+gameEmployees.length+'</b><small>Karyawan terhubung</small></article><article><b>⚙️ '+active+'</b><small>Tugas aktif / antrean</small></article></div><section class="game-milestone"><h3>Target perusahaan berikutnya</h3><p>Selesaikan '+(5-approved%5)+' hasil kerja lagi untuk naik level. Koin tetap hanya diberikan setelah hasil nyata lolos persetujuan.</p><button class="game-primary" data-game-open-tab="tasks">Lihat tugas perusahaan →</button></section><section class="game-milestone"><h3>Aktivitas terbaru</h3>'+gameTasks.slice(0,4).map(t=>'<p class="game-recent-row"><b>'+safeText(t.title)+'</b><small>'+safeText(gameStatus[t.status]||t.status)+'</small></p>').join("")+'</section>'+(failed?'<p class="game-warning">'+failed+' tugas gagal perlu diperiksa.</p>':"");
+}
 function renderGameTasks(){
  const target=document.getElementById("gameTaskList");
  target.innerHTML=gameTasks.slice(0,60).map(t=>{
@@ -187,7 +196,7 @@ function renderGameHud(){
   {title:"Teknologi & Pengembangan",ids:[11]}
  ];
  hudRoster.innerHTML='<div class="org-chart"><div class="org-level org-ceo">'+renderOrgNode(0)+'</div><div class="org-connector"></div><div class="org-level org-manager">'+renderOrgNode(1)+'</div><div class="org-connector"></div><div class="org-teams">'+teams.map(team=>'<section class="org-team"><h4>'+team.title+'</h4><div class="org-team-members">'+team.ids.map(renderOrgNode).join("")+'</div></section>').join("")+'</div></div>';
- renderSelectedGameEmployee();renderGameTasks();
+ renderSelectedGameEmployee();renderGameTasks();renderGameOverview();
 }
 function renderSelectedGameEmployee(){
  if(!selectedGameEmployee){hudDetails.innerHTML="<p>Pilih nama pada struktur organisasi untuk melihat profil dan tugas.</p>";return;}
@@ -227,13 +236,13 @@ document.querySelectorAll("[data-game-tab]").forEach(button=>button.addEventList
  const tab=button.dataset.gameTab;
  document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("active",b===button));
  document.querySelectorAll(".game-hud-view").forEach(v=>v.hidden=v.id!=="gameView-"+tab);
- if(tab==="employees"||tab==="tasks")refreshGameData();
+ if(tab==="employees"||tab==="tasks"||tab==="overview")refreshGameData();
 }));
 hud.addEventListener("click",async event=>{
- const eb=event.target.closest("[data-game-employee]"),ab=event.target.closest("[data-game-assign]"),ok=event.target.closest("[data-game-approve]");
+ const eb=event.target.closest("[data-game-employee]"),ab=event.target.closest("[data-game-assign]"),ok=event.target.closest("[data-game-approve]"),tb=event.target.closest("[data-game-open-tab]");
  if(eb){selectedGameEmployee=gameEmployees.find(e=>Number(e.idx)===Number(eb.dataset.gameEmployee));renderGameHud();}
  if(ab)await gameAssignTask(ab.dataset.gameAssign);
- if(ok)await gameApproveTask(ok.dataset.gameApprove);
+ if(ok)await gameApproveTask(ok.dataset.gameApprove);\n if(tb){const tab=tb.dataset.gameOpenTab;document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("active",b.dataset.gameTab===tab));document.querySelectorAll(".game-hud-view").forEach(v=>v.hidden=v.id!=="gameView-"+tab);}
 });
 document.getElementById("gameHudToggle").addEventListener("click",()=>hudPanel.classList.toggle("open"));
 document.getElementById("gameHudClose").addEventListener("click",()=>hudPanel.classList.remove("open"));
