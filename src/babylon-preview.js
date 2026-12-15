@@ -83,7 +83,7 @@ let importedWalkers=[];
 let importedWalkClip=null;
 let importedIdleClips=[];
 let lastMovementTick=0;
-const characterNodePattern=/(employee|karyawan|character|char|staff|agent|worker|person|npc)/i;
+const characterNodePattern=/(employee|karyawan|character|char|staff|agent|worker|person|npc)[_\\s-]*\\d{1,2}$/i;
 function setupImportedCharacterMovement(result,boundsMin,boundsMax){
  importedWalkers=[];importedWalkClip=null;importedIdleClips=[];
  const nodes=[...(result.transformNodes||[]),...(result.meshes||[])];
@@ -213,7 +213,7 @@ async function loadBundledOffice(){
    const size=max.subtract(min),largest=Math.max(size.x,size.y,size.z);
    if(!Number.isFinite(largest)||largest<=0)throw new Error("Ukuran model tidak valid.");
    importedOfficeRoot=new TransformNode("zore-campus-root",scene);
-   for(const mesh of meshes)if(!mesh.parent)mesh.parent=importedOfficeRoot;
+   const importedRoots=[...(result.transformNodes||[]),...meshes].filter(node=>!node.parent);for(const node of importedRoots)node.parent=importedOfficeRoot;
    const scale=26/largest;importedOfficeRoot.scaling.setAll(scale);
    importedOfficeRoot.position.set(-(min.x+max.x)*.5*scale,-min.y*scale,-(min.z+max.z)*.5*scale);
    for(const mesh of generatedOfficeMeshes)mesh.setEnabled(false);
@@ -239,8 +239,8 @@ modelInput.addEventListener("change",async()=>{
   const size=max.subtract(min),largest=Math.max(size.x,size.y,size.z);
   if(!Number.isFinite(largest)||largest<=0)throw new Error("Ukuran model tidak valid.");
   importedOfficeRoot=new TransformNode("blender-office-root",scene);
-  for(const mesh of meshes)if(!mesh.parent)mesh.parent=importedOfficeRoot;
-  const scale=22/largest;importedOfficeRoot.scaling.setAll(scale);
+  const importedRoots=[...(result.transformNodes||[]),...meshes].filter(node=>!node.parent);for(const node of importedRoots)node.parent=importedOfficeRoot;
+  setupImportedCharacterMovement(result,min,max);const scale=22/largest;importedOfficeRoot.scaling.setAll(scale);
   importedOfficeRoot.position.set(-(min.x+max.x)*.5*scale,-min.y*scale,-(min.z+max.z)*.5*scale);
   for(const mesh of generatedOfficeMeshes)mesh.setEnabled(false);
   restoreButton.hidden=false;status.textContent="Model Blender aktif · "+file.name;
