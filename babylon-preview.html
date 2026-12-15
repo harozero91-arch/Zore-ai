@@ -49,60 +49,71 @@
 @media(max-width:760px){.mobile-dashboard-back{display:inline-flex}}
 body.compact .mobile-dashboard-back{display:inline-flex}
 
-/* Mobile layout: separate navigation and game controls into distinct corners */
+/* Mobile: compact game launcher fixed at upper-right, never at bottom */
 @media(max-width:760px){
   .mobile-dashboard-back{
     top:max(10px,env(safe-area-inset-top));
     left:10px;
     right:auto;
     z-index:90;
-    min-height:42px;
-    padding:9px 13px;
+    min-height:40px;
+    padding:8px 12px;
+    font-size:12px;
   }
   #gameHud{
     position:fixed;
-    top:auto;
+    top:max(10px,env(safe-area-inset-top));
     right:10px;
-    bottom:max(12px,env(safe-area-inset-bottom));
-    left:10px;
-    z-index:70;
+    bottom:auto;
+    left:auto;
+    z-index:85;
     display:flex;
     flex-direction:column;
     align-items:flex-end;
-    gap:8px;
+    gap:7px;
+    width:auto;
     pointer-events:none;
   }
   #gameHud > *{pointer-events:auto}
   .game-hud-toggle{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    gap:5px;
     width:auto;
     min-width:0;
-    min-height:48px;
-    padding:12px 17px;
-    font-size:14px;
-    border-radius:14px;
+    min-height:40px;
+    padding:8px 10px;
+    font-size:11px;
+    line-height:1.2;
+    border-radius:12px;
+    white-space:nowrap;
+    box-shadow:0 5px 16px #0008;
   }
+  .game-hud-toggle span{font-size:14px}
   .game-hud-panel{
     position:fixed;
-    top:auto;
+    top:calc(max(10px,env(safe-area-inset-top)) + 48px);
     right:10px;
-    bottom:calc(max(12px,env(safe-area-inset-bottom)) + 60px);
-    left:10px;
-    width:auto;
-    max-width:none;
-    max-height:min(70dvh,620px);
+    bottom:auto;
+    left:auto;
+    width:min(360px,calc(100vw - 20px));
+    max-width:calc(100vw - 20px);
+    max-height:min(68dvh,580px);
     margin:0;
     overflow:auto;
+    border-radius:16px;
   }
-  .game-hud-header{padding:11px 13px}
+  .game-hud-header{padding:10px 12px}
   .game-hud-tabs{position:sticky;top:0;z-index:3;background:#071321}
+  .game-hud-tabs button{padding:9px 6px;font-size:11px}
   .game-hud-columns{display:block}
-  .game-employee-list{max-height:25dvh;overflow:auto}
-  .game-employee-details{max-height:25dvh;overflow:auto}
+  .game-employee-list{max-height:22dvh;overflow:auto}
+  .game-employee-details{max-height:24dvh;overflow:auto}
 }
 @media(min-width:761px){
   .mobile-dashboard-back{display:none}
-}
-</style>
+}</style>
 </head>
 <body><div id="app">
 <header class="top"><div><div class="brand">ZORE AI · RENDER ENGINE TEST</div><div class="heading">Kantor Virtual · Babylon.js</div></div><div class="tools"><a class="home-link" href="/" aria-label="Kembali ke dashboard ZORE">← Dashboard</a><select id="quality" aria-label="Kualitas grafis"><option value="auto">Otomatis</option><option value="low">Ringan</option><option value="high">Tinggi</option></select><button id="loadOffice" type="button">Muat model Blender</button><button id="restoreOffice" type="button" hidden>Kembalikan kantor</button><input id="officeModel" type="file" accept=".glb,model/gltf-binary" hidden><button id="zoomIn" type="button" aria-label="Perbesar tampilan">＋ Zoom</button><button id="zoomOut" type="button" aria-label="Perkecil tampilan">− Zoom</button><button id="reset" type="button">Reset kamera</button></div></header>
