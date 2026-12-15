@@ -93,11 +93,20 @@ async function openEmployeeChat(employee){
 async function sendEmployeeChat(){
  const message=chatInput.value.trim();if(!message||!activeChatEmployee)return;chatInput.value="";addChatBubble("user",message);chatStatus.textContent="Karyawan sedang berpikir…";const send=document.getElementById("employeeChatSend");send.disabled=true;
  try{const {data,error}=await supabase.functions.invoke("zore-ai-chat",{body:{message,employee_idx:Number(activeChatEmployee.idx),conversation_id:activeChatConversation}});if(error)throw error;if(data?.error)throw new Error(data.message||data.error);activeChatConversation=data.conversation_id;addChatBubble("assistant",data.reply);const idx=Number(activeChatEmployee.idx),cached=chatHistoryByEmployee.get(idx)||{id:activeChatConversation,messages:[]};cached.id=activeChatConversation;cached.messages.push({role:"user",content:message},{role:"assistant",content:data.reply});chatHistoryByEmployee.set(idx,cached);chatStatus.textContent="Dijawab "+String(data.provider||"AI")+" · tersimpan";
- if(document.getElementById("employeeChatSpeak").checked&&"speechSynthesis"in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(data.reply);u.lang="id-ID";u.rate=.96;const voice=speechSynthesis.getVoices().find(v=>/^id(-|_)/i.test(v.lang));if(voice)u.voice=voice;speechSynthesis.speak(u);}
+ if(document.getElementById("employeeChatSpeak").checked&&"speechSynthesis"in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(data.reply);u.lang="id-ID";u.rate=.94+(Number(activeChatEmployee?.idx||0)%4)*.025;u.pitch=.9+(Number(activeChatEmployee?.idx||0)%6)*.045;const voice=speechSynthesis.getVoices().find(v=>/^id(-|_)/i.test(v.lang));if(voice)u.voice=voice;speechSynthesis.speak(u);}
  }catch(error){addChatBubble("assistant","Belum berhasil diproses: "+String(error.message||error)+". Periksa koneksi AI dan coba lagi.");chatStatus.textContent="Gagal menghubungi AI";}
  finally{send.disabled=false;chatInput.focus();}
 }
 document.getElementById("employeeChatSend").addEventListener("click",sendEmployeeChat);chatInput.addEventListener("keydown",e=>{if(e.key==="Enter")sendEmployeeChat();});document.getElementById("employeeChatClose").addEventListener("click",()=>{chatPanel.hidden=true;if("speechSynthesis"in window)speechSynthesis.cancel();});
+document.getElementById("employeeChatAssign").addEventListener("click",async()=>{
+ if(!activeChatEmployee||!gameUser)return;
+ const title=prompt("Judul tugas untuk "+activeChatEmployee.name+":");if(!title?.trim())return;
+ const instructions=prompt("Instruksi dan kriteria hasil:")||"";
+ chatStatus.textContent="Menyimpan tugas…";
+ const {error}=await supabase.rpc("office_assign_task",{p_idx:Number(activeChatEmployee.idx),p_title:title.trim(),p_instr:instructions,p_est:30});
+ if(error){chatStatus.textContent="Tugas gagal dibuat: "+error.message;return;}
+ chatStatus.textContent="Tugas tersimpan · antrean karyawan diperbarui";await refreshGameData();
+});
 document.getElementById("employeeChatMic").addEventListener("click",()=>{const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;if(!Rec){chatStatus.textContent="Dikte suara tidak didukung browser ini.";return;}const r=new Rec();r.lang="id-ID";r.interimResults=false;r.onresult=e=>{chatInput.value=e.results[0][0].transcript;chatStatus.textContent="Suara dikenali";chatInput.focus();};r.onerror=e=>chatStatus.textContent="Mikrofon: "+e.error;chatStatus.textContent="Mendengarkan…";r.start();});
 
 const modelInput=document.getElementById("officeModel");
@@ -205,9 +214,14 @@ function renderGameTasks(){
  return '<article class="game-task-row"><b>'+safeText(t.title)+'</b><small>'+safeText(e?.name||"Karyawan tidak diketahui")+' · '+safeText(gameStatus[t.status]||t.status)+' · '+Math.round(Number(t.progress||0)*100)+'%</small>'+(t.status==="submitted"?'<button data-game-approve="'+t.id+'">Setujui hasil & berikan koin</button>':"")+'</article>';
  }).join("")||"<p>Belum ada tugas.</p>";
 }
+function employeeWorkLabel(idx){
+ const t=gameTasks.find(x=>Number(x.employee_idx)===Number(idx)&&["in_progress","submitted","revision","queued","failed"].includes(x.status));
+ if(!t)return "Siap menerima tugas";
+ return ({in_progress:"Sedang bekerja",submitted:"Menunggu pemeriksaan",revision:"Sedang revisi",queued:"Menunggu antrean",failed:"Butuh bantuan"})[t.status]||"Siap";
+}
 function renderOrgNode(idx){
  const e=gameEmployees.find(x=>Number(x.idx)===idx);if(!e)return "";
- return '<button class="org-node '+(selectedGameEmployee?.idx===idx?"selected":"")+'" data-game-employee="'+idx+'"><b>'+safeText(e.name)+'</b><small>'+safeText(e.role)+'</small><em>🪙 '+employeeCoins(idx)+'</em></button>';
+ return '<button class="org-node '+(selectedGameEmployee?.idx===idx?"selected":"")+'" data-game-employee="'+idx+'"><b>'+safeText(e.name)+'</b><small>'+safeText(e.role)+'</small><small class="org-activity">'+safeText(employeeWorkLabel(idx))+'</small><em>🪙 '+employeeCoins(idx)+'</em></button>';
 }
 function renderGameHud(){
  const treasury=gameLedger.filter(x=>x.entry_type==="company_treasury").reduce((n,x)=>n+Number(x.amount||0),0);
