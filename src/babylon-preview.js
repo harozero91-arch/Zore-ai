@@ -212,7 +212,8 @@ const naturalChatSection=document.getElementById("naturalChatSection");
 const employeeChatElement=document.getElementById("employeeChat");
 if(communicationContent&&naturalChatSection)communicationContent.appendChild(naturalChatSection);
 if(communicationContent&&employeeChatElement)communicationContent.appendChild(employeeChatElement);
-function selectGameTab(tab){
+function selectGameTab(tab,showTabs=true){
+ const tabs=document.querySelector(".game-hud-tabs");if(tabs)tabs.hidden=!showTabs;
  document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("active",b.dataset.gameTab===tab));
  document.querySelectorAll(".game-hud-view").forEach(v=>v.hidden=v.id!=="gameView-"+tab);
  if(["employees","tasks","overview","workforce"].includes(tab)){refreshGameData();if(tab==="workforce")renderAIWorkforce();}
@@ -226,7 +227,9 @@ function setZoreLayer(layer){
  communicationLayer.hidden=true;backendLayer.hidden=true;
  if(layer==="office"){return;}
  if(layer==="employees"||layer==="game"){
-  hudPanel.classList.add("open");selectGameTab(layer==="employees"?"employees":"overview");return;
+  hudPanel.classList.add("open");
+  const employeeTab=document.querySelector("[data-game-tab=employees]");if(employeeTab)employeeTab.hidden=layer==="game";
+  selectGameTab(layer==="employees"?"employees":"overview",layer==="game");return;
  }
  if(layer==="communication"){
   communicationLayer.hidden=false;loadNaturalChatList();return;
