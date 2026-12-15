@@ -17,7 +17,7 @@ canvas.style.pointerEvents = "auto";
 
 // Android safety profile: reduce render resolution before the GPU is overloaded.
 // The office remains fully 3D; only expensive detail and pixel density are reduced.
-let officeTargetPixelRatio = isMobileOffice ? 0.85 : (window.devicePixelRatio || 1);
+let officeTargetPixelRatio = isMobileOffice ? 0.95 : (window.devicePixelRatio || 1);
 const getOfficeHardwareScale = () => {
   const dpr = window.devicePixelRatio || 1;
   return isMobileOffice ? Math.max(1, dpr / officeTargetPixelRatio) : 1;
@@ -25,7 +25,7 @@ const getOfficeHardwareScale = () => {
 function adaptOfficeRenderQuality() {
   if (!isMobileOffice || engine.isDisposed) return;
   const fps = engine.getFps();
-  const nextTarget = fps < 18 ? 0.65 : fps < 23 ? 0.75 : 0.85;
+  const nextTarget = fps < 18 ? 0.72 : fps < 23 ? 0.82 : 0.95;
   if (Math.abs(nextTarget - officeTargetPixelRatio) < 0.05) return;
   officeTargetPixelRatio = nextTarget;
   engine.setHardwareScalingLevel(getOfficeHardwareScale());
@@ -692,7 +692,7 @@ window.__zoreOfficeGame = {
     camera.setTarget(new Vector3(0, 0, 1));
     camera.alpha = -Math.PI / 4;
     camera.beta = 1.08;
-    camera.radius = 42;
+    camera.radius = 72;
     return true;
   }
 };
