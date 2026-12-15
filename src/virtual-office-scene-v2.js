@@ -1,8 +1,9 @@
 import {
   Engine, Scene, Vector3, Color3, Color4, ArcRotateCamera,
   HemisphericLight, DirectionalLight, MeshBuilder, StandardMaterial,
-  TransformNode, ActionManager, ExecuteCodeAction
+  TransformNode, ActionManager, ExecuteCodeAction, SceneLoader
 } from "@babylonjs/core";
+import "@babylonjs/loaders/glTF";
 import { supabase } from "./supabase.js";
 
 const canvas = document.getElementById("zore-office-canvas");
@@ -203,7 +204,81 @@ function makeEmployee(index) {
   employees.push(actor);
   return actor;
 }
+
 for (let i=0;i<12;i++) makeEmployee(i);
+
+// Individual ZORE GLB models and animation clips from the supplied archive manifest.
+const characterModelFiles = new Map([
+  ["arka zore","arka-zore.glb"],["bima santoso","bima-santoso.glb"],
+  ["dimas kurniawan","dimas-kurniawan.glb"],["fajar nugroho","fajar-nugroho.glb"],
+  ["laras ayu","laras-ayu.glb"],["maya kusuma","maya-kusuma.glb"],
+  ["nadia pratama","nadia-pratama.glb"],["naufal pradana","naufal-pradana.glb"],
+  ["putri anindya","putri-anindya.glb"],["raka wibisono","raka-wibisono.glb"],
+  ["rizky aditya","rizky-aditya.glb"],["sinta maharani","sinta-maharani.glb"]
+]);
+const characterHeightMeters = {"arka zore":1.82,"bima santoso":1.79,"dimas kurniawan":1.74,"fajar nugroho":1.78,"laras ayu":1.70,"maya kusuma":1.69,"nadia pratama":1.68,"naufal pradana":1.77,"putri anindya":1.66,"raka wibisono":1.76,"rizky aditya":1.80,"sinta maharani":1.64};
+const characterLoadPromises = new Map();
+function normalizeEmployeeName(value) {
+  return String(value||"").normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9 ]/g,"").replace(/\s+/g," ").trim();
+}
+function setCharacterAnimation(actor, name, loop=true) {
+  if (!actor.animationGroups?.length) return;
+  const selected=actor.animationGroups.find(group=>group.name===name);
+  if (!selected) return;
+  for (const group of actor.animationGroups) {
+    if (group===selected) group.start(loop,1);
+    else group.stop();
+  }
+  actor.activeAnimation=name;
+}
+async function loadEmployeeGLB(actor) {
+  const key=normalizeEmployeeName(actor.name), filename=characterModelFiles.get(key);
+  if (!filename || actor.glbLoaded) return false;
+  if (characterLoadPromises.has(key)) return characterLoadPromises.get(key);
+  const promise=(async()=>{
+    try {
+      const imported=await SceneLoader.ImportMeshAsync("", "/characters/", filename, scene);
+      const visualRoot=new TransformNode("glb-visual-"+actor.employeeIdx,scene);
+      for (const node of [...imported.meshes,...imported.transformNodes]) {
+        if (node.name!=="__root__" && !node.parent) node.parent=visualRoot;
+      }
+      visualRoot.parent=actor.root;
+      visualRoot.computeWorldMatrix(true);
+      let minY=Infinity,maxY=-Infinity;
+      for (const mesh of imported.meshes) {
+        if (!mesh.getBoundingInfo || mesh.name==="__root__") continue;
+        mesh.computeWorldMatrix(true);
+        const bounds=mesh.getBoundingInfo().boundingBox;
+        minY=Math.min(minY,bounds.minimumWorld.y);
+        maxY=Math.max(maxY,bounds.maximumWorld.y);
+      }
+      const measured=maxY-minY, desired=characterHeightMeters[key]||1.72;
+      const scale=measured>0.01?desired/measured:1;
+      visualRoot.scaling.setAll(scale);
+      visualRoot.position.y=measured>0.01?(-minY*scale+0.08):0.08;
+      actor.animationGroups=imported.animationGroups||[];
+      actor.glbRoot=visualRoot;
+      actor.glbLoaded=true;
+      for (const mesh of actor.root.getChildMeshes(false)) {
+        if (!mesh.name.startsWith("glb-")) mesh.setEnabled(false);
+      }
+      setCharacterAnimation(actor,"Idle_Natural",true);
+      return true;
+    } catch(error) {
+      console.warn("GLB karyawan gagal dimuat:",actor.name,filename,error);
+      return false;
+    }
+  })();
+  characterLoadPromises.set(key,promise);
+  return promise;
+}
+async function loadAllEmployeeGLBs() {
+  for (const actor of employees) {
+    await loadEmployeeGLB(actor);
+    await new Promise(resolve=>setTimeout(resolve,mobile?140:35));
+  }
+}
+
 
 function showEmployee(actor) {
   const panel = document.getElementById("office-info");
@@ -241,6 +316,7 @@ async function loadRoster() {
   for(const e of staff.data||[]) employeeNames.set(Number(e.idx),e.name||e.role||"Karyawan "+e.idx);
   for(const t of tasks.data||[]) { const idx=Number(t.employee_idx); if(idx!==4&&!employeeTasks.has(idx)) employeeTasks.set(idx,t); }
   updateRoster();
+  loadAllEmployeeGLBs().catch(error=>console.warn("Pemuatan model GLB ZORE:",error));
   const list=document.getElementById("office-workforce-list");
   if(list){
     list.replaceChildren();
@@ -301,8 +377,8 @@ engine.runRenderLoop(()=>{
     if(a.target){
       const dx=a.target.x-a.root.position.x,dz=a.target.z-a.root.position.z;
       const dist=Math.hypot(dx,dz);
-      if(dist<0.18){a.target=null;a.activity="idle";}
-      else{a.root.position.x+=dx/dist*a.speed*dt;a.root.position.z+=dz/dist*a.speed*dt;a.root.rotation.y=Math.atan2(-dx,-dz);}
+      if(dist<0.18){a.target=null;a.activity="idle";setCharacterAnimation(a,a.status==="in_progress"?"Sit_Working":"Idle_Natural",true);}
+      else{if(a.activity!=="walking"){a.activity="walking";setCharacterAnimation(a,"Walk_Cycle",true);}a.root.position.x+=dx/dist*a.speed*dt;a.root.position.z+=dz/dist*a.speed*dt;a.root.rotation.y=Math.atan2(-dx,-dz);}
     }else if(now/1000+a.phase>0 && a.employeeIdx!==4 && Math.sin(now*0.0002+a.phase)>0.998){
       const d=departments[(a.employeeIdx+Math.floor(now/30000))%departments.length];
       a.target=new Vector3(d.x+(a.employeeIdx%2?0.9:-0.9),0.12,d.z);
