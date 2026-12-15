@@ -31,6 +31,7 @@ let employees = [];
 let tasks = [];
 let departments = [];
 let ownerId = null;
+let coinBalances = { company: 0, employees: {} };
 let activeTab = "overview";
 let isOpen = false;
 let loading = false;
@@ -96,22 +97,21 @@ if (toolbar && !$("#zore-game-toggle")) {
   function gameApi() { return window.__zoreOfficeGame || null; }
   function renderOverview() {
     const level = levelData();
-    const rewards = pendingRewards();
-    const reward = rewards.length * 25;
     const active = activeTasks().filter(task => task.status === "in_progress").length;
+    const employeeTotal = Object.values(coinBalances.employees).reduce((sum, value) => sum + value, 0);
     const approved = approvedTasks().length;
     return `
       <div class="zg-grid">
         <div class="zg-stat"><small>LEVEL PERUSAHAAN</small><strong>Lv. ${level.level}</strong><small>${level.xp} XP</small></div>
-        <div class="zg-stat"><small>KREDIT VIRTUAL</small><strong>🪙 ${save.credits}</strong><small>Ekonomi game, bukan uang nyata</small></div>
+        <div class="zg-stat"><small>KREDIT VIRTUAL</small><strong>🪙 ${coinBalances.company}</strong><small>Kas perusahaan</small></div>
         <div class="zg-stat"><small>PROYEK AKTIF</small><strong>${active}</strong><small>Data tugas ZORE</small></div>
         <div class="zg-stat"><small>PROYEK DISETUJUI</small><strong>${approved}</strong><small>Hasil yang disetujui</small></div>
       </div>
       <div class="zg-section-title">Kemajuan perusahaan</div>
       <div class="zg-row"><strong>Level ${level.level}</strong><span class="zg-muted">${level.next} XP menuju level berikutnya</span></div>
       <div class="zg-progress"><span style="width:${Math.round((level.xp % 500) / 5)}%"></span></div>
-      <div class="zg-section-title">Misi reward</div>
-      <div class="zg-card"><div class="zg-row"><strong>🏆 Hasil kerja disetujui</strong><strong>+🪙 ${reward}</strong></div><p class="zg-muted">${rewards.length} hasil kerja yang belum diklaim. Reward hanya berlaku di dalam game dan tidak mengubah status tugas.</p><button class="zg-action" type="button" data-action="claim" ${reward ? "" : "disabled"}>Klaim reward</button></div>
+      <div class="zg-section-title">Ekonomi ZORE · saldo terverifikasi</div>
+      <div class="zg-card"><div class="zg-row"><strong>🏢 Kas perusahaan</strong><strong>🪙 ${coinBalances.company}</strong></div><div class="zg-row"><span class="zg-muted">Saldo seluruh karyawan</span><strong>🪙 ${employeeTotal}</strong></div><p class="zg-muted">Koin dibukukan otomatis satu kali ketika tugas berstatus Disetujui dan memiliki hasil tersimpan. Pembagian: 70% karyawan, 20% kas perusahaan, 10% bonus kualitas.</p></div>
       <div class="zg-section-title">Mulai bermain</div>
       <div class="zg-card"><p class="zg-muted">Jelajahi kantor 3D, ikuti karyawan, arahkan mereka ke departemen, dan pantau misi yang benar-benar tercatat di ZORE.</p><div class="zg-actions"><button class="zg-action" data-go-tab="world">Jelajahi kantor</button><button class="zg-action" data-go-tab="missions">Lihat misi</button></div></div>
       <div class="zg-notice">Gerakan karakter di mode game tidak membuat atau menyelesaikan pekerjaan AI. Status tugas tetap mengikuti Supabase dan pemeriksaan hasil.</div>`;
@@ -228,14 +228,21 @@ if (toolbar && !$("#zore-game-toggle")) {
       const { data: authData, error: authError } = await supabase.auth.getUser();
       if (authError || !authData?.user) throw new Error("Masuk melalui dashboard ZORE terlebih dahulu.");
       ownerId = authData.user.id;
-      const [staffResult, taskResult] = await Promise.all([
+      const [staffResult, taskResult, coinResult] = await Promise.all([
         supabase.from("office_employees").select("idx,name,role").eq("owner_id", ownerId).order("idx"),
-        supabase.from("office_tasks").select("id,employee_idx,title,status,progress,updated_at,created_at").eq("owner_id", ownerId).order("updated_at", { ascending: false }).limit(300)
+        supabase.from("office_tasks").select("id,employee_idx,title,status,progress,updated_at,created_at").eq("owner_id", ownerId).order("updated_at", { ascending: false }).limit(300),
+        supabase.from("zore_coin_balances").select("wallet_type,employee_idx,balance").eq("owner_id", ownerId)
       ]);
       if (staffResult.error) throw staffResult.error;
       if (taskResult.error) throw taskResult.error;
+      if (coinResult.error) throw coinResult.error;
       employees = staffResult.data || [];
       tasks = taskResult.data || [];
+      coinBalances = { company: 0, employees: {} };
+      for (const row of coinResult.data || []) {
+        if (row.wallet_type === "company") coinBalances.company = Number(row.balance || 0);
+        if (row.wallet_type === "employee") coinBalances.employees[Number(row.employee_idx)] = Number(row.balance || 0);
+      }
       departments = gameApi()?.getDepartments() || departments;
     } catch (error) {
       loadError = error?.message || String(error);
@@ -257,6 +264,7 @@ if (toolbar && !$("#zore-game-toggle")) {
     channel = supabase.channel("zore-game-company-sync")
       .on("postgres_changes", { event: "*", schema: "public", table: "office_tasks" }, () => { if (isOpen && ownerId) syncCompanyData(); })
       .on("postgres_changes", { event: "*", schema: "public", table: "office_employees" }, () => { if (isOpen && ownerId) syncCompanyData(); })
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "zore_coin_ledger" }, () => { if (isOpen && ownerId) syncCompanyData(); })
       .subscribe();
     window.addEventListener("pagehide", () => { if (channel) supabase.removeChannel(channel); }, { once: true });
   }
