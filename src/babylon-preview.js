@@ -205,7 +205,7 @@ engine.runRenderLoop(render);
 /* ZORE GAME DATA HUD — live employee roster, tasks, approvals and coin ledger. */
 const hud=document.getElementById("gameHud"),hudPanel=document.getElementById("gameHudPanel");
 const hudBalance=document.getElementById("gameCoinBalance"),hudRoster=document.getElementById("gameEmployeeList"),hudDetails=document.getElementById("gameEmployeeDetails"),hudOverview=document.getElementById("gameOverview");
-let gameUser=null,gameEmployees=[],gameTasks=[],gameLedger=[],selectedGameEmployee=null;
+let gameUser=null,gameEmployees=[],gameTasks=[],gameLedger=[],gameProfiles=[],gameMinds=[],selectedGameEmployee=null;
 const safeText=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const gameStatus={queued:"Antrean",in_progress:"Bekerja",submitted:"Menunggu persetujuan",revision:"Revisi",approved:"Disetujui",failed:"Gagal"};
 function employeeCoins(idx){return gameLedger.filter(x=>Number(x.employee_idx)===Number(idx)&&["employee_reward","quality_bonus"].includes(x.entry_type)).reduce((n,x)=>n+Number(x.amount||0),0);}
@@ -256,15 +256,16 @@ async function refreshGameData(){
  const {data:{session},error:se}=await supabase.auth.getSession();
  if(se||!session?.user){hudRoster.innerHTML="<p>Sesi tidak ditemukan. Masuk melalui dashboard ZORE terlebih dahulu.</p>";hudBalance.textContent="Belum terhubung";return;}
  gameUser=session.user;
- const [er,tr,lr]=await Promise.all([
+ const [er,tr,lr,pr,mr]=await Promise.all([
   supabase.from("office_employees").select("idx,name,role,persona").eq("owner_id",gameUser.id).order("idx"),
   supabase.from("office_tasks").select("id,employee_idx,title,status,progress,created_at,approved_at").eq("owner_id",gameUser.id).order("created_at",{ascending:false}).limit(100),
   supabase.from("zore_coin_ledger").select("employee_idx,entry_type,amount,task_id,created_at").eq("owner_id",gameUser.id).order("created_at",{ascending:false}).limit(500)
  ]);
  const err=er.error||tr.error||lr.error;if(err){hudRoster.innerHTML="<p>Gagal memuat data: "+safeText(err.message)+"</p>";return;}
- gameEmployees=er.data||[];gameTasks=tr.data||[];gameLedger=lr.data||[];
+ gameEmployees=er.data||[];gameTasks=tr.data||[];gameLedger=lr.data||[];gameProfiles=pr.data||[];gameMinds=mr.data||[];
  if(!selectedGameEmployee&&gameEmployees.length)selectedGameEmployee=gameEmployees.find(e=>Number(e.idx)===1)||gameEmployees[0];
  renderGameHud();
+ renderAIWorkforce();
 }
 
 function renderAIWorkforce(){
@@ -274,8 +275,9 @@ function renderAIWorkforce(){
  const initiator=document.getElementById("aiDiscussionInitiator");
  const participants=document.getElementById("aiDiscussionParticipants");
  if(!statusEl||!stats||!list)return;
- statusEl.textContent=gameEmployees.length+" identitas terbaca dari database; profil AI aktif akan diverifikasi oleh backend saat tes.";
- stats.innerHTML='<article><b>'+gameEmployees.length+'/12</b><small>Identitas karyawan</small></article><article><b>12</b><small>Profil individual terdaftar</small></article><article><b>Aktif</b><small>Orkestrator diskusi terpasang</small></article>';
+ const enabledProfiles=gameProfiles.filter(p=>p.enabled).length;
+ statusEl.textContent=gameEmployees.length+" identitas · "+enabledProfiles+" profil AI aktif · "+gameMinds.length+" memori identitas tersedia.";
+ stats.innerHTML='<article><b>'+gameEmployees.length+'/12</b><small>Identitas karyawan</small></article><article><b>'+enabledProfiles+'/12</b><small>Profil AI aktif</small></article><article><b>'+gameMinds.length+'/12</b><small>Memori individual</small></article>';
  list.innerHTML=gameEmployees.map(e=>'<article class="ai-employee-test" data-ai-employee="'+Number(e.idx)+'"><div><b>'+safeText(e.name)+'</b><small>'+safeText(e.role)+'</small></div><small id="ai-test-status-'+Number(e.idx)+'">Belum diuji</small><button type="button" data-ai-test="'+Number(e.idx)+'">Uji AI</button></article>').join("");
  const options=gameEmployees.map(e=>'<option value="'+Number(e.idx)+'">'+safeText(e.name)+' · '+safeText(e.role)+'</option>').join("");
  if(initiator&&!initiator.dataset.ready){initiator.innerHTML=options;initiator.value="1";initiator.dataset.ready="1";}
