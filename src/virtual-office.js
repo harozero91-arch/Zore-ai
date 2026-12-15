@@ -602,6 +602,56 @@ function showEmployee(actor){
   const actions=document.getElementById("office-employee-actions");
   if(actions) actions.hidden=false;
 }
+// Controlled gameplay bridge: lets the simulator move existing avatars and camera.
+window.__zoreOfficeGame = {
+  getEmployees() {
+    return avatarActors.map(actor => ({
+      idx: actor.employeeIdx, name: actor.name, status: actor.status,
+      taskTitle: actor.taskTitle || "", activity: actor.activity || "idle",
+      position: { x: actor.root.position.x, z: actor.root.position.z }
+    }));
+  },
+  getDepartments() {
+    return departments.map(([name, x, z, description], index) => ({ index, name, x, z, description }));
+  },
+  focusEmployee(idx) {
+    const actor = avatarActors.find(item => item.employeeIdx === Number(idx));
+    if (!actor) return false;
+    camera.setTarget(actor.root.position.clone());
+    camera.radius = Math.max(camera.lowerRadiusLimit || 19, 23);
+    showEmployee(actor);
+    return true;
+  },
+  sendEmployeeToDepartment(idx, departmentIndex) {
+    const actor = avatarActors.find(item => item.employeeIdx === Number(idx));
+    const department = departments[Number(departmentIndex)];
+    if (!actor || !department || actor.employeeIdx === 4) return false;
+    if (actor.conversation) endConversation();
+    actor.target = new Vector3(department[1] + (actor.employeeIdx % 2 ? 0.8 : -0.8), 0.12, department[2] - 0.55);
+    actor.activity = "walking to " + department[0].toLowerCase();
+    actor.nextAutonomyAt = performance.now() + 9000;
+    setActorEmotion(actor, "antusias");
+    camera.setTarget(actor.root.position.clone());
+    camera.radius = Math.max(camera.lowerRadiusLimit || 19, 24);
+    return true;
+  },
+  focusDepartment(departmentIndex) {
+    const department = departments[Number(departmentIndex)];
+    if (!department) return false;
+    camera.setTarget(new Vector3(department[1], 0.6, department[2]));
+    camera.radius = Math.max(camera.lowerRadiusLimit || 19, 29);
+    return true;
+  },
+  resetCamera() {
+    camera.setTarget(new Vector3(0, 0, 1));
+    camera.alpha = -Math.PI / 4;
+    camera.beta = 1.08;
+    camera.radius = 42;
+    return true;
+  }
+};
+window.dispatchEvent(new CustomEvent("zore-office-game-api-ready"));
+
 function chooseWalkTarget(actor){
   let next=(actor.walkNode+(Math.random()<0.5?1:safeWalkNodes.length-1))%safeWalkNodes.length;
   actor.walkNode=next; actor.target=safeWalkNodes[next].clone();
