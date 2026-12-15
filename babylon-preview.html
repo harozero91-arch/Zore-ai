@@ -132,6 +132,93 @@ body.compact .mobile-dashboard-back{display:inline-flex}
 .employee-chat-foot{display:flex;justify-content:space-between;gap:8px;padding:0 12px 11px;color:#8daabd;font-size:10px}
 .employee-chat-foot label{display:flex;gap:5px;align-items:center;white-space:nowrap}.employee-chat-foot button{background:#0b5369;color:#fff;border:1px solid #36859a;border-radius:8px;padding:5px 8px;font-size:10px;white-space:nowrap}
 @media(max-width:760px){#employeeChat{top:auto;left:8px;right:8px;bottom:8px;width:auto;height:min(70dvh,560px);}}
+
+/* ZORE layout repair: isolated layers, bounded panels and independent scrolling */
+:root{--zore-layer-base:1;--zore-layer-chat:100;--zore-layer-game:110;--zore-layer-popover:130}
+#app{min-width:0;min-height:0}
+#viewport{z-index:var(--zore-layer-base);min-width:0;min-height:0}
+#gameHud{z-index:var(--zore-layer-game);top:12px;right:14px;bottom:auto;left:auto;max-width:calc(100vw - 28px);pointer-events:none}
+#gameHud>*{pointer-events:auto}
+#gameHud .game-hud-toggle{max-width:100%;min-width:0}
+.game-hud-panel{
+ position:fixed;z-index:var(--zore-layer-game);top:76px;right:50%;bottom:16px;left:auto;
+ transform:translateX(50%);width:min(1040px,calc(100vw - 32px));max-width:calc(100vw - 32px);
+ max-height:none;height:auto;min-height:0;margin:0;overflow:hidden;
+ display:none;flex-direction:column;isolation:isolate;overscroll-behavior:contain;
+}
+.game-hud-panel.open{display:flex}
+.game-hud-header{position:relative;top:auto;flex:0 0 auto;z-index:2}
+.game-hud-tabs{position:relative;top:auto;z-index:2;flex:0 0 auto;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.game-hud-tabs button{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.game-hud-view{min-width:0;min-height:0;flex:1 1 auto;overflow:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+.game-hud-view[hidden]{display:none}
+#gameView-overview,#gameView-employees,#gameView-tasks{min-height:0}
+.game-overview,.game-task-list{min-width:0;overflow:visible}
+.game-hud-columns{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(280px,.85fr);min-height:0}
+.game-employee-list{min-width:0;max-height:none;height:auto;overflow:visible;border-right:1px solid #20384d}
+.game-employee-details{min-width:0;max-height:none;overflow:visible;border-top:0}
+.org-chart{min-width:0;overflow-x:auto;overscroll-behavior-x:contain}
+.org-teams{grid-template-columns:repeat(3,minmax(0,1fr))}
+.org-node{overflow-wrap:anywhere}
+.game-task-row{min-width:0;overflow-wrap:anywhere}
+.game-task-row b,.game-task-row small{white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+#employeeChat{
+ z-index:var(--zore-layer-chat);top:14px;right:14px;bottom:14px;left:auto;
+ width:min(410px,calc(100vw - 28px));height:auto;min-height:0;max-height:none;
+ display:flex;flex-direction:column;isolation:isolate;overscroll-behavior:contain;
+}
+#employeeChat[hidden]{display:none}
+.employee-chat-head,.employee-chat-foot{flex:0 0 auto;min-width:0}
+.employee-chat-head>div{min-width:0;overflow-wrap:anywhere}
+.employee-chat-messages{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;overflow-anchor:auto}
+.chat-bubble{flex:0 0 auto;max-width:min(88%,100%);overflow-wrap:anywhere;word-break:break-word}
+.employee-chat-actions{flex:0 0 auto;min-width:0}
+.employee-chat-actions input{width:100%;max-width:100%}
+.employee-chat-foot{flex-wrap:wrap;align-items:center}
+.employee-chat-foot span{min-width:0;overflow-wrap:anywhere}
+#gameHud:has(.game-hud-panel.open) .game-hud-toggle{box-shadow:0 4px 14px #0006}
+@media(min-width:761px){
+ #gameHud:has(.game-hud-panel.open) .game-hud-panel{right:auto;left:14px;transform:none;width:min(850px,calc(100vw - 460px));max-width:calc(100vw - 460px)}
+ #gameHud:has(.game-hud-panel.open):has(~ #employeeChat:not([hidden])) .game-hud-panel{width:min(850px,calc(100vw - 460px));max-width:calc(100vw - 460px)}
+ #employeeChat:not([hidden]){width:min(410px,calc(100vw - 28px))}
+}
+@media(max-width:760px){
+ #gameHud{top:max(8px,env(safe-area-inset-top));right:10px;left:auto;width:auto;max-width:calc(100vw - 20px);z-index:var(--zore-layer-game)}
+ #gameHud .game-hud-toggle{min-height:40px;padding:8px 11px;font-size:11px}
+ .game-hud-panel{top:56px;right:10px;left:10px;bottom:auto;transform:none;width:auto;max-width:none;height:min(72dvh,620px);max-height:calc(100dvh - 70px);border-radius:16px}
+ .game-hud-header{padding:10px 12px}
+ .game-hud-tabs{padding:8px;gap:6px}
+ .game-hud-tabs button{min-height:40px;padding:8px 5px;font-size:11px}
+ .game-hud-columns{display:flex;flex-direction:column}
+ .game-employee-list{flex:1 1 auto;min-height:0;max-height:none;overflow:auto;border-right:0;border-bottom:1px solid #20384d;padding:10px}
+ .game-employee-details{flex:0 1 38%;min-height:100px;max-height:38%;overflow:auto;padding:12px}
+ .org-teams{grid-template-columns:1fr}
+ .org-team-members{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .org-node,.org-team .org-node{min-width:0;width:100%;max-width:100%}
+ .org-ceo .org-node,.org-manager .org-node{min-width:0;width:min(100%,240px)}
+ #employeeChat{top:auto;right:8px;bottom:max(8px,env(safe-area-inset-bottom));left:8px;width:auto;height:min(70dvh,560px);max-height:calc(100dvh - 16px)}
+ .employee-chat-head{padding:10px 12px}
+ .employee-chat-messages{padding:10px}
+ .employee-chat-actions{padding:8px;gap:6px}
+ .employee-chat-actions button{padding:8px 10px}
+ .employee-chat-foot{gap:6px;padding:0 9px 9px}
+ /* When both tools are open, reserve separate top and bottom regions. */
+ #gameHud:has(.game-hud-panel.open) .game-hud-panel{top:56px;height:calc(43dvh - 58px);max-height:calc(43dvh - 58px);min-height:190px}
+ #gameHud:has(.game-hud-panel.open) .game-hud-view{min-height:0}
+ #gameHud:has(.game-hud-panel.open) .game-employee-list{max-height:none}
+ #gameHud:has(.game-hud-panel.open) .game-employee-details{max-height:34%;flex-basis:34%}
+ #employeeChat:not([hidden]){height:46dvh;max-height:46dvh;min-height:180px}
+}
+@media(max-width:380px){
+ .game-hud-header b{font-size:12px}
+ .game-hud-header small{font-size:10px}
+ .game-hud-tabs button{font-size:10px}
+ .employee-chat-foot{font-size:9px}
+ .employee-chat-foot label{white-space:normal}
+ .employee-chat-actions button{font-size:11px;padding:8px}
+}
+@media(prefers-reduced-motion:reduce){.game-hud-panel,#employeeChat{scroll-behavior:auto;transition:none}}
+
 </style>
 </head>
 <body><div id="app">
