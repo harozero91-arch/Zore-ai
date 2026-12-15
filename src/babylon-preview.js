@@ -173,20 +173,26 @@ function renderGameTasks(){
  return '<article class="game-task-row"><b>'+safeText(t.title)+'</b><small>'+safeText(e?.name||"Karyawan tidak diketahui")+' · '+safeText(gameStatus[t.status]||t.status)+' · '+Math.round(Number(t.progress||0)*100)+'%</small>'+(t.status==="submitted"?'<button data-game-approve="'+t.id+'">Setujui hasil & berikan koin</button>':"")+'</article>';
  }).join("")||"<p>Belum ada tugas.</p>";
 }
+function renderOrgNode(idx){
+ const e=gameEmployees.find(x=>Number(x.idx)===idx);if(!e)return "";
+ return '<button class="org-node '+(selectedGameEmployee?.idx===idx?"selected":"")+'" data-game-employee="'+idx+'"><b>'+safeText(e.name)+'</b><small>'+safeText(e.role)+'</small><em>🪙 '+employeeCoins(idx)+'</em></button>';
+}
 function renderGameHud(){
  const treasury=gameLedger.filter(x=>x.entry_type==="company_treasury").reduce((n,x)=>n+Number(x.amount||0),0);
  const total=gameLedger.filter(x=>["employee_reward","quality_bonus"].includes(x.entry_type)).reduce((n,x)=>n+Number(x.amount||0),0);
  hudBalance.textContent=total.toLocaleString("id-ID")+" koin karyawan · "+treasury.toLocaleString("id-ID")+" kas perusahaan";
- hudRoster.innerHTML=gameEmployees.map(e=>{
-  const active=gameTasks.find(t=>Number(t.employee_idx)===Number(e.idx)&&["in_progress","queued","revision","submitted"].includes(t.status));
-  return '<button class="game-employee-row '+(selectedGameEmployee?.idx===e.idx?"active":"")+'" data-game-employee="'+e.idx+'"><span class="game-avatar">'+(e.idx===0?"★":"👤")+'</span><span class="game-employee-meta"><b>'+safeText(e.name)+'</b><small>'+safeText(e.role)+'</small><small>'+(active?safeText(active.title)+" · "+(gameStatus[active.status]||active.status):"Tidak ada tugas aktif")+'</small></span><strong class="game-employee-coins">🪙 '+employeeCoins(e.idx)+'</strong></button>';
- }).join("");
+ const teams=[
+  {title:"Kreatif & Konten",ids:[2,3,8,7]},
+  {title:"Desain 3D & Animasi",ids:[5,9,10,4,6]},
+  {title:"Teknologi & Pengembangan",ids:[11]}
+ ];
+ hudRoster.innerHTML='<div class="org-chart"><div class="org-level org-ceo">'+renderOrgNode(0)+'</div><div class="org-connector"></div><div class="org-level org-manager">'+renderOrgNode(1)+'</div><div class="org-connector"></div><div class="org-teams">'+teams.map(team=>'<section class="org-team"><h4>'+team.title+'</h4><div class="org-team-members">'+team.ids.map(renderOrgNode).join("")+'</div></section>').join("")+'</div></div>';
  renderSelectedGameEmployee();renderGameTasks();
 }
 function renderSelectedGameEmployee(){
- if(!selectedGameEmployee){hudDetails.innerHTML="<p>Pilih karyawan.</p>";return;}
+ if(!selectedGameEmployee){hudDetails.innerHTML="<p>Pilih nama pada struktur organisasi untuk melihat profil dan tugas.</p>";return;}
  const e=selectedGameEmployee,tasks=gameTasks.filter(t=>Number(t.employee_idx)===Number(e.idx)).slice(0,8);
- hudDetails.innerHTML='<div class="game-detail-head"><div><span>KARYAWAN ZORE #'+e.idx+'</span><h3>'+safeText(e.name)+'</h3><p>'+safeText(e.role)+'</p></div><strong>🪙 '+employeeCoins(e.idx)+' koin</strong></div><p class="game-persona">'+safeText(e.persona||"Spesialis tim ZORE AI.")+'</p>'+(Number(e.idx)>0&&Number(e.idx)!==4?'<button class="game-primary" data-game-assign="'+e.idx+'">＋ Beri tugas kepada '+safeText(e.name)+'</button>':'<p class="game-persona">Peran ini tidak menerima penugasan langsung.</p>')+'<h4>Tugas karyawan</h4>'+ (tasks.map(t=>'<article class="game-task-row"><b>'+safeText(t.title)+'</b><small>'+safeText(gameStatus[t.status]||t.status)+' · '+Math.round(Number(t.progress||0)*100)+'%</small>'+(t.status==="submitted"?'<button data-game-approve="'+t.id+'">Setujui hasil & berikan koin</button>':"")+'</article>').join("")||"<p>Belum ada tugas.</p>");
+ hudDetails.innerHTML='<div class="game-detail-head"><div><span>PROFIL KARYAWAN ZORE #'+e.idx+'</span><h3>'+safeText(e.name)+'</h3><p>'+safeText(e.role)+'</p></div><strong>🪙 '+employeeCoins(e.idx)+' koin</strong></div><p class="game-persona">'+safeText(e.persona||"Spesialis tim ZORE AI.")+'</p>'+(Number(e.idx)>0&&Number(e.idx)!==4?'<button class="game-primary" data-game-assign="'+e.idx+'">＋ Beri tugas kepada '+safeText(e.name)+'</button>':'<p class="game-persona">Peran ini tidak menerima penugasan langsung.</p>')+'<h4>Tugas karyawan</h4>'+ (tasks.map(t=>'<article class="game-task-row"><b>'+safeText(t.title)+'</b><small>'+safeText(gameStatus[t.status]||t.status)+' · '+Math.round(Number(t.progress||0)*100)+'%</small>'+(t.status==="submitted"?'<button data-game-approve="'+t.id+'">Setujui hasil & berikan koin</button>':"")+'</article>').join("")||"<p>Belum ada tugas.</p>");
 }
 async function refreshGameData(){
  if(!supabase){hudRoster.innerHTML="<p>Koneksi database tidak tersedia.</p>";return;}
