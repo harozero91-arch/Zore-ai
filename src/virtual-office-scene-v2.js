@@ -181,18 +181,18 @@ function makeEmployee(index) {
   return actor;
 }
 const CHARACTER_ROSTER = [
-  {idx:0,name:"Arka Zore",role:"CEO",file:"arka-zore.glb",room:"Executive Suite",position:[0,0.12,-10.3],rotationY:0,defaultClip:"Idle_Natural"},
-  {idx:1,name:"Nadia Pratama",role:"AI Creative Manager",file:"nadia-pratama.glb",room:"Creative Studio",position:[-8.6,0.12,-5.3],rotationY:-0.55,defaultClip:"Sit_Working"},
-  {idx:2,name:"Raka Wibisono",role:"AI Scriptwriter",file:"raka-wibisono.glb",room:"Creative Studio",position:[-12,0.12,-2.4],rotationY:0.35,defaultClip:"Sit_Working"},
-  {idx:3,name:"Sinta Maharani",role:"AI Storyboard Artist",file:"sinta-maharani.glb",room:"Creative Studio",position:[-9.2,0.12,-2.3],rotationY:-0.35,defaultClip:"Sit_Working"},
-  {idx:4,name:"Bima Santoso",role:"AI Character Designer",file:"bima-santoso.glb",room:"Art & Worldbuilding Lab",position:[9,0.12,-5.2],rotationY:0.25,defaultClip:"Sit_Working"},
-  {idx:5,name:"Laras Ayu",role:"AI Environment Designer",file:"laras-ayu.glb",room:"Art & Worldbuilding Lab",position:[12.1,0.12,-3],rotationY:-0.65,defaultClip:"Idle_Natural"},
-  {idx:6,name:"Dimas Kurniawan",role:"AI 2D Animator",file:"dimas-kurniawan.glb",room:"Animation & Technical Art Bay",position:[-12.3,0.12,4.3],rotationY:0.4,defaultClip:"Sit_Working"},
-  {idx:7,name:"Putri Anindya",role:"AI Visual QA",file:"putri-anindya.glb",room:"R&D, Engineering & QA Core",position:[8.4,0.12,4.2],rotationY:-0.45,defaultClip:"Idle_Natural"},
-  {idx:8,name:"Fajar Nugroho",role:"AI Research Lead",file:"fajar-nugroho.glb",room:"R&D, Engineering & QA Core",position:[11.8,0.12,4.1],rotationY:0.5,defaultClip:"Idle_Natural"},
-  {idx:9,name:"Maya Kusuma",role:"AI 3D Modeler",file:"maya-kusuma.glb",room:"Animation & Technical Art Bay",position:[-8.3,0.12,4.4],rotationY:-0.35,defaultClip:"Sit_Working"},
-  {idx:10,name:"Rizky Aditya",role:"AI 3D Animator",file:"rizky-aditya.glb",room:"Animation & Technical Art Bay",position:[-10.3,0.12,7.4],rotationY:0.15,defaultClip:"Idle_Natural"},
-  {idx:11,name:"Naufal Pradana",role:"AI Software Engineer",file:"naufal-pradana.glb",room:"R&D, Engineering & QA Core",position:[10.1,0.12,7.3],rotationY:-0.2,defaultClip:"Sit_Working"}
+  {idx:0,name:"Arka Zore",role:"CEO",file:"arka-zore.glb",heightM:1.82,room:"Executive Suite",position:[0,0.12,-10.3],rotationY:0,defaultClip:"Idle_Natural"},
+  {idx:1,name:"Nadia Pratama",role:"AI Creative Manager",file:"nadia-pratama.glb",heightM:1.68,room:"Creative Studio",position:[-8.6,0.12,-5.3],rotationY:-0.55,defaultClip:"Sit_Working"},
+  {idx:2,name:"Raka Wibisono",role:"AI Scriptwriter",file:"raka-wibisono.glb",heightM:1.76,room:"Creative Studio",position:[-12,0.12,-2.4],rotationY:0.35,defaultClip:"Sit_Working"},
+  {idx:3,name:"Sinta Maharani",role:"AI Storyboard Artist",file:"sinta-maharani.glb",heightM:1.64,room:"Creative Studio",position:[-9.2,0.12,-2.3],rotationY:-0.35,defaultClip:"Sit_Working"},
+  {idx:4,name:"Bima Santoso",role:"AI Character Designer",file:"bima-santoso.glb",heightM:1.79,room:"Art & Worldbuilding Lab",position:[9,0.12,-5.2],rotationY:0.25,defaultClip:"Sit_Working"},
+  {idx:5,name:"Laras Ayu",role:"AI Environment Designer",file:"laras-ayu.glb",heightM:1.70,room:"Art & Worldbuilding Lab",position:[12.1,0.12,-3],rotationY:-0.65,defaultClip:"Idle_Natural"},
+  {idx:6,name:"Dimas Kurniawan",role:"AI 2D Animator",file:"dimas-kurniawan.glb",heightM:1.74,room:"Animation & Technical Art Bay",position:[-12.3,0.12,4.3],rotationY:0.4,defaultClip:"Sit_Working"},
+  {idx:7,name:"Putri Anindya",role:"AI Visual QA",file:"putri-anindya.glb",heightM:1.66,room:"R&D, Engineering & QA Core",position:[8.4,0.12,4.2],rotationY:-0.45,defaultClip:"Idle_Natural"},
+  {idx:8,name:"Fajar Nugroho",role:"AI Research Lead",file:"fajar-nugroho.glb",heightM:1.78,room:"R&D, Engineering & QA Core",position:[11.8,0.12,4.1],rotationY:0.5,defaultClip:"Idle_Natural"},
+  {idx:9,name:"Maya Kusuma",role:"AI 3D Modeler",file:"maya-kusuma.glb",heightM:1.69,room:"Animation & Technical Art Bay",position:[-8.3,0.12,4.4],rotationY:-0.35,defaultClip:"Sit_Working"},
+  {idx:10,name:"Rizky Aditya",role:"AI 3D Animator",file:"rizky-aditya.glb",heightM:1.80,room:"Animation & Technical Art Bay",position:[-10.3,0.12,7.4],rotationY:0.15,defaultClip:"Idle_Natural"},
+  {idx:11,name:"Naufal Pradana",role:"AI Software Engineer",file:"naufal-pradana.glb",heightM:1.77,room:"R&D, Engineering & QA Core",position:[10.1,0.12,7.3],rotationY:-0.2,defaultClip:"Sit_Working"}
 ];
 for (let i=0;i<12;i++) {
   const actor=makeEmployee(i);
@@ -231,7 +231,7 @@ async function loadCharacterModel(actor) {
       mesh.actionManager.registerAction(new ExecuteCodeAction(ActionManager.OnPickTrigger,()=>showEmployee(actor)));
     }
     const measured=maxY-minY;
-    if(Number.isFinite(measured)&&measured>0.05) visual.scaling.setAll(1.72/measured);
+    if(Number.isFinite(measured)&&measured>0.05) visual.scaling.setAll((CHARACTER_ROSTER[actor.employeeIdx].heightM||1.72)/measured);
     for(const placeholder of actor.placeholderMeshes||[]) placeholder.dispose(false,true);
     actor.placeholderMeshes=[];
     actor.head=null;
