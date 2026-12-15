@@ -118,17 +118,17 @@ function addRoom(name,x,z,material) {
 }
 
 // Compact modern campus: a single courtyard, six simple buildings and landscaping.
-addBox("campus-platform",0,-0.42,0,27,0.55,25,M.ground);
-addBox("courtyard",0,-0.08,0,13,0.12,20,M.floor);
-addBox("main-walkway",0,0.0,0,2.2,0.08,22,M.white);
-addBox("front-plaza",0,0.0,-10.1,16,0.08,3.0,M.dark);
-addBox("zore-entry-sign",0,1.0,-11.6,6.2,1.5,0.22,M.dark);
-addBox("zore-entry-light",0,1.15,-11.74,4.8,0.16,0.06,M.cyan);
+addBox("campus-platform",0,-0.42,0,34,0.55,29,M.ground);
+addBox("courtyard",0,-0.08,0,12,0.12,18,M.floor);
+addBox("main-walkway",0,0.0,0,2.2,0.08,27,M.white);
+addBox("front-plaza",0,0.0,-14.7,17,0.08,3.0,M.dark);
+addBox("zore-entry-sign",0,1.0,-16.0,6.2,1.5,0.22,M.dark);
+addBox("zore-entry-light",0,1.15,-16.14,4.8,0.16,0.06,M.cyan);
 for (const [name,x,z] of departmentData) {
   const info = addRoom(name,x,z,M.wall);
   departments.push({name,x,z,description:info.description});
 }
-for (const [x,z] of [[-11,-9],[11,-9],[-11,9],[11,9],[-5,0],[5,0]]) {
+for (const [x,z] of [[-15,-14],[15,-14],[-15,13],[15,13],[-5,0],[5,0]]) {
   addCylinder("garden-trunk",x,0.65,z,0.28,1.3,M.trunk,6);
   const crown = MeshBuilder.CreateSphere("garden-crown",{diameter:1.6,segments:6},scene);
   crown.position.set(x,1.65,z); crown.material=M.leaf;
