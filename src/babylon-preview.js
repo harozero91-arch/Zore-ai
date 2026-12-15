@@ -266,6 +266,67 @@ async function refreshGameData(){
  if(!selectedGameEmployee&&gameEmployees.length)selectedGameEmployee=gameEmployees.find(e=>Number(e.idx)===1)||gameEmployees[0];
  renderGameHud();
 }
+
+function renderAIWorkforce(){
+ const statusEl=document.getElementById("aiWorkforceStatus");
+ const stats=document.getElementById("aiWorkforceStats");
+ const list=document.getElementById("aiEmployeeTests");
+ const initiator=document.getElementById("aiDiscussionInitiator");
+ const participants=document.getElementById("aiDiscussionParticipants");
+ if(!statusEl||!stats||!list)return;
+ statusEl.textContent=gameEmployees.length+" identitas terbaca dari database; profil AI aktif akan diverifikasi oleh backend saat tes.";
+ stats.innerHTML='<article><b>'+gameEmployees.length+'/12</b><small>Identitas karyawan</small></article><article><b>12</b><small>Profil individual terdaftar</small></article><article><b>Aktif</b><small>Orkestrator diskusi terpasang</small></article>';
+ list.innerHTML=gameEmployees.map(e=>'<article class="ai-employee-test" data-ai-employee="'+Number(e.idx)+'"><div><b>'+safeText(e.name)+'</b><small>'+safeText(e.role)+'</small></div><small id="ai-test-status-'+Number(e.idx)+'">Belum diuji</small><button type="button" data-ai-test="'+Number(e.idx)+'">Uji AI</button></article>').join("");
+ const options=gameEmployees.map(e=>'<option value="'+Number(e.idx)+'">'+safeText(e.name)+' · '+safeText(e.role)+'</option>').join("");
+ if(initiator&&!initiator.dataset.ready){initiator.innerHTML=options;initiator.value="1";initiator.dataset.ready="1";}
+ if(participants&&!participants.dataset.ready){participants.innerHTML=options;[1,11].forEach(i=>{const o=[...participants.options].find(x=>Number(x.value)===i);if(o)o.selected=true;});participants.dataset.ready="1";}
+}
+async function runEmployeeCapabilityTest(idx){
+ const status=document.getElementById("ai-test-status-"+idx);
+ if(status)status.textContent="AI sedang diuji…";
+ const {data,error}=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"employee_check",employee_idx:Number(idx)}});
+ if(error||data?.error){if(status)status.textContent="Gagal: "+safeText(data?.message||error?.message||data?.error||"unknown");return {ok:false,message:data?.message||error?.message||data?.error};}
+ if(status)status.textContent="Lulus respons · "+safeText(data.provider||data.model);
+ const result=document.getElementById("aiDiscussionResult");
+ if(result)result.textContent=data.employee+" ("+data.role+")\n"+data.output;
+ return {ok:true,data};
+}
+document.getElementById("aiWorkforceRefresh")?.addEventListener("click",async()=>{await refreshGameData();renderAIWorkforce();});
+document.getElementById("aiEmployeeTests")?.addEventListener("click",async event=>{
+ const btn=event.target.closest("[data-ai-test]");if(!btn)return;
+ btn.disabled=true;
+ try{await runEmployeeCapabilityTest(Number(btn.dataset.aiTest));}
+ finally{btn.disabled=false;}
+});
+document.getElementById("aiTestAll")?.addEventListener("click",async()=>{
+ if(!confirm("Ini akan mengirim hingga 12 permintaan AI berurutan. Lanjutkan pengujian semua karyawan?"))return;
+ const button=document.getElementById("aiTestAll");button.disabled=true;
+ let passed=0,failed=0;
+ try{
+  for(const e of gameEmployees){const result=await runEmployeeCapabilityTest(Number(e.idx));if(result.ok)passed++;else failed++;}
+  const status=document.getElementById("aiWorkforceStatus");
+  status.textContent="Pengujian selesai: "+passed+" berhasil, "+failed+" gagal. Karyawan yang gagal perlu diperiksa log providernya.";
+ }finally{button.disabled=false;}
+});
+document.getElementById("aiStartDiscussion")?.addEventListener("click",async()=>{
+ const topic=document.getElementById("aiDiscussionTopic").value.trim();
+ const initiatorIdx=Number(document.getElementById("aiDiscussionInitiator").value);
+ const select=document.getElementById("aiDiscussionParticipants");
+ const selected=[...select.selectedOptions].map(o=>Number(o.value));
+ if(!topic){alert("Isi topik diskusi terlebih dahulu.");return;}
+ if(!selected.includes(initiatorIdx))selected.unshift(initiatorIdx);
+ const unique=[...new Set(selected)].slice(0,4);
+ if(unique.length<2){alert("Pilih minimal dua peserta diskusi.");return;}
+ const button=document.getElementById("aiStartDiscussion"),result=document.getElementById("aiDiscussionResult");
+ button.disabled=true;result.textContent="Menjalankan diskusi AI-ke-AI. Setiap peserta akan menghasilkan respons dari profil dan instruksi individual…";
+ try{
+  const {data,error}=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"start_discussion",topic,initiator_idx:initiatorIdx,participant_indices:unique}});
+  if(error||data?.error)throw new Error(data?.message||data?.error||error?.message||"Diskusi gagal.");
+  result.innerHTML='<b>Diskusi selesai · '+data.transcript.length+' respons AI nyata</b><br>'+data.transcript.map(t=>'<div class="ai-result-message"><b>'+safeText(t.name)+' · '+safeText(t.role)+'</b><br>'+safeText(t.content)+'</div>').join("")+'<p><b>Ringkasan:</b> '+safeText(data.summary?.summary||"Menunggu tinjauan CEO")+'</p><p><b>Status keputusan:</b> menunggu persetujuan CEO</p>';
+  await refreshGameData();
+ }catch(error){result.textContent="Diskusi belum berhasil: "+String(error.message||error);}
+ finally{button.disabled=false;}
+});
 async function gameAssignTask(idx){
  const e=gameEmployees.find(x=>Number(x.idx)===Number(idx));if(!e)return;
  const title=prompt("Judul tugas untuk "+e.name+":");if(!title?.trim())return;
@@ -284,7 +345,7 @@ document.querySelectorAll("[data-game-tab]").forEach(button=>button.addEventList
  const tab=button.dataset.gameTab;
  document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("active",b===button));
  document.querySelectorAll(".game-hud-view").forEach(v=>v.hidden=v.id!=="gameView-"+tab);
- if(tab==="employees"||tab==="tasks"||tab==="overview")refreshGameData();
+ if(tab==="employees"||tab==="tasks"||tab==="overview"||tab==="workforce"){refreshGameData();if(tab==="workforce")renderAIWorkforce();}
 }));
 hud.addEventListener("click",async event=>{
  const eb=event.target.closest("[data-game-employee]"),ab=event.target.closest("[data-game-assign]"),ok=event.target.closest("[data-game-approve]"),tb=event.target.closest("[data-game-open-tab]"),cb=event.target.closest("[data-game-chat]");
