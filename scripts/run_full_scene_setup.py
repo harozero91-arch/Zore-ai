@@ -147,7 +147,7 @@ def make_material(name: str, color: Tuple[float, float, float, float], roughness
 def add_ground(collection: bpy.types.Collection, center: Vector, size: float) -> bpy.types.Object:
     """Add a neutral matte floor below the imported scene."""
     floor_z = center.z
-    bpy.ops.mesh.primitive_plane_add(size=size, location=(center.x, floor_z, center.y))
+    bpy.ops.mesh.primitive_plane_add(size=size, location=(center.x, center.y, floor_z))
     floor = bpy.context.object
     floor.name = "ZORE_Ground_Plane"
     floor.data.materials.append(make_material("ZORE_Matte_Warm_Grey", (0.19, 0.205, 0.22, 1.0)))
