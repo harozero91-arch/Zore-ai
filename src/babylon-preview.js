@@ -93,7 +93,7 @@ async function loadBundledOffice(){
   const url=URL.createObjectURL(glb);
   try{
    if(importedOfficeRoot){importedOfficeRoot.dispose(false,true);importedOfficeRoot=null;}
-   const result=await SceneLoader.ImportMeshAsync("", "", url, scene);
+   const result=await SceneLoader.ImportMeshAsync("", "", url, scene, undefined, ".glb");
    const meshes=result.meshes.filter(mesh=>mesh.getTotalVertices()>0);
    if(!meshes.length)throw new Error("Model GLB tidak berisi mesh.");
    let min=new Vector3(Infinity,Infinity,Infinity),max=new Vector3(-Infinity,-Infinity,-Infinity);
@@ -119,7 +119,7 @@ modelInput.addEventListener("change",async()=>{
  status.textContent="Memuat model Blender…";
  try{
   if(importedOfficeRoot){importedOfficeRoot.dispose(false,true);importedOfficeRoot=null;}
-  const result=await SceneLoader.ImportMeshAsync("", "", file, scene);
+  const result=await SceneLoader.ImportMeshAsync("", "", file, scene, undefined, ".glb");
   const meshes=result.meshes.filter(mesh=>mesh.getTotalVertices()>0);
   if(!meshes.length)throw new Error("File tidak berisi mesh 3D.");
   let min=new Vector3(Infinity,Infinity,Infinity),max=new Vector3(-Infinity,-Infinity,-Infinity);
