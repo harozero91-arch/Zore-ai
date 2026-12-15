@@ -219,23 +219,33 @@ function selectGameTab(tab,showTabs=true){
  if(["employees","tasks","overview","workforce"].includes(tab)){refreshGameData();if(tab==="workforce")renderAIWorkforce();}
 }
 function setZoreLayer(layer){
- document.querySelectorAll("[data-layer]").forEach(b=>{
-  const active=b.dataset.layer===layer;b.classList.toggle("active",active);
-  if(active)b.setAttribute("aria-current","page");else b.removeAttribute("aria-current");
+ const destinations=["office","employees","tasks","workforce","communication","company"];
+ if(!destinations.includes(layer)&&layer!=="backend")layer="office";
+ document.querySelectorAll("#layerNav [data-layer]").forEach(button=>{
+  const active=button.dataset.layer===layer;
+  button.classList.toggle("active",active);
+  if(active)button.setAttribute("aria-current","page");else button.removeAttribute("aria-current");
  });
  hudPanel.classList.remove("open");
- communicationLayer.hidden=true;backendLayer.hidden=true;
- if(layer==="office"){return;}
- if(layer==="employees"||layer==="game"){
+ communicationLayer.hidden=true;
+ backendLayer.hidden=true;
+ if(layer==="office")return;
+ if(["employees","tasks","workforce","company"].includes(layer)){
   hudPanel.classList.add("open");
-  const employeeTab=document.querySelector("[data-game-tab=employees]");if(employeeTab)employeeTab.hidden=layer==="game";
-  selectGameTab(layer==="employees"?"employees":"overview",layer==="game");return;
+  const tabByLayer={employees:"employees",tasks:"tasks",workforce:"workforce",company:"overview"};
+  selectGameTab(tabByLayer[layer],false);
+  const heading=document.querySelector(".game-hud-header b");
+  if(heading)heading.textContent=({employees:"EMPLOYEE CENTER",tasks:"MISSION & TASK CENTER",workforce:"AI WORKFORCE CENTER",company:"COMPANY MANAGEMENT"})[layer];
+  return;
  }
  if(layer==="communication"){
-  communicationLayer.hidden=false;loadNaturalChatList();return;
+  communicationLayer.hidden=false;
+  loadNaturalChatList();
+  return;
  }
  if(layer==="backend"){
-  backendLayer.hidden=false;updateBackendLayer();return;
+  backendLayer.hidden=false;
+  updateBackendLayer();
  }
 }
 function updateBackendLayer(){
@@ -274,7 +284,7 @@ function renderGameOverview(){
  const level=1+Math.floor(approved/5),progress=(approved%5)*20;
  const earned=gameLedger.filter(x=>["employee_reward","quality_bonus"].includes(x.entry_type)).reduce((n,x)=>n+Number(x.amount||0),0);
  const treasury=gameLedger.filter(x=>x.entry_type==="company_treasury").reduce((n,x)=>n+Number(x.amount||0),0);
- hudOverview.innerHTML='<section class="game-welcome"><span>SIMULASI PERUSAHAAN ZORE</span><h2>Level Perusahaan '+level+'</h2><p>'+approved+' hasil kerja disetujui · '+active+' pekerjaan berjalan</p><div class="game-level-track"><i style="width:'+progress+'%"></i></div><small>'+progress+'% menuju level '+(level+1)+' · '+(5-approved%5)+' persetujuan lagi</small></section><div class="game-stat-grid"><article><b>🪙 '+earned.toLocaleString("id-ID")+'</b><small>Total koin karyawan</small></article><article><b>🏦 '+treasury.toLocaleString("id-ID")+'</b><small>Kas perusahaan</small></article><article><b>👥 '+gameEmployees.length+'</b><small>Karyawan terhubung</small></article><article><b>⚙️ '+active+'</b><small>Tugas aktif / antrean</small></article></div><section class="game-milestone"><h3>Target perusahaan berikutnya</h3><p>Selesaikan '+(5-approved%5)+' hasil kerja lagi untuk naik level. Koin tetap hanya diberikan setelah hasil nyata lolos persetujuan.</p><button class="game-primary" data-game-open-tab="tasks">Lihat tugas perusahaan →</button></section><section class="game-milestone"><h3>Aktivitas terbaru</h3>'+gameTasks.slice(0,4).map(t=>'<p class="game-recent-row"><b>'+safeText(t.title)+'</b><small>'+safeText(gameStatus[t.status]||t.status)+'</small></p>').join("")+'</section>'+(failed?'<p class="game-warning">'+failed+' tugas gagal perlu diperiksa.</p>':"");
+ hudOverview.innerHTML='<section class="game-welcome"><span>SIMULASI PERUSAHAAN ZORE</span><h2>Level Perusahaan '+level+'</h2><p>'+approved+' hasil kerja disetujui · '+active+' pekerjaan berjalan</p><div class="game-level-track"><i style="width:'+progress+'%"></i></div><small>'+progress+'% menuju level '+(level+1)+' · '+(5-approved%5)+' persetujuan lagi</small></section><div class="game-stat-grid"><article><b>🪙 '+earned.toLocaleString("id-ID")+'</b><small>Total koin karyawan</small></article><article><b>🏦 '+treasury.toLocaleString("id-ID")+'</b><small>Kas perusahaan</small></article><article><b>👥 '+gameEmployees.length+'</b><small>Karyawan terhubung</small></article><article><b>⚙️ '+active+'</b><small>Tugas aktif / antrean</small></article></div><section class="game-milestone"><h3>Target perusahaan berikutnya</h3><p>Selesaikan '+(5-approved%5)+' hasil kerja lagi untuk naik level. Koin tetap hanya diberikan setelah hasil nyata lolos persetujuan.</p><button class="game-primary" data-game-open-tab="tasks">Lihat tugas perusahaan →</button></section><section class="game-milestone"><h3>Aktivitas terbaru</h3>'+gameTasks.slice(0,4).map(t=>'<p class="game-recent-row"><b>'+safeText(t.title)+'</b><small>'+safeText(gameStatus[t.status]||t.status)+'</small></p>').join("")+'</section><section class="game-milestone"><h3>Struktur organisasi ZORE</h3><p>Susunan divisi dan penanggung jawab berdasarkan roster karyawan yang berhasil dimuat.</p>'+hudRoster.innerHTML+'</section>'+(failed?'<p class="game-warning">'+failed+' tugas gagal perlu diperiksa.</p>':"");
 }
 function renderGameTasks(){
  const target=document.getElementById("gameTaskList");
@@ -506,7 +516,7 @@ hud.addEventListener("click",async event=>{
  if(tb){const tab=tb.dataset.gameOpenTab;document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("active",b.dataset.gameTab===tab));document.querySelectorAll(".game-hud-view").forEach(v=>v.hidden=v.id!=="gameView-"+tab);}
 });
 document.getElementById("gameHudToggle").addEventListener("click",()=>hudPanel.classList.toggle("open"));
-document.getElementById("gameHudClose").addEventListener("click",()=>hudPanel.classList.remove("open"));
+document.getElementById("gameHudClose").addEventListener("click",()=>setZoreLayer("office"));
 document.getElementById("gameHudRefresh").addEventListener("click",refreshGameData);
 refreshGameData();
 function employeeIdxFromNode(node){let cur=node;while(cur){const m=cur.metadata||{},v=m.employeeIdx??m.employee_idx;if(v!==undefined&&Number.isInteger(Number(v))&&Number(v)>=0&&Number(v)<=11)return Number(v);const name=String(cur.name||"");const match=name.match(/(?:employee|karyawan|character|char|staff|agent)[_\\s-]*(\\d{1,2})/i);if(match){const n=Number(match[1]);if(n>=1&&n<=12)return n-1;if(n===0)return 0;}const e=gameEmployees.find(x=>x.name&&name.toLowerCase().includes(x.name.toLowerCase()));if(e)return Number(e.idx);cur=cur.parent;}return null;}
