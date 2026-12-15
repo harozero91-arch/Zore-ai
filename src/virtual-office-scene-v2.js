@@ -107,7 +107,7 @@ function addRoom(name,x,z,material) {
   addBox(name+"-back",x,1.35,z+2.92,7.0,2.5,0.16,M.wall);
   addBox(name+"-left",x-3.42,1.35,z,0.16,2.5,5.8,M.wall);
   addBox(name+"-right",x+3.42,1.35,z,0.16,2.5,5.8,M.wall);
-  addBox(name+"-roof",x,2.72,z,7.0,0.18,6.0,M.dark);
+  // Open-roof layout keeps the room interiors visible from the orbit camera.
   addBox(name+"-front-glass",x,1.25,z-2.88,6.7,2.15,0.08,M.glass);
   addBox(name+"-sign",x,2.0,z-2.98,3.4,0.16,0.12,M.cyan);
   // One shared meeting/work island per room: deliberately low mesh count.
