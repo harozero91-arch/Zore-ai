@@ -83,7 +83,7 @@ let importedWalkers=[];
 let importedWalkClip=null;
 let importedIdleClips=[];
 let lastMovementTick=0;
-const characterNodePattern=/(employee|karyawan|character|char|staff|agent|worker|person|npc)[_\\s-]*\\d{1,2}$/i;
+const characterNodePattern=/(employee|karyawan|character|char|staff|agent|worker|person|npc)[_\s-]*\d{1,2}$/i;
 function setupImportedCharacterMovement(result,boundsMin,boundsMax){
  importedWalkers=[];importedWalkClip=null;importedIdleClips=[];
  const nodes=[...(result.transformNodes||[]),...(result.meshes||[])];
@@ -100,7 +100,7 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
  for(const node of candidates){
   const meta=node.metadata||{};
   const raw=meta.employeeIdx??meta.employee_idx;
-  const match=String(node.name||"").match(/(?:employee|karyawan|character|char|staff|agent|worker|person|npc)[_\\s-]*(\\d{1,2})/i);
+  const match=String(node.name||"").match(/(?:employee|karyawan|character|char|staff|agent|worker|person|npc)[_\s-]*(\d{1,2})/i);
   let idx=Number.isInteger(Number(raw))?Number(raw):(match?Number(match[1])-1:importedWalkers.length);
   if(idx<0||idx>11||used.has(idx))continue;
   used.add(idx);
@@ -625,7 +625,7 @@ document.getElementById("gameHudToggle").addEventListener("click",()=>hudPanel.c
 document.getElementById("gameHudClose").addEventListener("click",()=>setZoreLayer("office"));
 document.getElementById("gameHudRefresh").addEventListener("click",refreshGameData);
 refreshGameData();
-function employeeIdxFromNode(node){let cur=node;while(cur){const m=cur.metadata||{},v=m.employeeIdx??m.employee_idx;if(v!==undefined&&Number.isInteger(Number(v))&&Number(v)>=0&&Number(v)<=11)return Number(v);const name=String(cur.name||"");const match=name.match(/(?:employee|karyawan|character|char|staff|agent)[_\\s-]*(\\d{1,2})/i);if(match){const n=Number(match[1]);if(n>=1&&n<=12)return n-1;if(n===0)return 0;}const e=gameEmployees.find(x=>x.name&&name.toLowerCase().includes(x.name.toLowerCase()));if(e)return Number(e.idx);cur=cur.parent;}return null;}
+function employeeIdxFromNode(node){let cur=node;while(cur){const m=cur.metadata||{},v=m.employeeIdx??m.employee_idx;if(v!==undefined&&Number.isInteger(Number(v))&&Number(v)>=0&&Number(v)<=11)return Number(v);const name=String(cur.name||"");const match=name.match(/(?:employee|karyawan|character|char|staff|agent)[_\s-]*(\d{1,2})/i);if(match){const n=Number(match[1]);if(n>=1&&n<=12)return n-1;if(n===0)return 0;}const e=gameEmployees.find(x=>x.name&&name.toLowerCase().includes(x.name.toLowerCase()));if(e)return Number(e.idx);cur=cur.parent;}return null;}
 let clickStart=null;canvas.addEventListener("pointerdown",e=>{clickStart={x:e.clientX,y:e.clientY,t:performance.now()};},{passive:true});canvas.addEventListener("pointerup",e=>{if(!clickStart)return;const p=clickStart;clickStart=null;if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>7||performance.now()-p.t>500)return;const hit=scene.pick(scene.pointerX,scene.pointerY);if(!hit?.hit||!hit.pickedMesh)return;const idx=employeeIdxFromNode(hit.pickedMesh),employee=gameEmployees.find(x=>Number(x.idx)===idx);if(employee)openEmployeeChat(employee);else if(idx===null)status.textContent="Klik karakter belum memiliki ID mesh; pilih karyawan dari panel Karyawan untuk membuka chat.";});
 loadBundledOffice();
 status.textContent="Babylon.js aktif · siap memuat model Blender (.glb)";
