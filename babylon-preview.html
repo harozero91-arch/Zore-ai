@@ -341,6 +341,67 @@ body.zore-debug-on #viewport .stats{display:block}
  #communicationLayer,#backendLayer{inset:74px 18px 18px auto;width:min(880px,calc(100vw - 36px));left:auto}
 }
 
+
+/* Expanded ZORE Game Center: spacious desktop workspace and readable mobile layout */
+#gameHud .game-hud-panel{
+  inset:74px 18px 18px 18px;
+  width:auto;
+  max-width:none;
+  border-radius:22px;
+}
+#gameHud .game-hud-header{padding:20px 24px}
+#gameHud .game-hud-header b{font-size:18px;letter-spacing:.16em}
+#gameHud .game-hud-header small{font-size:14px}
+#gameHud .game-hud-header button{min-width:48px;min-height:46px;font-size:19px}
+#gameHud .game-hud-tabs{gap:12px;padding:14px 20px}
+#gameHud .game-hud-tabs button{min-height:50px;padding:12px 18px;font-size:14px}
+#gameHud .game-hud-view{font-size:15px}
+#gameHud .game-overview{padding:24px;gap:18px}
+#gameHud .game-welcome{padding:26px}
+#gameHud .game-welcome h2{font-size:30px}
+#gameHud .game-welcome p,#gameHud .game-welcome small{font-size:14px}
+#gameHud .game-stat-grid{gap:14px}
+#gameHud .game-stat-grid article{padding:20px}
+#gameHud .game-stat-grid b{font-size:22px}
+#gameHud .game-stat-grid small{font-size:13px}
+#gameHud .game-hud-columns{grid-template-columns:minmax(300px,1fr) minmax(360px,1.1fr)}
+#gameHud .game-employee-list{padding:20px}
+#gameHud .game-employee-row{padding:13px;gap:12px}
+#gameHud .game-employee-meta b{font-size:14px}
+#gameHud .game-employee-meta small{font-size:11px}
+#gameHud .game-employee-details{padding:24px}
+#gameHud .game-detail-head h3{font-size:25px}
+#gameHud .game-detail-head p,#gameHud .game-persona{font-size:15px}
+#gameHud .game-task-list{padding:22px}
+#gameHud .game-task-row{padding:15px;margin:10px 0}
+#gameHud .game-task-row b{font-size:14px}
+#gameHud .game-task-row small{font-size:12px}
+#gameHud .ai-workforce-wrap{padding:24px;gap:18px}
+#gameHud .ai-workforce-section{padding:20px}
+@media(max-width:760px){
+  #gameHud .game-hud-panel{
+    inset:calc(env(safe-area-inset-top,0px) + 6px) 5px calc(118px + env(safe-area-inset-bottom,0px));
+    border-radius:17px;
+  }
+  #gameHud .game-hud-header{padding:13px 14px}
+  #gameHud .game-hud-header b{font-size:14px}
+  #gameHud .game-hud-header small{font-size:11px}
+  #gameHud .game-hud-tabs{padding:9px;gap:6px}
+  #gameHud .game-hud-tabs button{min-height:44px;padding:9px 6px;font-size:11px}
+  #gameHud .game-overview{padding:13px;gap:11px}
+  #gameHud .game-welcome{padding:17px}
+  #gameHud .game-welcome h2{font-size:22px}
+  #gameHud .game-stat-grid article{padding:13px}
+  #gameHud .game-stat-grid b{font-size:17px}
+  #gameHud .game-hud-columns{grid-template-columns:minmax(0,1fr)}
+  #gameHud .game-employee-list{padding:11px;max-height:34dvh;overflow:auto}
+  #gameHud .game-employee-details{padding:15px;max-height:none}
+  #gameHud .game-detail-head h3{font-size:20px}
+  #gameHud .game-task-list{padding:13px}
+  #gameHud .ai-workforce-wrap{padding:13px;gap:12px}
+  #gameHud .ai-workforce-section{padding:14px}
+}
+
 </style>
 </head>
 <body><div id="app">
