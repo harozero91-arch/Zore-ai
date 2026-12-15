@@ -28,8 +28,8 @@ scene.autoClearDepthAndStencil = true;
 
 const camera = new ArcRotateCamera("ZORE-Campus-Camera", -Math.PI / 3, 1.12, 37, new Vector3(0, 0, 0), scene);
 camera.attachControl(canvas, false);
-camera.lowerRadiusLimit = 13;
-camera.upperRadiusLimit = 64;
+camera.lowerRadiusLimit = 17;
+camera.upperRadiusLimit = 48;
 camera.lowerBetaLimit = 0.42;
 camera.upperBetaLimit = 1.42;
 camera.wheelPrecision = 65;
@@ -55,13 +55,13 @@ function mat(name, hex, emissive = false, alpha = 1) {
   return m;
 }
 const M = {
-  ground: mat("Campus slate", "#243746"),
-  floor: mat("Office floor", "#91a9b6"),
-  wall: mat("Building walls", "#d6e1e6"),
-  dark: mat("Roof graphite", "#203747"),
-  glass: mat("Blue glass", "#48a6c5", true, 0.72),
+  ground: mat("Midnight blue game backdrop", "#243a68"),
+  floor: mat("Warm oak office floor", "#946746"),
+  wall: mat("Warm office walls", "#b88c68"),
+  dark: mat("Graphite furniture", "#263746"),
+  glass: mat("Office window blue glass", "#66b8d0", true, 0.86),
   cyan: mat("ZORE cyan", "#22c8ed", true),
-  wood: mat("Warm timber", "#916342"),
+  wood: mat("Warm walnut furniture", "#765039"),
   chair: mat("Chair navy", "#27445b"),
   leaf: mat("Garden green", "#4c9878"),
   trunk: mat("Tree wood", "#76543b"),
@@ -102,39 +102,64 @@ function addCylinder(name,x,y,z,diameter,height,material,tessellation=8) {
   mesh.position.set(x,y,z); mesh.material=material; return mesh;
 }
 function addRoom(name,x,z,material) {
-  const info = {name,description:departmentData.find(d=>d[0]===name)?.[3] || "Area fasilitas kantor ZORE AI."};
-  addBox(name+"-base",x,0.10,z,7.0,0.22,6.0,M.floor,info);
-  addBox(name+"-back",x,1.35,z+2.92,7.0,2.5,0.16,M.wall);
-  addBox(name+"-left",x-3.42,1.35,z,0.16,2.5,5.8,M.wall);
-  addBox(name+"-right",x+3.42,1.35,z,0.16,2.5,5.8,M.wall);
-  // Open-roof layout keeps the room interiors visible from the orbit camera.
-  addBox(name+"-front-glass",x,1.25,z-2.88,6.7,2.15,0.08,M.glass);
-  addBox(name+"-sign",x,2.0,z-2.98,3.4,0.16,0.12,M.cyan);
-  // One shared meeting/work island per room: deliberately low mesh count.
-  addBox(name+"-table",x,0.66,z,2.7,0.16,1.15,M.wood);
-  for (const dx of [-1.05,1.05]) addBox(name+"-monitor-"+dx,x+dx,1.05,z-0.12,0.48,0.62,0.08,M.dark);
+  const info={name,description:departmentData.find(d=>d[0]===name)?.[3]||"Area fasilitas kantor ZORE AI."};
+  departments.push({name,x,z,description:info.description});
   return info;
 }
 
-// Compact modern campus: a single courtyard, six simple buildings and landscaping.
-addBox("campus-platform",0,-0.42,0,27,0.55,25,M.ground);
-addBox("courtyard",0,-0.08,0,13,0.12,20,M.floor);
-addBox("main-walkway",0,0.0,0,2.2,0.08,22,M.white);
-addBox("front-plaza",0,0.0,-10.1,16,0.08,3.0,M.dark);
-addBox("zore-entry-sign",0,1.0,-11.6,6.2,1.5,0.22,M.dark);
-addBox("zore-entry-light",0,1.15,-11.74,4.8,0.16,0.06,M.cyan);
-for (const [name,x,z] of departmentData) {
-  const info = addRoom(name,x,z,M.wall);
-  departments.push({name,x,z,description:info.description});
+// One connected open-plan headquarters, styled like an isometric management game.
+addBox("blue-world-backdrop",0,-0.72,0,46,0.16,39,M.ground);
+addBox("headquarters-oak-floor",0,-0.20,0,27,0.46,21,M.floor,{name:"ZORE Headquarters",description:"Kantor utama ZORE WORLD. Pilih meja, departemen, atau karakter untuk berinteraksi."});
+// Perimeter walls stay low/open so the whole office remains visible from the game camera.
+addBox("rear-warm-wall",0,1.65,10.38,27,3.5,0.28,M.wall);
+addBox("left-warm-wall",-13.38,1.65,0,0.28,3.5,20.5,M.wall);
+addBox("right-warm-wall",13.38,1.65,1.0,0.28,3.5,18.5,M.wall);
+for(let i=0;i<8;i++){
+  const x=-11.4+i*3.25;
+  addBox("rear-window-frame-"+i,x,2.0,10.19,1.65,1.9,0.07,M.dark);
+  addBox("rear-window-glass-"+i,x,2.0,10.13,1.38,1.62,0.05,M.glass);
 }
-for (const [x,z] of [[-11,-9],[11,-9],[-11,9],[11,9],[-5,0],[5,0]]) {
-  addCylinder("garden-trunk",x,0.65,z,0.28,1.3,M.trunk,6);
-  const crown = MeshBuilder.CreateSphere("garden-crown",{diameter:1.6,segments:6},scene);
-  crown.position.set(x,1.65,z); crown.material=M.leaf;
+// Low glass/wood partitions hint at departments without closing off the isometric view.
+for(const x of [-4.55,4.55]) addBox("low-partition-x-"+x,x,0.66,0,0.12,1.25,19.7,M.dark);
+addBox("low-partition-meeting",0,0.58,5.7,8.9,1.08,0.12,M.glass);
+addBox("zore-logo-wall",0,2.0,10.15,5.2,0.22,0.12,M.cyan);
+for(const [name,x,z] of departmentData) addRoom(name,x,z,M.wall);
+
+// Reusable desk kit: wood worktop, slim legs, screen, keyboard and task chair.
+function addDeskKit(id,x,z,rotation=0){
+  const top=addBox("desk-top-"+id,x,0.86,z,2.25,0.14,1.05,M.wood);
+  top.rotation.y=rotation;
+  for(const dx of [-0.92,0.92]) for(const dz of [-0.38,0.38]) addBox("desk-leg-"+id+"-"+dx+"-"+dz,x+dx,0.42,z+dz,0.09,0.82,0.09,M.dark);
+  const monitor=addBox("monitor-"+id,x,1.43,z+0.28,0.82,0.52,0.09,M.dark);
+  const screen=addBox("monitor-glow-"+id,x,1.44,z+0.225,0.68,0.37,0.025,M.cyan);
+  addBox("keyboard-"+id,x,0.96,z-0.24,0.68,0.035,0.22,M.dark);
+  addBox("chair-seat-"+id,x,0.58,z-0.95,0.78,0.16,0.72,M.chair);
+  addBox("chair-back-"+id,x,0.98,z-1.28,0.78,0.78,0.15,M.chair);
 }
-for (let i=0;i<4;i++) {
-  addBox("parking-bay-"+i,-10+i*1.35,0.02,-11.2,0.9,0.035,1.8,M.white);
+const deskSpots=[
+  [-9.2,-6.8],[-4.6,-6.8],[0,-6.8],[4.6,-6.8],[9.2,-6.8],
+  [-9.2,-1.7],[-4.6,-1.7],[0,-1.7],[4.6,-1.7],[9.2,-1.7],
+  [-9.2,3.3],[-4.6,3.3],[0,3.3],[4.6,3.3],[9.2,3.3]
+];
+deskSpots.forEach(([x,z],i)=>addDeskKit(i,x,z,i%2?0.04:-0.04));
+// Executive meeting table and visitor seating.
+addBox("meeting-table",0,0.9,7.1,5.2,0.18,1.65,M.wood);
+for(const x of [-1.7,-0.55,0.55,1.7]) addBox("meeting-chair-"+x,x,0.58,5.95,0.72,0.18,0.72,M.chair);
+// Lounge: sofas, coffee table and indoor greenery.
+for(const [x,z] of [[-10,7.2],[10,7.2]]){
+  addBox("lounge-sofa-"+x,x,0.58,z,3.0,0.72,1.05,M.chair);
+  addBox("lounge-back-"+x,x,1.08,z+0.42,3.0,0.72,0.2,M.chair);
+  addBox("lounge-table-"+x,x,0.48,z-1.15,1.65,0.16,0.8,M.wood);
 }
+for(const [x,z] of [[-11,-8.6],[11,-8.6],[-11,8.8],[11,8.8],[-6,7.8],[6,7.8]]){
+  addCylinder("planter-pot-"+x+"-"+z,x,0.42,z,0.78,0.78,M.dark,8);
+  const crown=MeshBuilder.CreateSphere("office-plant-"+x+"-"+z,{diameter:1.1,segments:6},scene);
+  crown.position.set(x,1.25,z);crown.material=M.leaf;
+}
+// Subtle entry strip and reception desk at the front edge.
+addBox("entry-rug",0,0.055,-9.45,9.5,0.08,1.25,M.dark);
+addBox("reception-desk",0,0.66,-8.7,3.6,0.9,0.95,M.wood);
+addBox("reception-sign",0,1.3,-9.18,2.8,0.16,0.08,M.cyan);
 
 function showInfo(info) {
   const panel = document.getElementById("office-info");
@@ -148,8 +173,8 @@ function showInfo(info) {
 
 function makeEmployee(index) {
   const root = new TransformNode("employee-root-"+index,scene);
-  const x = [-8,-5.5,-2.5,0,2.5,5.5,8,-8,-4,0,4,8][index];
-  const z = index < 6 ? -1.8 : 8.4;
+  const x = [-9.2,-4.6,0,4.6,9.2,-9.2,-4.6,0,4.6,9.2,-4.6,4.6][index];
+  const z = index < 5 ? -5.5 : index < 10 ? -0.4 : 4.5;
   root.position.set(x,0.12,z);
   const uniform = [M.navy,M.teal,M.violet,M.orange][index%4];
   const part = (name,diameter,height,material,y) => {
@@ -243,7 +268,7 @@ window.__zoreOfficeGame = {
   focusEmployee(idx){const a=employees.find(e=>e.employeeIdx===Number(idx));if(!a)return false;camera.setTarget(a.root.position.clone());camera.radius=17;showEmployee(a);return true;},
   sendEmployeeToDepartment(idx,departmentIndex){const a=employees.find(e=>e.employeeIdx===Number(idx));const d=departments[Number(departmentIndex)];if(!a||!d||a.employeeIdx===4)return false;a.target=new Vector3(d.x,0.12,d.z);a.activity="walking";return true;},
   focusDepartment(index){const d=departments[Number(index)];if(!d)return false;camera.setTarget(new Vector3(d.x,0,d.z));camera.radius=18;return true;},
-  resetCamera(){camera.setTarget(Vector3.Zero());camera.alpha=-Math.PI/3;camera.beta=1.12;camera.radius=37;return true;}
+  resetCamera(){camera.setTarget(new Vector3(0,0.6,0));camera.alpha=-Math.PI/3;camera.beta=1.02;camera.radius=33;return true;}
 };
 window.dispatchEvent(new CustomEvent("zore-office-game-api-ready"));
 
