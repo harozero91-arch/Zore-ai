@@ -151,7 +151,7 @@ async function loadBundledOffice(){
    for(const mesh of generatedOfficeMeshes)mesh.setEnabled(false);
    camera.target.set(0,2,0);camera.radius=38;
    restoreButton.hidden=false;
-   status.textContent="Kantor GLB ZORE aktif · 12 karyawan";
+   status.textContent="Kantor GLB ZORE aktif · 12 karyawan · "+importedAnimationGroups.length+" klip animasi";
   }finally{URL.revokeObjectURL(url);}
  }catch(error){status.textContent="Paket kantor gagal dimuat: "+(error?.message||"kesalahan tidak diketahui");console.error("ZORE bundled GLB load failed",error);}
 }
