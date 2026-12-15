@@ -15,10 +15,9 @@ canvas.tabIndex = 0;
 canvas.style.touchAction = "none";
 canvas.style.pointerEvents = "auto";
 
-// Keep mobile rendering sharp without forcing the GPU to draw every pixel
-// of very high-DPR phone screens. Target 1.6 physical pixels per CSS pixel;
-// the render loop can lower this further if the phone starts dropping frames.
-let officeTargetPixelRatio = isMobileOffice ? 1.15 : (window.devicePixelRatio || 1);
+// Android safety profile: reduce render resolution before the GPU is overloaded.
+// The office remains fully 3D; only expensive detail and pixel density are reduced.
+let officeTargetPixelRatio = isMobileOffice ? 0.85 : (window.devicePixelRatio || 1);
 const getOfficeHardwareScale = () => {
   const dpr = window.devicePixelRatio || 1;
   return isMobileOffice ? Math.max(1, dpr / officeTargetPixelRatio) : 1;
@@ -26,7 +25,7 @@ const getOfficeHardwareScale = () => {
 function adaptOfficeRenderQuality() {
   if (!isMobileOffice || engine.isDisposed) return;
   const fps = engine.getFps();
-  const nextTarget = fps < 20 ? 0.9 : fps < 25 ? 1.0 : 1.15;
+  const nextTarget = fps < 18 ? 0.65 : fps < 23 ? 0.75 : 0.85;
   if (Math.abs(nextTarget - officeTargetPixelRatio) < 0.05) return;
   officeTargetPixelRatio = nextTarget;
   engine.setHardwareScalingLevel(getOfficeHardwareScale());
@@ -38,10 +37,10 @@ function adaptOfficeRenderQuality() {
   };
 }
 const engine = new Engine(canvas, true, {
-  antialias: true,
+  antialias: !isMobileOffice,
   preserveDrawingBuffer: false,
   stencil: false,
-  powerPreference: "high-performance",
+  powerPreference: isMobileOffice ? "low-power" : "high-performance",
   adaptToDeviceRatio: true
 }, true);
 engine.setHardwareScalingLevel(getOfficeHardwareScale());
@@ -215,7 +214,7 @@ departments.forEach(([name, x, z, description], index) => {
   box("right-" + index, x + 2.4, 0.92, z, 0.13, 1.55, 3.7, mats.wall, info);
   box("neon-" + index, x, 1.08, z - 1.84, 4.8, 0.07, 0.055, mats.cyan, info);
   label(name, x, 1.82, z + 1.18, 4.1);
-  [-0.9, 0.9].forEach((dx, j) => {
+  (isMobileOffice ? [0] : [-0.9, 0.9]).forEach((dx, j) => {
     box("desk-" + index + "-" + j, x + dx, 0.66, z - 0.35, 1.15, 0.12, 0.62, mats.desk);
     box("monitor-" + index + "-" + j, x + dx, 1.05, z - 0.08, 0.58, 0.48, 0.10, mats.seat);
     box("screen-" + index + "-" + j, x + dx, 1.06, z - 0.137, 0.46, 0.34, 0.015, mats.screen);
@@ -857,7 +856,7 @@ let officeRenderFrameCount = 0;
 engine.runRenderLoop(() => {
   const frameNow = performance.now();
   // A conservative 24 FPS cap reduces heat and GPU pressure on mid-range Android.
-  // Adaptive resolution below lowers pixel cost further when the camera is moving.
+  // Mobile also uses fewer desk props and disables MSAA to avoid WebGL context loss.
   if (isMobileOffice && frameNow - lastMobileRenderAt < 1000 / 24) return;
   lastMobileRenderAt = frameNow;
   try {
