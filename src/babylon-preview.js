@@ -79,6 +79,74 @@ for(const x of [-8,0,8]){box("ceiling light",3,.08,.55,x,7.5,-2,gold);box("light
 const generatedOfficeMeshes=new Set(scene.meshes);
 let importedOfficeRoot=null;
 let importedAnimationGroups=[];
+let importedWalkers=[];
+let importedWalkClip=null;
+let importedIdleClips=[];
+let lastMovementTick=0;
+const characterNodePattern=/(employee|karyawan|character|char|staff|agent|worker|person|npc)/i;
+function setupImportedCharacterMovement(result,boundsMin,boundsMax){
+ importedWalkers=[];importedWalkClip=null;importedIdleClips=[];
+ const nodes=[...(result.transformNodes||[]),...(result.meshes||[])];
+ const named=nodes.filter(node=>node&&node.position&&characterNodePattern.test(String(node.name||"")));
+ const candidates=named.filter(node=>{
+  let parent=node.parent;
+  while(parent){
+   if(named.includes(parent))return false;
+   parent=parent.parent;
+  }
+  return true;
+ });
+ const used=new Set();
+ for(const node of candidates){
+  const meta=node.metadata||{};
+  const raw=meta.employeeIdx??meta.employee_idx;
+  const match=String(node.name||"").match(/(?:employee|karyawan|character|char|staff|agent|worker|person|npc)[_\\s-]*(\\d{1,2})/i);
+  let idx=Number.isInteger(Number(raw))?Number(raw):(match?Number(match[1])-1:importedWalkers.length);
+  if(idx<0||idx>11||used.has(idx))continue;
+  used.add(idx);
+  const origin=node.position.clone();
+  const margin=Math.min(1.6,Math.max(.35,(boundsMax.x-boundsMin.x)*.08),(boundsMax.z-boundsMin.z)*.08);
+  const minX=boundsMin.x+margin,maxX=boundsMax.x-margin,minZ=boundsMin.z+margin,maxZ=boundsMax.z-margin;
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const dx=Math.min(2.2,Math.max(.5,(maxX-minX)*.16)),dz=Math.min(1.8,Math.max(.5,(maxZ-minZ)*.14));
+  const points=[[dx,0],[dx,dz],[-dx,dz],[-dx,0],[0,-dz]];
+  const route=points.map(([x,z])=>new Vector3(clamp(origin.x+x,minX,maxX),origin.y,clamp(origin.z+z,minZ,maxZ)));
+  importedWalkers.push({node,origin,target:route[0],route,routeIndex:0,speed:.65+(idx%4)*.12,wait:idx*.35,idx});
+ }
+ importedAnimationGroups=result.animationGroups||[];
+ for(const group of importedAnimationGroups){try{group.stop();}catch{}}
+ importedIdleClips=importedAnimationGroups.filter(g=>/idle|stand|rest/i.test(g.name||""));
+ importedWalkClip=importedAnimationGroups.find(g=>/walk|locomotion|move/i.test(g.name||""))||null;
+ for(const clip of importedIdleClips){try{clip.start(true);}catch(error){console.warn("Idle clip gagal",clip.name,error);}}
+ lastMovementTick=performance.now()/1000;
+ console.info("ZORE character movement setup",{walkers:importedWalkers.length,animationGroups:importedAnimationGroups.map(g=>g.name),walkClip:importedWalkClip?.name||null});
+}
+function updateImportedCharacterMovement(now){
+ if(!importedWalkers.length)return;
+ const dt=Math.min(.05,Math.max(0,now-lastMovementTick));lastMovementTick=now;
+ let moving=false;
+ for(const walker of importedWalkers){
+  if(walker.wait>0){walker.wait=Math.max(0,walker.wait-dt);continue;}
+  const delta=walker.target.subtract(walker.node.position);delta.y=0;
+  const distance=delta.length();
+  if(distance<.12){
+   walker.routeIndex=(walker.routeIndex+1)%walker.route.length;
+   walker.target=walker.route[walker.routeIndex];
+   walker.wait=.35+(walker.idx%3)*.22;
+   continue;
+  }
+  moving=true;
+  const direction=delta.scale(1/Math.max(distance,.0001));
+  const step=Math.min(distance,walker.speed*dt);
+  walker.node.position.addInPlace(direction.scale(step));
+  walker.node.rotation.y=Math.atan2(direction.x,direction.z);
+ }
+ if(importedWalkClip){
+  const active=importedWalkClip.isPlaying;
+  if(moving&&!active){for(const clip of importedIdleClips)clip.stop();importedWalkClip.start(true);}
+  else if(!moving&&active){importedWalkClip.stop();for(const clip of importedIdleClips)if(!clip.isPlaying)clip.start(true);}
+ }
+}
 let activeChatEmployee=null,activeChatConversation=null,activeChatChannel=null;
 const chatPanel=document.getElementById("employeeChat"),chatMessages=document.getElementById("employeeChatMessages"),chatInput=document.getElementById("employeeChatInput"),chatStatus=document.getElementById("employeeChatStatus"),chatName=document.getElementById("employeeChatName"),chatRole=document.getElementById("employeeChatRole");
 const chatHistoryByEmployee=new Map();
@@ -137,7 +205,7 @@ async function loadBundledOffice(){
   try{
    if(importedOfficeRoot){importedOfficeRoot.dispose(false,true);importedOfficeRoot=null;}
    const result=await SceneLoader.ImportMeshAsync("", "", url, scene, undefined, ".glb");
-   importedAnimationGroups=result.animationGroups||[];importedAnimationGroups.forEach(g=>{try{g.start(true);}catch(error){console.warn("Animation group gagal dijalankan",g.name,error);}});console.info("ZORE rig check",{animationGroups:importedAnimationGroups.map(g=>g.name),skeletons:(result.skeletons||[]).map(sk=>({name:sk.name,bones:sk.bones.length}))});
+   setupImportedCharacterMovement(result,min,max);console.info("ZORE rig check",{animationGroups:importedAnimationGroups.map(g=>g.name),skeletons:(result.skeletons||[]).map(sk=>({name:sk.name,bones:sk.bones.length}))});
    const meshes=result.meshes.filter(mesh=>mesh.getTotalVertices()>0);
    if(!meshes.length)throw new Error("Model GLB tidak berisi mesh.");
    let min=new Vector3(Infinity,Infinity,Infinity),max=new Vector3(-Infinity,-Infinity,-Infinity);
@@ -199,7 +267,7 @@ document.getElementById("zoomIn").addEventListener("click",()=>{camera.radius=Ma
 document.getElementById("zoomOut").addEventListener("click",()=>{camera.radius=Math.min(camera.upperRadiusLimit,camera.radius+4);});
 const resizeObserver=new ResizeObserver(()=>engine.resize());resizeObserver.observe(viewport);
 document.addEventListener("visibilitychange",()=>{if(document.hidden){engine.stopRenderLoop();}else if(!disposed)engine.runRenderLoop(render);});
-function render(){if(disposed||document.hidden)return;scene.render();frames++;const now=performance.now();if(now-lastFrame>=1000){fps=Math.round(frames*1000/(now-lastFrame));frames=0;lastFrame=now;stats.textContent=fps+" FPS · "+(mobile?"Android/mobile":"desktop")+" · "+quality+" · "+engine.getRenderWidth()+"×"+engine.getRenderHeight();}}
+function render(){if(disposed||document.hidden)return;updateImportedCharacterMovement(performance.now()/1000);scene.render();frames++;const now=performance.now();if(now-lastFrame>=1000){fps=Math.round(frames*1000/(now-lastFrame));frames=0;lastFrame=now;stats.textContent=fps+" FPS · "+(mobile?"Android/mobile":"desktop")+" · "+quality+" · "+engine.getRenderWidth()+"×"+engine.getRenderHeight();}}
 engine.runRenderLoop(render);
 
 
