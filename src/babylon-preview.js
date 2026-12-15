@@ -79,25 +79,36 @@ for(const x of [-8,0,8]){box("ceiling light",3,.08,.55,x,7.5,-2,gold);box("light
 const generatedOfficeMeshes=new Set(scene.meshes);
 let importedOfficeRoot=null;
 let importedAnimationGroups=[];
-let activeChatEmployee=null,activeChatConversation=null;
+let activeChatEmployee=null,activeChatConversation=null,activeChatChannel=null;
 const chatPanel=document.getElementById("employeeChat"),chatMessages=document.getElementById("employeeChatMessages"),chatInput=document.getElementById("employeeChatInput"),chatStatus=document.getElementById("employeeChatStatus"),chatName=document.getElementById("employeeChatName"),chatRole=document.getElementById("employeeChatRole");
 const chatHistoryByEmployee=new Map();
 function addChatBubble(role,text){const empty=chatMessages.querySelector(".chat-empty");if(empty)empty.remove();const bubble=document.createElement("div");bubble.className="chat-bubble "+(role==="user"?"user":"assistant");bubble.textContent=String(text||"");chatMessages.appendChild(bubble);chatMessages.scrollTop=chatMessages.scrollHeight;}
+function bindChatRealtime(conversationId){
+ if(activeChatChannel){supabase.removeChannel(activeChatChannel);activeChatChannel=null;}
+ if(!conversationId)return;
+ activeChatChannel=supabase.channel("zore-employee-chat-"+conversationId).on("postgres_changes",{event:"INSERT",schema:"public",table:"ai_messages",filter:"conversation_id=eq."+conversationId},payload=>{
+  const row=payload.new;if(!row||row.owner_id!==gameUser?.id)return;
+  const cached=chatHistoryByEmployee.get(Number(activeChatEmployee?.idx))||{id:conversationId,messages:[]};
+  if(cached.messages.some(m=>m.content===row.content&&m.role===row.role))return;
+  cached.id=conversationId;cached.messages.push({role:row.role,content:row.content});chatHistoryByEmployee.set(Number(activeChatEmployee?.idx),cached);
+  if(!chatPanel.hidden)addChatBubble(row.role,row.content);
+ }).subscribe();
+}
 async function openEmployeeChat(employee){
  if(!employee||!gameUser)return;activeChatEmployee=employee;activeChatConversation=null;chatName.textContent=employee.name;chatRole.textContent=employee.role||"Karyawan ZORE AI";chatPanel.hidden=false;chatMessages.innerHTML='<p class="chat-empty">Memuat riwayat percakapan…</p>';chatInput.focus();
- const cached=chatHistoryByEmployee.get(Number(employee.idx));if(cached){activeChatConversation=cached.id;chatMessages.innerHTML="";for(const m of cached.messages)addChatBubble(m.role,m.content);return;}
+ const cached=chatHistoryByEmployee.get(Number(employee.idx));if(cached){activeChatConversation=cached.id;bindChatRealtime(activeChatConversation);chatMessages.innerHTML="";for(const m of cached.messages)addChatBubble(m.role,m.content);return;}
  try{const {data:cs,error}=await supabase.from("ai_conversations").select("id,employee_idx,updated_at").eq("owner_id",gameUser.id).eq("employee_idx",Number(employee.idx)).order("updated_at",{ascending:false}).limit(1);if(error)throw error;
- if(cs?.length){activeChatConversation=cs[0].id;const {data:rows,error:me}=await supabase.from("ai_messages").select("role,content,created_at").eq("owner_id",gameUser.id).eq("conversation_id",activeChatConversation).order("created_at",{ascending:true}).limit(80);if(me)throw me;chatMessages.innerHTML="";for(const m of rows||[])addChatBubble(m.role,m.content);chatHistoryByEmployee.set(Number(employee.idx),{id:activeChatConversation,messages:rows||[]});if(!rows?.length)chatMessages.innerHTML='<p class="chat-empty">Belum ada pesan. Mulai percakapan.</p>';}else chatMessages.innerHTML='<p class="chat-empty">Belum ada percakapan. Kirim pertanyaan atau instruksi pertama.</p>';chatStatus.textContent="Riwayat tersimpan di ZORE";
+ if(cs?.length){activeChatConversation=cs[0].id;const {data:rows,error:me}=await supabase.from("ai_messages").select("role,content,created_at").eq("owner_id",gameUser.id).eq("conversation_id",activeChatConversation).order("created_at",{ascending:true}).limit(80);if(me)throw me;chatMessages.innerHTML="";for(const m of rows||[])addChatBubble(m.role,m.content);chatHistoryByEmployee.set(Number(employee.idx),{id:activeChatConversation,messages:rows||[]});bindChatRealtime(activeChatConversation);if(!rows?.length)chatMessages.innerHTML='<p class="chat-empty">Belum ada pesan. Mulai percakapan.</p>';}else chatMessages.innerHTML='<p class="chat-empty">Belum ada percakapan. Kirim pertanyaan atau instruksi pertama.</p>';chatStatus.textContent="Riwayat tersimpan di ZORE";
  }catch(error){chatMessages.innerHTML="";addChatBubble("assistant","Riwayat gagal dimuat: "+error.message);chatStatus.textContent="Koneksi percakapan bermasalah";}
 }
 async function sendEmployeeChat(){
  const message=chatInput.value.trim();if(!message||!activeChatEmployee)return;chatInput.value="";addChatBubble("user",message);chatStatus.textContent="Karyawan sedang berpikir…";const send=document.getElementById("employeeChatSend");send.disabled=true;
- try{const {data,error}=await supabase.functions.invoke("zore-ai-chat",{body:{message,employee_idx:Number(activeChatEmployee.idx),conversation_id:activeChatConversation}});if(error)throw error;if(data?.error)throw new Error(data.message||data.error);activeChatConversation=data.conversation_id;addChatBubble("assistant",data.reply);const idx=Number(activeChatEmployee.idx),cached=chatHistoryByEmployee.get(idx)||{id:activeChatConversation,messages:[]};cached.id=activeChatConversation;cached.messages.push({role:"user",content:message},{role:"assistant",content:data.reply});chatHistoryByEmployee.set(idx,cached);chatStatus.textContent="Dijawab "+String(data.provider||"AI")+" · tersimpan";
+ try{const {data,error}=await supabase.functions.invoke("zore-ai-chat",{body:{message,employee_idx:Number(activeChatEmployee.idx),conversation_id:activeChatConversation}});if(error)throw error;if(data?.error)throw new Error(data.message||data.error);activeChatConversation=data.conversation_id;bindChatRealtime(activeChatConversation);addChatBubble("assistant",data.reply);const idx=Number(activeChatEmployee.idx),cached=chatHistoryByEmployee.get(idx)||{id:activeChatConversation,messages:[]};cached.id=activeChatConversation;cached.messages.push({role:"user",content:message},{role:"assistant",content:data.reply});chatHistoryByEmployee.set(idx,cached);chatStatus.textContent="Dijawab "+String(data.provider||"AI")+" · tersimpan";
  if(document.getElementById("employeeChatSpeak").checked&&"speechSynthesis"in window){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(data.reply);u.lang="id-ID";u.rate=.94+(Number(activeChatEmployee?.idx||0)%4)*.025;u.pitch=.9+(Number(activeChatEmployee?.idx||0)%6)*.045;const voice=speechSynthesis.getVoices().find(v=>/^id(-|_)/i.test(v.lang));if(voice)u.voice=voice;speechSynthesis.speak(u);}
  }catch(error){addChatBubble("assistant","Belum berhasil diproses: "+String(error.message||error)+". Periksa koneksi AI dan coba lagi.");chatStatus.textContent="Gagal menghubungi AI";}
  finally{send.disabled=false;chatInput.focus();}
 }
-document.getElementById("employeeChatSend").addEventListener("click",sendEmployeeChat);chatInput.addEventListener("keydown",e=>{if(e.key==="Enter")sendEmployeeChat();});document.getElementById("employeeChatClose").addEventListener("click",()=>{chatPanel.hidden=true;if("speechSynthesis"in window)speechSynthesis.cancel();});
+document.getElementById("employeeChatSend").addEventListener("click",sendEmployeeChat);chatInput.addEventListener("keydown",e=>{if(e.key==="Enter")sendEmployeeChat();});document.getElementById("employeeChatClose").addEventListener("click",()=>{chatPanel.hidden=true;if(activeChatChannel){supabase.removeChannel(activeChatChannel);activeChatChannel=null;}if("speechSynthesis"in window)speechSynthesis.cancel();});
 document.getElementById("employeeChatAssign").addEventListener("click",async()=>{
  if(!activeChatEmployee||!gameUser)return;
  const title=prompt("Judul tugas untuk "+activeChatEmployee.name+":");if(!title?.trim())return;
