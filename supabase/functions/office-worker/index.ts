@@ -554,7 +554,7 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
       html:'text/html',htm:'text/html',css:'text/css',js:'text/javascript',mjs:'text/javascript',
       json:'application/json',md:'text/markdown',txt:'text/plain',svg:'image/svg+xml',
       png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',webp:'image/webp',
-      xml:'application/xml',py:'text/x-python',ts:'text/plain',tsx:'text/plain',jsx:'text/plain',
+      xml:'application/xml',py:'text/plain',ts:'text/plain',tsx:'text/plain',jsx:'text/plain',
       pdf:'application/pdf',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       mp3:'audio/mpeg',glb:'model/gltf-binary',blend:'application/octet-stream',wav:'audio/wav'
     };
@@ -563,7 +563,7 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
     const suppliedType = String(file.content_type || '').split(';')[0].trim().toLowerCase();
     const canonicalType = allowedTypes[extension];
     const contentType = String(canonicalType || suppliedType || 'application/octet-stream').slice(0,120);
-    if (suppliedType && canonicalType && suppliedType !== canonicalType) {
+    if (suppliedType && canonicalType && suppliedType !== canonicalType && !(extension === 'py' && ['text/x-python','application/x-python'].includes(suppliedType))) {
       throw new Error('MIME file tidak cocok dengan ekstensi .' + extension + ': ' + suppliedType + '. Gunakan ' + canonicalType + '.');
     }
     const path = t.owner_id + '/' + t.id + '/v' + version + '/files/' + relative;
@@ -636,7 +636,9 @@ async function persistSupportingFiles(t:Task,version:number,resultId:string,file
     if(!bytes.length||bytes.length>524288)throw new Error('File pendukung kosong atau melebihi 512 KB: '+relative);
     total+=bytes.length;
     if(total>3145728)throw new Error('Total file pendukung melebihi 3 MB.');
-    const contentType=String(file.content_type||'application/octet-stream');
+    const extension=relative.split('.').pop()?.toLowerCase()||'';
+    const suppliedType=String(file.content_type||'application/octet-stream').split(';')[0].trim().toLowerCase();
+    const contentType=extension==='py'?'text/plain':suppliedType;
     const storedPath=t.owner_id+'/'+t.id+'/v'+version+'/team/employee-'+t.employee_idx+'/'+relative;
     const {error:uploadError}=await db.storage.from('zore-work-results').upload(storedPath,new Blob([bytes],{type:contentType}),{contentType,upsert:true});
     if(uploadError)throw new Error('Gagal menyimpan file pendukung '+relative+': '+uploadError.message);
@@ -1148,7 +1150,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     const isNonBlockingFajarResearchLimitation = (issue:any) =>
       isFajarIdeationTask(t, emp.idx) &&
       /(?:web|internet|duckduckgo|pencarian|url|sumber eksternal|akses jaringan|akses internet)/i.test(issueText(issue)) &&
-      /(?:tidak tersedia|gagal|terblokir|belum diverifikasi|tidak berhasil|tidak ada|unavailable|blocked|limited)/i.test(issueText(issue));
+      /(?:tidak tersedia|gagal|terblokir|belum diverifikasi|tidak berhasil|tidak ada|tidak mengembalikan|no results|unavailable|blocked|limited)/i.test(issueText(issue));
     let unresolvedReportIssues = reportIssues.filter((issue:any) => issue &&
       !isInfrastructureIssue(issue) && !isNonBlockingFajarResearchLimitation(issue) &&
       !/resolved|fixed|selesai|teratasi/i.test(String(issue.resolution || ""))).length;
