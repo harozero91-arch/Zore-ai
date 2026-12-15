@@ -129,12 +129,14 @@ if (toolbar && !$("#zore-game-toggle")) {
       const count = archived ? 0 : approvedTasks().filter(item => Number(item.employee_idx) === idx).length;
       const xp = count * 100;
       const level = Math.floor(xp / 300) + 1;
+      const coinBalance = Number(coinBalances.employees[idx] || 0);
       const departmentIndex = DEPARTMENT_BY_EMPLOYEE[idx] ?? 0;
       const departmentOptions = departments.map(d => `<option value="${d.index}" ${d.index === departmentIndex ? "selected" : ""}>${escapeHtml(d.name)}</option>`).join("");
       return `<div class="zg-person">
         <div class="zg-row"><strong>${escapeHtml(employee.name || "Karyawan AI")}</strong><span class="zg-pill">${archived ? "Profil tersimpan" : "Lv. " + level}</span></div>
         <small>${escapeHtml(archived ? "Tidak masuk susunan penugasan" : employee.role || "Spesialis AI")}</small>
         <small>${archived ? "Profil dipertahankan; tidak menerima penugasan game." : (task ? (STATUS_LABELS[task.status] || task.status) + " · " + escapeHtml(task.title) : "Belum ada misi aktif")}</small>
+        ${archived ? "" : `<small>🪙 Saldo karyawan: ${coinBalance} koin</small>`}
         ${archived ? "" : `<div class="zg-progress"><span style="width:${Math.min(100, xp % 300 / 3)}%"></span></div><small>${count} tugas disetujui · ${xp} XP</small>
         <div class="zg-actions"><button class="zg-action" data-focus-employee="${idx}">Ikuti karakter</button><select class="zg-select" aria-label="Departemen tujuan" data-department-for="${idx}">${departmentOptions}</select><button class="zg-action" data-send-employee="${idx}">Arahkan</button></div>`}
       </div>`;
