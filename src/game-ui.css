@@ -162,3 +162,43 @@ body.zore-game-ui #task-panel,body.zore-game-ui #work-monitor,body.zore-game-ui 
     animation-duration:.01ms!important;transition-duration:.01ms!important
   }
 }
+
+/* ZORE WORLD cinematic game hub */
+body.zore-game-ui .world-hero{position:relative;isolation:isolate;display:grid;grid-template-columns:1.04fr .96fr;gap:18px;min-height:510px;margin:18px 0 22px;padding:clamp(24px,4vw,54px);overflow:hidden;border:1px solid rgba(111,218,231,.25);border-radius:26px;background:radial-gradient(ellipse at 77% 43%,rgba(29,112,148,.24),transparent 38%),radial-gradient(ellipse at 100% 0%,rgba(103,79,184,.18),transparent 40%),linear-gradient(118deg,#091321,#0d1b30 54%,#11152c);box-shadow:0 28px 80px rgba(0,0,0,.36)}
+body.zore-game-ui .world-hero:before{content:"";position:absolute;inset:0;z-index:-1;opacity:.2;background-image:linear-gradient(rgba(123,188,211,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(123,188,211,.12) 1px,transparent 1px);background-size:42px 42px}
+body.zore-game-ui .world-hero-copy{position:relative;z-index:2;align-self:center}
+body.zore-game-ui .world-kicker{display:inline-flex;align-items:center;gap:9px;color:#78e9ed;font-size:10px;font-weight:850;letter-spacing:.16em}
+body.zore-game-ui .world-kicker i,body.zore-game-ui .world-live-status i{width:7px;height:7px;border-radius:50%;background:#69e8cf;box-shadow:0 0 14px #69e8cf}
+body.zore-game-ui .world-season{margin:27px 0 12px;color:#91a8c2;font-size:9px;font-weight:800;letter-spacing:.18em}
+body.zore-game-ui .world-hero h2{margin:0;color:#f2f8ff;font-size:clamp(39px,5.6vw,72px);line-height:.99;letter-spacing:-.065em;font-weight:900}
+body.zore-game-ui .world-hero h2 em{font-style:normal;color:#72e4e8;text-shadow:0 0 34px rgba(83,215,228,.23)}
+body.zore-game-ui .world-description{max-width:510px;margin:20px 0 0;color:#aabbd0;font-size:13px;line-height:1.85}
+body.zore-game-ui .world-hero-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:27px}
+body.zore-game-ui .world-play-button{display:grid;grid-template-columns:40px auto;grid-template-rows:auto auto;align-items:center;column-gap:10px;min-height:60px;padding:9px 16px;border:1px solid rgba(128,247,241,.65);border-radius:13px;background:linear-gradient(110deg,#5be1df,#83a8ff);color:#071521;text-decoration:none;box-shadow:0 10px 34px rgba(51,197,210,.2)}
+body.zore-game-ui .world-play-button>span{grid-row:1/3;display:grid;place-items:center;width:36px;height:36px;border-radius:10px;background:rgba(4,27,39,.13);font-size:18px}
+body.zore-game-ui .world-play-button b{font-size:10px;letter-spacing:.06em}body.zore-game-ui .world-play-button small{font-size:9px;opacity:.72}
+body.zore-game-ui .world-secondary-button{display:inline-flex;gap:12px;align-items:center;padding:13px;border:1px solid rgba(151,185,211,.24);border-radius:11px;background:rgba(12,27,45,.72);color:#d9eaf8;text-decoration:none;font-size:9px;font-weight:850}
+body.zore-game-ui .world-secondary-button span{color:#6ce4e8;font-size:16px}
+body.zore-game-ui .world-live-status{display:flex;align-items:center;gap:8px;margin-top:26px;color:#8ba1b8;font-size:8px;font-weight:800;letter-spacing:.1em}
+body.zore-game-ui .world-live-status i{width:6px;height:6px}body.zore-game-ui .world-live-status span{color:#526b82}
+body.zore-game-ui .world-hero-art{position:relative;min-height:350px;overflow:hidden}
+body.zore-game-ui .world-sun{position:absolute;width:210px;height:210px;right:16%;top:13%;border-radius:50%;background:radial-gradient(circle,rgba(91,223,232,.23),rgba(100,105,206,.08) 54%,transparent 72%)}
+body.zore-game-ui .world-orbit{position:absolute;right:-2%;top:14%;width:92%;height:66%;border:1px solid rgba(105,224,232,.19);border-radius:50%;transform:rotate(-23deg)}
+body.zore-game-ui .world-orbit.orbit-two{right:7%;top:22%;width:77%;height:52%;transform:rotate(28deg);border-color:rgba(144,154,255,.17)}
+body.zore-game-ui .world-building{position:absolute;left:50%;top:48%;width:min(80%,350px);height:240px;transform:translate(-50%,-42%);filter:drop-shadow(0 28px 22px rgba(0,0,0,.48))}
+body.zore-game-ui .world-roof{position:absolute;left:13%;top:0;width:74%;height:68px;background:linear-gradient(135deg,#70e4e6,#376c9a 55%,#293b76);clip-path:polygon(0 42%,50% 0,100% 42%,50% 100%)}
+body.zore-game-ui .world-front{position:absolute;left:13%;top:47px;width:50%;height:153px;transform:skewY(25deg);background:linear-gradient(115deg,#1c4562,#10283f);border:1px solid rgba(118,232,238,.48);display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:20px 16px}
+body.zore-game-ui .world-side{position:absolute;left:63%;top:47px;width:24%;height:153px;transform:skewY(-25deg);transform-origin:left top;background:linear-gradient(135deg,#162b56,#111a35);border:1px solid rgba(135,151,244,.38);display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:20px 10px}
+body.zore-game-ui .world-front i,body.zore-game-ui .world-side i{background:linear-gradient(145deg,rgba(103,235,236,.85),rgba(53,116,165,.3));border:1px solid rgba(166,247,245,.4);box-shadow:0 0 12px rgba(75,210,225,.18)}
+body.zore-game-ui .world-base{position:absolute;left:4%;top:195px;width:95%;height:32px;transform:skewX(-42deg);background:linear-gradient(90deg,#172c4b,#315d77,#1b284c);border:1px solid rgba(105,219,228,.32)}
+body.zore-game-ui .world-label{position:absolute;display:flex;gap:10px;color:#93adc4;font-size:8px;font-weight:800;letter-spacing:.13em}
+body.zore-game-ui .world-label b{color:#67dfe4}.world-label.label-top{top:7%;right:2%}.world-label.label-bottom{bottom:6%;left:5%;flex-direction:column;gap:4px}
+body.zore-game-ui .world-chip{position:absolute;display:flex;align-items:center;gap:8px;padding:9px 11px;border:1px solid rgba(106,222,232,.27);border-radius:9px;background:rgba(7,19,34,.88);color:#68e1e5;box-shadow:0 10px 28px rgba(0,0,0,.24);font-size:14px}
+body.zore-game-ui .world-chip span{color:#c3d6e6;font-size:8px;font-weight:800;letter-spacing:.08em}
+body.zore-game-ui .world-chip.chip-one{left:0;top:30%}body.zore-game-ui .world-chip.chip-two{right:0;bottom:23%}
+body.zore-game-ui .world-hero-bottom{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:3px;padding-top:19px;border-top:1px solid rgba(134,183,204,.17)}
+body.zore-game-ui .world-hero-bottom>div{display:flex;flex-direction:column;gap:7px;padding-left:14px;border-left:1px solid rgba(120,193,211,.24)}
+body.zore-game-ui .world-hero-bottom small{color:#7f96ae;font-size:8px;font-weight:800;letter-spacing:.1em}
+body.zore-game-ui .world-hero-bottom strong{color:#e9f6ff;font-size:22px}
+body.zore-game-ui .world-hero-bottom strong i{color:#62dfe3;font-size:8px;font-style:normal;letter-spacing:.12em}
+@media(max-width:760px){body.zore-game-ui .world-hero{grid-template-columns:1fr;gap:0;min-height:0;margin:10px 0 15px;padding:23px 18px 16px;border-radius:19px}body.zore-game-ui .world-season{margin-top:19px;font-size:8px}body.zore-game-ui .world-hero h2{font-size:clamp(37px,10vw,52px)}body.zore-game-ui .world-description{font-size:12px;line-height:1.7}body.zore-game-ui .world-hero-actions{gap:8px;margin-top:19px}body.zore-game-ui .world-play-button{min-height:55px;padding:8px 10px;grid-template-columns:32px auto}body.zore-game-ui .world-play-button>span{width:30px;height:30px}body.zore-game-ui .world-play-button b{font-size:9px}body.zore-game-ui .world-secondary-button{padding:12px 9px;font-size:8px}body.zore-game-ui .world-live-status{margin-top:17px;font-size:7px;letter-spacing:.06em}body.zore-game-ui .world-hero-art{min-height:265px;margin-top:5px}body.zore-game-ui .world-building{width:min(78%,300px);height:210px}body.zore-game-ui .world-front,body.zore-game-ui .world-side{height:132px}body.zore-game-ui .world-base{top:174px}body.zore-game-ui .world-label.label-top{top:4%;right:0}body.zore-game-ui .world-label.label-bottom{bottom:1%;left:0}body.zore-game-ui .world-chip.chip-one{left:0;top:27%}body.zore-game-ui .world-chip.chip-two{right:0;bottom:18%}body.zore-game-ui .world-hero-bottom{grid-template-columns:repeat(2,minmax(0,1fr));gap:13px 8px;margin-top:12px;padding-top:14px}body.zore-game-ui .world-hero-bottom>div{padding-left:9px}body.zore-game-ui .world-hero-bottom strong{font-size:19px}body.zore-game-ui .world-hero-bottom small{font-size:7px}}
