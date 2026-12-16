@@ -315,7 +315,7 @@ export function mountZoreVirtualOffice(host, options = {}) {
   const plazaRing=new THREE.Mesh(new THREE.RingGeometry(12.3,12.65,64),campusTrimMat);
   plazaRing.rotation.x=-Math.PI/2;plazaRing.position.set(0,-0.225,0);campusRoot.add(plazaRing);
 
-  function addCampusLabel(parent,title,subtitle,accent="#54dbe5") {
+  function addCampusLabel(parent,title,subtitle,accent="#54dbe5",depth=20) {
     const canvas=document.createElement("canvas");canvas.width=768;canvas.height=190;
     const ctx=canvas.getContext("2d");
     ctx.fillStyle="#071827";ctx.fillRect(0,0,768,190);
@@ -326,7 +326,7 @@ export function mountZoreVirtualOffice(host, options = {}) {
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
     const sign=new THREE.Mesh(new THREE.PlaneGeometry(9.2,2.28),
       new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
-    sign.position.set(0,5.2,10.08);parent.add(sign);sign.userData.texture=texture;
+    sign.position.set(0,3.55,depth/2+0.13);parent.add(sign);sign.userData.texture=texture;
   }
   function addCampusBuilding(spec) {
     const group=new THREE.Group();group.position.set(spec.x,0,spec.z);group.name=spec.id;
@@ -351,7 +351,7 @@ export function mountZoreVirtualOffice(host, options = {}) {
         box(group,side*(spec.w/2+0.045),2.75,z,0.08,1.7,2.2,campusGlassMat,false);
       }
     }
-    addCampusLabel(group,spec.title,spec.subtitle,spec.accent);
+    addCampusLabel(group,spec.title,spec.subtitle,spec.accent,spec.d);
     const beacon=new THREE.Mesh(new THREE.SphereGeometry(0.22,12,10),
       new THREE.MeshBasicMaterial({color:spec.accent}));
     beacon.position.set(0,5.45,-spec.d/2-0.5);group.add(beacon);
