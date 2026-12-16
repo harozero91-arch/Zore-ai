@@ -1,7 +1,7 @@
 name: ZORE AI Office Code Build
 run-name: ZORE Build ${{ inputs.task_id }} v${{ inputs.version }}
 
-on:
+"on":
   workflow_dispatch:
     inputs:
       task_id:
