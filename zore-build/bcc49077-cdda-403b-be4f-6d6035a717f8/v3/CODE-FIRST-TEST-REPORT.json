@@ -1,0 +1,37 @@
+{
+  "schema": "zore.code-first-test-report.v1",
+  "status": "passed",
+  "mode": "code-first",
+  "blender_required": false,
+  "blender_status": "not_required",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 1528
+    },
+    {
+      "path": "index.html",
+      "bytes": 2362
+    },
+    {
+      "path": "src/main.js",
+      "bytes": 4704
+    }
+  ],
+  "checks": [
+    {
+      "file": "index.html",
+      "test": "html-parse",
+      "status": "passed"
+    },
+    {
+      "file": "src/main.js",
+      "test": "javascript-syntax",
+      "status": "passed"
+    }
+  ],
+  "limitations": [
+    "Static syntax/structure validation is not a visual browser render.",
+    "Blender is optional unless a task explicitly requires it."
+  ]
+}\n
