@@ -890,9 +890,13 @@ Kembalikan field technical_report sebagai objek JSON valid, bukan string. Field 
 {"schema_version":"zore.employee-work-report.v1","status":"completed|partial|blocked","objective":"tujuan tahap","inputs_read":[{"source":"nama hasil/berkas sebelumnya","used_for":"bagian yang dipakai"}],"steps":[{"step":"aksi yang dilakukan","result":"hasil nyata","evidence":"bukti atau lokasi file/log"}],"source_files":[{"path":"path relatif","language":"python/javascript/typescript/html/css/blender-python/json/other","purpose":"fungsi file","verification":"belum diuji|lulus|gagal"}],"commands":[{"command":"perintah yang benar-benar dijalankan","result":"hasil; jika tidak dijalankan tulis NOT_RUN"}],"tests":[{"name":"nama tes","status":"passed|failed|not_run","evidence":"hasil/log atau alasan tidak dijalankan"}],"decisions":[{"decision":"keputusan teknis/kreatif","reason":"alasan"}],"issues":[{"issue":"masalah","severity":"low|medium|high","resolution":"solusi atau belum selesai"}],"handoff":{"next_employee":"nama/peran penerima atau belum ditentukan","next_action":"langkah konkret","warnings":["risiko/asumsi"]},"confidence":"high|medium|low"}.
 Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalankan, tulis not_run. Jika file kode dibuat, cantumkan path dan bahasa. Laporan ini akan dibaca otomatis oleh karyawan berikutnya; gunakan nama file dan langkah serah-terima yang jelas. Field files tetap berisi file nyata seperti biasa. `;
     const qaOnlyTask = /chrome devtools|browser qa|qa browser|uji browser|tes browser|uji website|tes website|audit website|cek website|debug website/i.test(t.title + ' ' + t.instructions);
-    const storyboardSourceTask = emp.idx === 3 && /storyboard|shot.?list|papan cerita|panel adegan/i.test(t.title + ' ' + t.instructions);
-    const characterDesignTask = emp.idx === 4 && /character design source|character sheet|desain karakter|desain character|turnaround karakter|model sheet karakter/i.test(t.title + ' ' + t.instructions);
-    const expectsSourceFiles = !qaOnlyTask && /\bwebsite\b|\bweb app\b|\bhtml\b|\bcss\b|\bjavascript\b|\bcoding\b|\bsource code\b|\bprogram\b|\bdashboard\b|\baplikasi\b|\bsoftware\b|\bbuild\b|\bblender\b|\bpython\b|\bsvg\b|\bcharacter sheet\b|\bcharacter design\b|\benvironment\b|\bblueprint\b|\b3d asset\b|\basset source\b/i.test(t.title + ' ' + t.instructions);
+    const sourceContextText = [t.title, t.instructions, t.handoff_context || ''].join(' ');
+    // Detect storyboard briefs even when the original Indonesian spelling is "storybord".
+    // The final Nadia merge stage must also submit an editable source deliverable.
+    const storyboardSourceTask = (emp.idx === 3 || (emp.idx === 1 && /pemeriksaan akhir|penggabungan hasil/i.test(t.title))) &&
+      /storyboard|storybord|shot.?list|papan cerita|panel adegan|film pendek/i.test(sourceContextText);
+    const characterDesignTask = emp.idx === 4 && /character design source|character sheet|desain karakter|desain character|turnaround karakter|model sheet karakter/i.test(sourceContextText);
+    const expectsSourceFiles = !qaOnlyTask && /\bwebsite\b|\bweb app\b|\bhtml\b|\bcss\b|\bjavascript\b|\bcoding\b|\bsource code\b|\bprogram\b|\bdashboard\b|\baplikasi\b|\bsoftware\b|\bbuild\b|\bblender\b|\bpython\b|\bsvg\b|\bcharacter sheet\b|\bcharacter design\b|\benvironment\b|\bblueprint\b|\b3d asset\b|\basset source\b/i.test(sourceContextText);
     const sourceFileContract = storyboardSourceTask
       ? `\n\nKONTRAK FILE STORYBOARD WAJIB: Field files TIDAK BOLEH kosong. Serahkan minimal satu file nyata storyboard.svg dengan content_type image/svg+xml dan content berisi SVG mandiri lengkap (viewBox, panel storyboard tersusun, label scene/panel, framing kamera, komposisi, karakter/objek, arah gerak, serta catatan visual). Jangan hanya menulis spesifikasi dalam field hasil. Field hasil tetap memuat rincian lengkap setiap scene: durasi, shot size, angle, blocking, pose/ekspresi, aksi, gerak kamera, dialog/SFX, transisi, continuity, dan prompt visual. Balas JSON valid dengan files:[{path,content,content_type}]. SVG adalah source editable, bukan gambar hasil render.`
       : expectsSourceFiles
@@ -1475,7 +1479,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
           if (metadataError) throw new Error('Metadata hasil gagal disimpan: ' + metadataError.message);
           artifact = { path, file_name:fileName, kind:detected.kind, content_type:detected.contentType, verified:true, size_bytes:storedBytes.length, sha256:mainSha };
           if (out.files?.length) {
-            if (codeTask && !characterDesignTask) {
+            if (requiresBuild) {
               const build = await persistAndBuildFiles(t, emp, resultId, version, out.files);
               artifact = { ...artifact, build };
             } else {
