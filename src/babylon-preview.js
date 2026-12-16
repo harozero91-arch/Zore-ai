@@ -36,7 +36,8 @@ function mat(name,color,rough=.7,metal=0){
  const m=new PBRMaterial(name,scene);m.albedoColor=Color3.FromHexString(color);m.roughness=rough;m.metallic=metal;return m;
 }
 const marble=mat("ivory marble","#ddd4c4",.32,.08),wood=mat("mahogany","#4b2c20",.43,.08),gold=mat("champagne gold","#c7a56a",.28,.72),wall=mat("warm plaster","#b7a58d",.88),green=mat("emerald upholstery","#1f5b48",.76),dark=mat("dark details","#211b18",.55),skin=mat("skin","#c58d68",.8),suit=mat("navy suit","#263544",.78),glass=mat("glass","#81949a",.2,.2);
-function box(name,w,h,d,x,y,z,material,opts={}){const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d,...opts},scene);m.position.set(x,y,z);m.material=material;return m;}
+const cutawayRoofMeshes=[],cutawayWallMeshes=[];
+function box(name,w,h,d,x,y,z,material,opts={}){const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d,...opts},scene);m.position.set(x,y,z);m.material=material;if(/roof|canopy|ceiling/i.test(name))cutawayRoofMeshes.push(m);if(/exterior wall|rear wall|left wall/i.test(name))cutawayWallMeshes.push(m);return m;}
 function cylinder(name,diam,height,x,y,z,material,tess=20){const m=MeshBuilder.CreateCylinder(name,{diameter:diam,height,tessellation:tess},scene);m.position.set(x,y,z);m.material=material;return m;}
 function sphere(name,diam,x,y,z,material){const m=MeshBuilder.CreateSphere(name,{diameter:diam,segments:12},scene);m.position.set(x,y,z);m.material=material;return m;}
 
@@ -529,7 +530,28 @@ layerNav?.addEventListener("click",event=>{
 document.querySelectorAll("[data-layer-close]").forEach(button=>button.addEventListener("click",()=>setZoreLayer("office")));
 document.getElementById("layerZoomIn")?.addEventListener("click",()=>{camera.radius=Math.max(camera.lowerRadiusLimit,camera.radius-4);});
 document.getElementById("layerZoomOut")?.addEventListener("click",()=>{camera.radius=Math.min(camera.upperRadiusLimit,camera.radius+4);});
-document.getElementById("layerCameraReset")?.addEventListener("click",()=>{camera.setTarget(new Vector3(0,0,0));camera.alpha=-Math.PI/2;camera.beta=1.08;camera.radius=112;});
+let cutawayEnabled=false,interiorMode=false;
+function setCutaway(enabled){
+ cutawayEnabled=enabled;
+ for(const mesh of cutawayRoofMeshes)mesh.setEnabled(!enabled);
+ for(const mesh of cutawayWallMeshes)mesh.setEnabled(!enabled);
+ const button=document.getElementById("layerCutawayToggle");
+ if(button){button.textContent=enabled?"Atap/Dinding: Terbuka":"✂ Cutaway";button.setAttribute("aria-pressed",String(enabled));}
+}
+function setInteriorMode(enabled){
+ interiorMode=enabled;
+ camera.setTarget(enabled?new Vector3(0,1.6,0):new Vector3(0,2,0));
+ camera.alpha=enabled?-Math.PI/2:-Math.PI/4;
+ camera.beta=enabled?1.12:1.02;
+ camera.radius=enabled?58:124;
+ const button=document.getElementById("layerInteriorToggle");
+ if(button){button.textContent=enabled?"↗ Eksterior":"👁 Interior";button.setAttribute("aria-pressed",String(enabled));}
+ if(enabled)setCutaway(true);
+}
+document.getElementById("layerCutawayToggle")?.addEventListener("click",()=>setCutaway(!cutawayEnabled));
+document.getElementById("layerInteriorToggle")?.addEventListener("click",()=>setInteriorMode(!interiorMode));
+document.getElementById("layerExteriorToggle")?.addEventListener("click",()=>{setInteriorMode(false);setCutaway(false);});
+document.getElementById("layerCameraReset")?.addEventListener("click",()=>{setInteriorMode(false);setCutaway(false);camera.setTarget(new Vector3(0,0,0));camera.alpha=-Math.PI/2;camera.beta=1.08;camera.radius=112;});
 document.getElementById("layerDebugToggle")?.addEventListener("click",event=>{
  const enabled=document.body.classList.toggle("zore-debug-on");event.currentTarget.setAttribute("aria-pressed",String(enabled));
  event.currentTarget.textContent=enabled?"Debug: ON":"Debug";
