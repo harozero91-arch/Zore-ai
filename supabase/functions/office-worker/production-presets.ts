@@ -1,6 +1,6 @@
 /**
  * ZORE production presets.
- * Cinematic is the default technical target for Blender 3D tasks.
+ * Cinematic Blender settings apply only when a task explicitly sets blender_required=true.
  * ZORE workers generate source/configuration only; rendering stays external.
  */
 export const ZORE_CINEMATIC_PRESET = Object.freeze({
@@ -25,12 +25,12 @@ export const ZORE_CINEMATIC_PRESET = Object.freeze({
 
 export function isBlender3DProduction(task: { title?: string; instructions?: string }) {
   const text = String(task.title ?? "") + " " + String(task.instructions ?? "");
-  return /\b3d\b|blender|model(?:ing)?\s+3d|scene\s+3d|animasi\s+3d|3d\s+animation|render\s+3d/i.test(text);
+  return /blender_required\s*[:=]\s*true/i.test(text);
 }
 
 export function cinematicPresetInstruction(task: { title?: string; instructions?: string }) {
   if (!isBlender3DProduction(task)) return "";
-  return "\n\nZORE CINEMATIC PRODUCTION PRESET — DEFAULT WAJIB UNTUK TUGAS 3D/BLENDER\n" +
+  return "\n\nZORE CINEMATIC PRODUCTION PRESET — OPT-IN ONLY WHEN blender_required=true\n" +
     "Gunakan konfigurasi terpusat berikut sebagai target source proyek:\n" +
     JSON.stringify(ZORE_CINEMATIC_PRESET, null, 2) +
     "\n\nAturan implementasi:\n" +
