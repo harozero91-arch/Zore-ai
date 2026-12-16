@@ -37,7 +37,7 @@ function mat(name,color,rough=.7,metal=0){
 }
 const marble=mat("ivory marble","#ddd4c4",.32,.08),wood=mat("mahogany","#4b2c20",.43,.08),gold=mat("champagne gold","#c7a56a",.28,.72),wall=mat("warm plaster","#b7a58d",.88),green=mat("emerald upholstery","#1f5b48",.76),dark=mat("dark details","#211b18",.55),skin=mat("skin","#c58d68",.8),suit=mat("navy suit","#263544",.78),glass=mat("glass","#81949a",.2,.2);
 const cutawayRoofMeshes=[],cutawayWallMeshes=[];
-function box(name,w,h,d,x,y,z,material,opts={}){const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d,...opts},scene);m.position.set(x,y,z);m.material=material;if(/roof|canopy|ceiling/i.test(name))cutawayRoofMeshes.push(m);if(/exterior wall|rear wall|left wall/i.test(name))cutawayWallMeshes.push(m);return m;}
+function box(name,w,h,d,x,y,z,material,opts={}){const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d,...opts},scene);m.position.set(x,y,z);m.material=material;if(/roof|canopy|ceiling/i.test(name))cutawayRoofMeshes.push(m);if(/exterior wall|rear .*wall|left .*wall/i.test(name))cutawayWallMeshes.push(m);return m;}
 function cylinder(name,diam,height,x,y,z,material,tess=20){const m=MeshBuilder.CreateCylinder(name,{diameter:diam,height,tessellation:tess},scene);m.position.set(x,y,z);m.material=material;return m;}
 function sphere(name,diam,x,y,z,material){const m=MeshBuilder.CreateSphere(name,{diameter:diam,segments:12},scene);m.position.set(x,y,z);m.material=material;return m;}
 
