@@ -407,6 +407,49 @@ body.zore-debug-on #viewport .stats{display:block}
   #gameHud .ai-workforce-section{padding:14px}
 }
 
+
+/* Final mobile workspace repair: full-height panel above the fixed navigation */
+@media (max-width:760px){
+  #gameHud{position:fixed;inset:0;z-index:110;pointer-events:none}
+  #gameHud .game-hud-panel{
+    position:fixed!important;
+    top:calc(env(safe-area-inset-top,0px) + 8px)!important;
+    right:8px!important;
+    bottom:calc(118px + env(safe-area-inset-bottom,0px))!important;
+    left:8px!important;
+    width:auto!important;
+    height:auto!important;
+    min-height:0!important;
+    max-height:none!important;
+    margin:0!important;
+    transform:none!important;
+    display:none;
+    flex-direction:column;
+    overflow:hidden!important;
+    border-radius:17px;
+    background:#071321f7;
+  }
+  #gameHud .game-hud-panel.open{display:flex!important}
+  #gameHud .game-hud-header,
+  #gameHud .game-hud-tabs{flex:0 0 auto;min-width:0}
+  #gameHud .game-hud-view:not([hidden]){
+    display:block!important;
+    flex:1 1 auto!important;
+    min-height:0!important;
+    height:auto!important;
+    max-height:none!important;
+    overflow-x:hidden!important;
+    overflow-y:auto!important;
+    overscroll-behavior:contain;
+    -webkit-overflow-scrolling:touch;
+  }
+  #gameHud .game-overview,
+  #gameHud .game-task-list,
+  #gameHud .ai-workforce-wrap{min-height:0;overflow:visible}
+  #layerNav{z-index:120}
+  #viewport{margin-bottom:118px}
+}
+
 </style>
 </head>
 <body><div id="app">
