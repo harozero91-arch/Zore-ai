@@ -25,10 +25,10 @@ const scene=new Scene(engine);
 scene.clearColor=new Color4(0,0,0,0);
 scene.ambientColor=new Color3(.22,.20,.17);
 const camera=new ArcRotateCamera("zoreCamera",-Math.PI/4,1.02,35,new Vector3(0,2,0),scene);
-camera.lowerRadiusLimit=22;camera.upperRadiusLimit=48;
+camera.lowerRadiusLimit=22;camera.upperRadiusLimit=180;
 camera.lowerBetaLimit=.72;camera.upperBetaLimit=1.38;
 camera.lowerAlphaLimit=-Math.PI*.82;camera.upperAlphaLimit=Math.PI*.32;
-camera.panningSensibility=95;camera.wheelPrecision=45;camera.pinchPrecision=90;
+camera.panningSensibility=95;camera.wheelPrecision=45;camera.pinchPrecision=90;camera.radius=112;camera.setTarget(new Vector3(0,0,0));
 camera.attachControl(canvas,true);
 const hemi=new HemisphericLight("softAmbient",new Vector3(0,1,0),scene);hemi.intensity=1.05;hemi.groundColor=new Color3(.30,.25,.20);
 const sun=new DirectionalLight("warmKey",new Vector3(-.45,-1,.35),scene);sun.position=new Vector3(-12,20,-8);sun.intensity=mobile?1.0:1.2;
@@ -39,6 +39,58 @@ const marble=mat("ivory marble","#ddd4c4",.32,.08),wood=mat("mahogany","#4b2c20"
 function box(name,w,h,d,x,y,z,material,opts={}){const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d,...opts},scene);m.position.set(x,y,z);m.material=material;return m;}
 function cylinder(name,diam,height,x,y,z,material,tess=20){const m=MeshBuilder.CreateCylinder(name,{diameter:diam,height,tessellation:tess},scene);m.position.set(x,y,z);m.material=material;return m;}
 function sphere(name,diam,x,y,z,material){const m=MeshBuilder.CreateSphere(name,{diameter:diam,segments:12},scene);m.position.set(x,y,z);m.material=material;return m;}
+
+/* ZORE CORPORATE CAMPUS — six navigable zones around the preserved executive office. */
+const campusMat=mat("campus paving","#8e9a91",.92),roadMat=mat("campus roads","#35424a",.95),lawnMat=mat("campus lawn","#496b50",.98),windowMat=mat("campus blue glass","#397a88",.22,.28),trimMat=mat("campus cyan trim","#38c8d4",.3,.55);
+box("campus foundation",148,.5,116,0,-.62,0,campusMat);
+box("campus central plaza",24,.12,20,0,-.30,0,marble);
+function campusRoad(name,w,d,x,z){box(name,w,.08,d,x,-.30,z,roadMat);}
+campusRoad("north campus avenue",5,40,0,-34);
+campusRoad("south campus avenue",5,40,0,34);
+campusRoad("west campus avenue",40,5,-42,0);
+campusRoad("east campus avenue",40,5,42,0);
+campusRoad("northwest connector",38,4,-23,-20);
+campusRoad("northeast connector",38,4,23,-20);
+campusRoad("southwest connector",38,4,-23,20);
+campusRoad("southeast connector",38,4,23,20);
+function campusBuilding(name,x,z,baseColor){
+ const base=mat(name+" facade",baseColor,.78,.08);
+ box(name+" foundation",19,.5,15,x,-.12,z,base);
+ box(name+" rear wall",19,8,.5,x,4,z-7.25,base);
+ box(name+" left wall",.5,8,15,x-9.25,4,z,base);
+ box(name+" right wall",.5,8,15,x+9.25,4,z,base);
+ box(name+" front lower wall",19,2.4,.5,x,1.2,z+7.25,base);
+ box(name+" front upper wall",19,1.4,.5,x,7.3,z+7.25,base);
+ box(name+" roof",20,.65,16,x,8.15,z,wood);
+ box(name+" roof trim",20.2,.12,16.2,x,8.48,z,trimMat);
+ for(const wx of [-6,-2,2,6]){
+  box(name+" front window",2.4,3.2,.12,x+wx,4.15,z+7.52,windowMat);
+  box(name+" window divider",.08,3.3,.15,x+wx,4.15,z+7.61,gold);
+ }
+ box(name+" entrance",2.4,3.2,.18,x,1.6,z+7.62,dark);
+ box(name+" entrance glass",1.9,2.7,.06,x,1.55,z+7.73,windowMat);
+ box(name+" cyan sign",7,.65,.3,x,6.25,z+7.62,trimMat);
+ box(name+" sign inset",6.5,.42,.08,x,6.25,z+7.80,dark);
+ cylinder(name+" beacon",.65,.5,x,8.95,z,gold,16);
+}
+const campusZones={
+ executive:{label:"Direksi",target:new Vector3(0,1,0),radius:30},
+ creative:{label:"Studio 2D",target:new Vector3(-42,3,-34),radius:30},
+ studio3d:{label:"Studio 3D",target:new Vector3(0,3,-42),radius:30},
+ engineering:{label:"Engineering",target:new Vector3(42,3,-34),radius:30},
+ research:{label:"Research & QA",target:new Vector3(-42,3,34),radius:30},
+ employee:{label:"Employee Hub",target:new Vector3(42,3,34),radius:30}
+};
+campusBuilding("2D CREATIVE STUDIO",-42,-34,"#746b83");
+campusBuilding("3D PRODUCTION STUDIO",0,-42,"#536e83");
+campusBuilding("ENGINEERING CENTER",42,-34,"#536e70");
+campusBuilding("RESEARCH AND QA",-42,34,"#7a735b");
+campusBuilding("EMPLOYEE HUB",42,34,"#527768");
+for(const [tx,tz] of [[-61,-48],[-61,48],[61,-48],[61,48],[-22,-51],[22,-51],[-22,51],[22,51]]){
+ cylinder("campus tree trunk",.55,3,tx,1.2,tz,wood,10);
+ sphere("campus tree canopy",4.2,tx,3.8,tz,lawnMat);
+}
+
 // Ruang utama dengan lantai marmer, dinding panel kayu, dan aksen metal.
 box("marble floor",30,.35,22,0,-.2,0,marble);
 box("rear wall",30,8,.45,0,3.8,-11,wall);
@@ -355,6 +407,24 @@ engine.runRenderLoop(render);
 
 
 /* SIX-LAYER NAVIGATION — keeps each workspace isolated while retaining the live 3D scene. */
+
+/* Campus navigation changes the 3D camera focus without replacing the existing workspaces. */
+document.querySelectorAll("[data-campus-zone]").forEach(button=>{
+ button.addEventListener("click",()=>{
+  const zone=campusZones[button.dataset.campusZone];if(!zone)return;
+  document.querySelectorAll("[data-campus-zone]").forEach(item=>item.classList.toggle("active",item===button));
+  camera.setTarget(zone.target.clone());camera.radius=zone.radius;
+  camera.alpha=-Math.PI/2;camera.beta=1.08;
+  const hint=document.querySelector("#viewport .hint");
+  if(hint)hint.textContent="Zona: "+zone.label+" · Geser untuk memutar · cubit untuk zoom";
+ });
+});
+document.getElementById("layerCameraReset")?.addEventListener("click",()=>{
+ camera.setTarget(new Vector3(0,0,0));camera.alpha=-Math.PI/2;camera.beta=1.08;camera.radius=112;
+ document.querySelectorAll("[data-campus-zone]").forEach(item=>item.classList.toggle("active",item.dataset.campusZone==="executive"));
+ const hint=document.querySelector("#viewport .hint");if(hint)hint.textContent="Kampus ZORE AI · 6 zona kerja · Geser untuk memutar · cubit untuk zoom";
+});
+
 const layerNav=document.getElementById("layerNav");
 const communicationLayer=document.getElementById("communicationLayer");
 const backendLayer=document.getElementById("backendLayer");
