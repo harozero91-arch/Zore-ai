@@ -28,7 +28,7 @@ const camera=new ArcRotateCamera("zoreCamera",-Math.PI/4,1.02,35,new Vector3(0,2
 camera.lowerRadiusLimit=22;camera.upperRadiusLimit=180;
 camera.lowerBetaLimit=.72;camera.upperBetaLimit=1.38;
 camera.lowerAlphaLimit=-Math.PI*.82;camera.upperAlphaLimit=Math.PI*.32;
-camera.panningSensibility=95;camera.wheelPrecision=45;camera.pinchPrecision=90;camera.radius=112;camera.setTarget(new Vector3(0,0,0));
+camera.panningSensibility=95;camera.wheelPrecision=45;camera.pinchPrecision=90;camera.radius=124;camera.setTarget(new Vector3(0,0,0));
 camera.attachControl(canvas,true);
 const hemi=new HemisphericLight("softAmbient",new Vector3(0,1,0),scene);hemi.intensity=1.05;hemi.groundColor=new Color3(.30,.25,.20);
 const sun=new DirectionalLight("warmKey",new Vector3(-.45,-1,.35),scene);sun.position=new Vector3(-12,20,-8);sun.intensity=mobile?1.0:1.2;
@@ -40,57 +40,63 @@ function box(name,w,h,d,x,y,z,material,opts={}){const m=MeshBuilder.CreateBox(na
 function cylinder(name,diam,height,x,y,z,material,tess=20){const m=MeshBuilder.CreateCylinder(name,{diameter:diam,height,tessellation:tess},scene);m.position.set(x,y,z);m.material=material;return m;}
 function sphere(name,diam,x,y,z,material){const m=MeshBuilder.CreateSphere(name,{diameter:diam,segments:12},scene);m.position.set(x,y,z);m.material=material;return m;}
 
-/* ZORE CORPORATE CAMPUS — six navigable zones around the preserved executive office. */
-const campusMat=mat("campus paving","#8e9a91",.92),roadMat=mat("campus roads","#35424a",.95),lawnMat=mat("campus lawn","#496b50",.98),windowMat=mat("campus blue glass","#397a88",.22,.28),trimMat=mat("campus cyan trim","#38c8d4",.3,.55);
-box("campus foundation",148,.5,116,0,-.62,0,campusMat);
-box("campus central plaza",24,.12,20,0,-.30,0,marble);
-function campusRoad(name,w,d,x,z){box(name,w,.08,d,x,-.30,z,roadMat);}
-campusRoad("north campus avenue",5,40,0,-34);
-campusRoad("south campus avenue",5,40,0,34);
-campusRoad("west campus avenue",40,5,-42,0);
-campusRoad("east campus avenue",40,5,42,0);
-campusRoad("northwest connector",38,4,-23,-20);
-campusRoad("northeast connector",38,4,23,-20);
-campusRoad("southwest connector",38,4,-23,20);
-campusRoad("southeast connector",38,4,23,20);
-function campusBuilding(name,x,z,baseColor){
- const base=mat(name+" facade",baseColor,.78,.08);
- box(name+" foundation",19,.5,15,x,-.12,z,base);
- box(name+" rear wall",19,8,.5,x,4,z-7.25,base);
- box(name+" left wall",.5,8,15,x-9.25,4,z,base);
- box(name+" right wall",.5,8,15,x+9.25,4,z,base);
- box(name+" front lower wall",19,2.4,.5,x,1.2,z+7.25,base);
- box(name+" front upper wall",19,1.4,.5,x,7.3,z+7.25,base);
- box(name+" roof",20,.65,16,x,8.15,z,wood);
- box(name+" roof trim",20.2,.12,16.2,x,8.48,z,trimMat);
- for(const wx of [-6,-2,2,6]){
-  box(name+" front window",2.4,3.2,.12,x+wx,4.15,z+7.52,windowMat);
-  box(name+" window divider",.08,3.3,.15,x+wx,4.15,z+7.61,gold);
+/* ZORE AI INTEGRATED CORPORATE HQ — one continuous building, six connected work zones. */
+const campusMat=mat("integrated HQ ground","#c6d0c9",.92),roadMat=mat("HQ approach paving","#35424a",.95),lawnMat=mat("HQ landscape","#496b50",.98),windowMat=mat("HQ blue glass","#397a88",.22,.28),trimMat=mat("HQ cyan trim","#38c8d4",.3,.55);
+const hqFacade=mat("HQ unified facade","#526776",.72,.12),hqLight=mat("HQ light facade","#9aabb0",.7,.08),hqRoof=mat("HQ graphite roof","#263b4a",.48,.25);
+box("single integrated HQ foundation",112,.55,84,0,-.62,0,campusMat);
+box("continuous HQ main floor",108,.16,80,0,-.27,0,marble);
+/* Continuous outer perimeter: no detached satellite buildings. */
+box("HQ north exterior wall",108,9,.8,0,4.25,-39.6,hqFacade);
+box("HQ south exterior wall",108,9,.8,0,4.25,39.6,hqFacade);
+box("HQ west exterior wall",.8,9,80,-53.6,4.25,0,hqFacade);
+box("HQ east exterior wall",.8,9,80,53.6,4.25,0,hqFacade);
+/* Four connected department wings share the same foundation and enclosed corridors. */
+function hqWing(name,x,z,w,d,accent){
+ const wingMat=mat(name+" architectural panel",accent,.68,.12);
+ box(name+" wing volume",w,7,d,x,3.5,z,wingMat);
+ box(name+" wing roof",w+1,.5,d+1,x,7.25,z,hqRoof);
+ box(name+" roof cyan line",w+1.1,.12,.22,x,7.57,z+d/2-.4,trimMat);
+ for(let wx=x-w/2+3;wx<x+w/2-1;wx+=5){
+  box(name+" ribbon window",2.8,2.4,.14,wx,4.15,z+d/2+.08,windowMat);
+  box(name+" window mullion",.08,2.5,.16,wx,4.15,z+d/2+.17,gold);
  }
- box(name+" entrance",2.4,3.2,.18,x,1.6,z+7.62,dark);
- box(name+" entrance glass",1.9,2.7,.06,x,1.55,z+7.73,windowMat);
- box(name+" cyan sign",7,.65,.3,x,6.25,z+7.62,trimMat);
- box(name+" sign inset",6.5,.42,.08,x,6.25,z+7.80,dark);
- cylinder(name+" beacon",.65,.5,x,8.95,z,gold,16);
+ box(name+" entry portal",4,3.5,.3,x,1.8,z+d/2+.22,dark);
+ box(name+" entry glass",3.2,3,.08,x,1.8,z+d/2+.4,windowMat);
+ box(name+" illuminated fascia",w*.55,.5,.22,x,6.25,z+d/2+.25,trimMat);
+}
+/* The wing volumes physically meet the central HQ hub and corridor spine. */
+hqWing("2D CREATIVE WING",-34,-23,36,30,"#596d80");
+hqWing("3D PRODUCTION WING",34,-23,36,30,"#526f7d");
+hqWing("ENGINEERING WING",34,23,36,30,"#536f70");
+hqWing("RESEARCH QA WING",-34,23,36,30,"#77765f");
+/* Enclosed links make the whole floorplan one connected building. */
+box("north enclosed corridor",18,5.8,18,0,-3,-28,hqLight);
+box("south enclosed corridor",18,5.8,18,0,-3,28,hqLight);
+box("west enclosed corridor",18,5.8,18,-43,-3,0,hqLight);
+box("east enclosed corridor",18,5.8,18,43,-3,0,hqLight);
+box("central executive hub roof frame",34,.45,26,0,8.1,0,hqRoof);
+box("executive hub cyan roof rim",34.5,.14,26.5,0,8.4,0,trimMat);
+/* Glass atrium opening above the existing executive office preserves its visibility. */
+box("atrium north glass canopy",30,.12,3,0,8.0,-13,windowMat);
+box("atrium south glass canopy",30,.12,3,0,8.0,13,windowMat);
+box("atrium east glass canopy",3,.12,22,16,8.0,0,windowMat);
+box("atrium west glass canopy",3,.12,22,-16,8.0,0,windowMat);
+for(let x=-46;x<=46;x+=8){
+ box("HQ facade window band north",3,2,.12,x,4.2,-40.05,windowMat);
+ box("HQ facade window band south",3,2,.12,x,4.2,40.05,windowMat);
+}
+for(const [tx,tz] of [[-61,-43],[-61,43],[61,-43],[61,43],[-25,-48],[25,-48],[-25,48],[25,48]]){
+ cylinder("HQ landscape tree trunk",.55,3,tx,1.2,tz,wood,10);
+ sphere("HQ landscape canopy",4.2,tx,3.8,tz,lawnMat);
 }
 const campusZones={
- executive:{label:"Direksi",target:new Vector3(0,1,0),radius:30},
- creative:{label:"Studio 2D",target:new Vector3(-42,3,-34),radius:30},
- studio3d:{label:"Studio 3D",target:new Vector3(0,3,-42),radius:30},
- engineering:{label:"Engineering",target:new Vector3(42,3,-34),radius:30},
- research:{label:"Research & QA",target:new Vector3(-42,3,34),radius:30},
- employee:{label:"Employee Hub",target:new Vector3(42,3,34),radius:30}
+ executive:{label:"Direksi",target:new Vector3(0,2,0),radius:27},
+ creative:{label:"Studio 2D",target:new Vector3(-34,3,-23),radius:25},
+ studio3d:{label:"Studio 3D",target:new Vector3(34,3,-23),radius:25},
+ engineering:{label:"Engineering",target:new Vector3(34,3,23),radius:25},
+ research:{label:"Research & QA",target:new Vector3(-34,3,23),radius:25},
+ employee:{label:"Employee Hub",target:new Vector3(0,2,0),radius:27}
 };
-campusBuilding("2D CREATIVE STUDIO",-42,-34,"#746b83");
-campusBuilding("3D PRODUCTION STUDIO",0,-42,"#536e83");
-campusBuilding("ENGINEERING CENTER",42,-34,"#536e70");
-campusBuilding("RESEARCH AND QA",-42,34,"#7a735b");
-campusBuilding("EMPLOYEE HUB",42,34,"#527768");
-for(const [tx,tz] of [[-61,-48],[-61,48],[61,-48],[61,48],[-22,-51],[22,-51],[-22,51],[22,51]]){
- cylinder("campus tree trunk",.55,3,tx,1.2,tz,wood,10);
- sphere("campus tree canopy",4.2,tx,3.8,tz,lawnMat);
-}
-
 // Ruang utama dengan lantai marmer, dinding panel kayu, dan aksen metal.
 box("marble floor",30,.35,22,0,-.2,0,marble);
 box("rear wall",30,8,.45,0,3.8,-11,wall);
