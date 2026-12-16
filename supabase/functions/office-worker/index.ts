@@ -21,7 +21,7 @@ type Task = {
 
 // Identify Fajar's research/ideation work by employee + task semantics, never by stage_order.
 function buildMayaHouseModelFallback() {
- const py = String.raw\`"""ZORE procedural house model. Run with Blender 3.6+; no render is performed."""
+ const py = String.raw`"""ZORE procedural house model. Run with Blender 3.6+; no render is performed."""
 import bpy, json, math
 from pathlib import Path
 from mathutils import Vector
@@ -140,7 +140,7 @@ def main():
 
 if __name__=="__main__":
     main()
-\`;
+`;
  const cfg={schema_version:"zore.house-model.production.v1",project:{name:"ZORE Contemporary Family House",units:"METRIC",blender_minimum:"3.6"},
  scene_settings:{site_width:18,site_depth:16,render:{resolution_x:1920,resolution_y:1080,resolution_percentage:100,fps:24,engine:"BLENDER_EEVEE_NEXT",color_management:"AgX"},camera:{type:"PERSPECTIVE",lens_mm:48},lighting:{key:"area",fill:"area",ambient_occlusion:true}},
  asset_specifications:{house_width:10,house_depth:8,wall_height:3.2,wall_thickness:0.2,roof_rise:1.1,style:"contemporary single-storey family house",units:"meters",openings:{door:{width:0.92,height:2.1},windows:{front:2,side:2}},topology:"named architectural meshes, bevel and weighted normals",uv:"Smart UV Project"},
