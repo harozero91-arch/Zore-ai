@@ -6,50 +6,67 @@ const db = createClient(url, serviceKey, { auth: { persistSession: false } });
 const corsHeaders = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, apikey, content-type, x-client-info", "access-control-allow-methods": "POST, OPTIONS", "content-type": "application/json", "cache-control": "no-store" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: corsHeaders });
 const clamp = (s: unknown, n = 12000) => String(s ?? "").slice(0, n);
-async function askHermes(ownerId: string, taskId: string, system: string, prompt: string) {
+const retryableStatus = (status:number) => [408,429,500,502,503,504].includes(status);
+const wait = (ms:number) => new Promise(resolve=>setTimeout(resolve,ms));
+async function askHermes(ownerId:string,taskId:string,system:string,prompt:string,trace:any[]=[]){
   const geminiKey=Deno.env.get("GEMINI_API_KEY")||"";
+  let lastError="Gemini dan Hermes Gateway tidak mengembalikan jawaban.";
   if(geminiKey){
-    try{
-      const primary=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{
-        method:"POST",headers:{"content-type":"application/json","x-goog-api-key":geminiKey},
-        body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],
-          generationConfig:{temperature:0.2,maxOutputTokens:3500,responseMimeType:"application/json"}}),
-        signal:AbortSignal.timeout(25000)
-      });
-      const primaryBody=await primary.json().catch(()=>({}));
-      const primaryText=primaryBody?.candidates?.[0]?.content?.parts?.map((part:any)=>part.text||"").join("")||"";
-      if(primary.ok&&primaryText.trim()) return primaryText;
-      console.warn("Self-Repair Gemini primary unavailable; falling back to Hermes Gateway:",primary.status,clamp(primaryBody?.error?.message||"",300));
-    }catch(error){console.warn("Self-Repair Gemini primary request failed; falling back to Hermes Gateway:",error);}
-  }
-  const token = Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b => b.toString(16).padStart(2, "0")).join("");
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-  const hash = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
-  const { error } = await db.from("hermes_task_tokens").insert({ token_hash: hash, owner_id: ownerId, task_id: taskId, expires_at: new Date(Date.now()+5*60_000).toISOString(), max_requests: 1 });
-  if (error) throw error;
-  try {
-    let lastError="Hermes/Gemini tidak mengembalikan analisis.";
     for(let attempt=0;attempt<2;attempt++){
-      const response = await fetch(url + "/functions/v1/hermes-gateway", {
-        method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + token },
-        body: JSON.stringify({ model: "gemini-3.8-flash", messages: [{role:"system",content:system},{role:"user",content:prompt}], temperature:0.2, max_tokens:3500 }),
-        signal: AbortSignal.timeout(35000)
-      });
-      const body = await response.json().catch(()=>({}));
-      if(response.ok){
-        const text=body?.choices?.[0]?.message?.content;
-        if(typeof text==="string"&&text.trim()) return text;
-        lastError="AI tidak mengembalikan analisis.";
-      }else{
-        lastError="Hermes/Gemini HTTP "+response.status+": "+clamp(body?.error?.message||"gagal",500);
-        if(attempt===0&&[408,429,500,502,503,504].includes(response.status)){await new Promise(resolve=>setTimeout(resolve,1200));continue;}
-        throw new Error(lastError);
-      }
+      const started=Date.now();let status=0;
+      try{
+        const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{
+          method:"POST",headers:{"content-type":"application/json","x-goog-api-key":geminiKey},
+          body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],
+            generationConfig:{temperature:0.2,maxOutputTokens:3500,responseMimeType:"application/json"}}),
+          signal:AbortSignal.timeout(25000)
+        });
+        status=response.status;
+        const body=await response.json().catch(()=>({}));
+        const text=body?.candidates?.[0]?.content?.parts?.map((part:any)=>part.text||"").join("")||"";
+        if(response.ok&&text.trim()){
+          trace.push({provider:"gemini",model:"gemini-3.8-flash",attempt:attempt+1,http_status:status,duration_ms:Date.now()-started,outcome:"success"});
+          return text;
+        }
+        lastError="Gemini HTTP "+status+": "+clamp(body?.error?.message||"respons kosong",500);
+      }catch(error){lastError=error instanceof Error?error.message:String(error);}
+      trace.push({provider:"gemini",model:"gemini-3.8-flash",attempt:attempt+1,http_status:status||null,duration_ms:Date.now()-started,outcome:"failed",error:clamp(lastError,500)});
+      if(status&&!retryableStatus(status)) break;
+      if(attempt<1) await wait(700*Math.pow(2,attempt));
     }
-    throw new Error(lastError);
-  } finally {
-    await db.from("hermes_task_tokens").update({revoked_at:new Date().toISOString()}).eq("token_hash",hash);
+  }else trace.push({provider:"gemini",model:"gemini-3.8-flash",outcome:"skipped",error:"GEMINI_API_KEY tidak tersedia"});
+  // Mint a fresh one-request token on every retry; never reuse a consumed task token.
+  for(let attempt=0;attempt<2;attempt++){
+    const token=Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b=>b.toString(16).padStart(2,"0")).join("");
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+    const hash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
+    const {error:grantError}=await db.from("hermes_task_tokens").insert({
+      token_hash:hash,owner_id:ownerId,task_id:taskId,
+      expires_at:new Date(Date.now()+5*60_000).toISOString(),max_requests:1
+    });
+    if(grantError) throw new Error("Tidak dapat membuat token tugas Hermes: "+grantError.message);
+    const started=Date.now();let status=0;
+    try{
+      const response=await fetch(url+"/functions/v1/hermes-gateway",{
+        method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},
+        body:JSON.stringify({model:"gemini-3.8-flash",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.2,max_tokens:3500}),
+        signal:AbortSignal.timeout(40000)
+      });
+      status=response.status;
+      const body=await response.json().catch(()=>({}));
+      const content=body?.choices?.[0]?.message?.content;
+      if(response.ok&&typeof content==="string"&&content.trim()){
+        trace.push({provider:"hermes-gateway",model:String(body?.model||"gemini-3.8-flash"),attempt:attempt+1,http_status:status,duration_ms:Date.now()-started,outcome:"success"});
+        return content;
+      }
+      lastError="Hermes Gateway HTTP "+status+": "+clamp(body?.error?.message||"respons kosong",500);
+    }catch(error){lastError=error instanceof Error?error.message:String(error);}
+    finally{await db.from("hermes_task_tokens").update({revoked_at:new Date().toISOString()}).eq("token_hash",hash);}
+    trace.push({provider:"hermes-gateway",model:"gemini-3.8-flash",attempt:attempt+1,http_status:status||null,duration_ms:Date.now()-started,outcome:"failed",error:clamp(lastError,500)});
+    if(status&&!retryableStatus(status)) break;
+    if(attempt<1) await wait(900*Math.pow(2,attempt));
   }
+  throw new Error("Gemini primary dan Hermes Gateway fallback gagal setelah retry terbatas: "+lastError);
 }
 function parseJson(raw: string) {
   try { return JSON.parse(raw); } catch {}
@@ -57,8 +74,9 @@ function parseJson(raw: string) {
   if(start>=0 && end>start) return JSON.parse(raw.slice(start,end+1));
   throw new Error("Respons AI bukan JSON yang dapat divalidasi.");
 }
-let activeRunId: string | null = null;
 Deno.serve(async (req: Request) => {
+  let activeRunId:string|null=null;
+  const providerTrace:any[]=[];
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({error:"method_not_allowed"},405);
   try {
@@ -77,8 +95,8 @@ Deno.serve(async (req: Request) => {
       .eq("id",taskId).eq("owner_id",user.id).maybeSingle();
     if(taskError || !task) return json({error:"Tugas tidak ditemukan atau bukan milik akun ini."},404);
     const {data:previousRuns,error:previousRunError}=await db.from("office_task_repair_runs")
-      .select("id,status,target_version,updated_at,diagnosis,root_cause,blocked_reason")
-      .eq("owner_id",user.id).eq("task_id",taskId).order("created_at",{ascending:false}).limit(1);
+      .select("id,status,source_version,target_version,attempt,max_attempts,updated_at,diagnosis,root_cause,blocked_reason")
+      .eq("owner_id",user.id).eq("task_id",taskId).order("created_at",{ascending:false}).limit(10);
     if(previousRunError) throw previousRunError;
     const previousRun=previousRuns?.[0]||null;
     const activeStatuses=["analyzing","repairing","waiting_division","testing","auditing"];
@@ -101,11 +119,24 @@ Deno.serve(async (req: Request) => {
     if(task.status!=="failed") return json({error:"Self-Repair hanya dapat dimulai untuk tahap berstatus gagal.",status:task.status},409);
 
     const sourceVersion=Number(task.version||1), targetVersion=sourceVersion+1;
+    const sameVersionRuns=(previousRuns||[]).filter((item:any)=>Number(item.source_version)===sourceVersion);
+    const usedAttempts=sameVersionRuns.reduce((sum:number,item:any)=>sum+Math.max(1,Number(item.attempt||0)),0);
+    if(usedAttempts>=3){
+      const reason="Batas maksimal tiga percobaan Self-Repair untuk versi "+sourceVersion+" telah tercapai. Perlu keputusan CEO sebelum percobaan baru.";
+      await db.from("office_reports").insert({owner_id:user.id,task_id:taskId,employee_idx:task.employee_idx,kind:"issue",body:reason});
+      return json({ok:true,needs_ceo:true,status:"failed_ceo",source_version:sourceVersion,attempts_used:usedAttempts,message:reason},200);
+    }
     const {data:run,error:runError}=await db.from("office_task_repair_runs").insert({
       owner_id:user.id,task_id:taskId,requested_by:user.id,source_version:sourceVersion,target_version:targetVersion,
-      status:"analyzing",max_attempts:3,evidence:[{type:"task",id:taskId,version:sourceVersion}]
+      status:"analyzing",attempt:0,max_attempts:3,evidence:[{type:"task",id:taskId,version:sourceVersion}]
     }).select("*").single();
-    if(runError) throw runError;
+    if(runError){
+      if(runError.code==="23505"){
+        const {data:active}=await db.from("office_task_repair_runs").select("id,status,target_version,diagnosis,root_cause").eq("owner_id",user.id).eq("task_id",taskId).in("status",["analyzing","repairing","waiting_division","testing","auditing"]).maybeSingle();
+        if(active) return json({ok:true,already_running:true,run_id:active.id,status:active.status,target_version:active.target_version,message:"Permintaan duplikat digabungkan dengan Self-Repair yang sedang aktif."});
+      }
+      throw runError;
+    }
     activeRunId = run.id;
 
     const failRun=async(reason:string)=>{
@@ -127,9 +158,11 @@ Deno.serve(async (req: Request) => {
     const queryError=[resultError,reportError,buildError,artifactError,activityError,employeeError,staffError,staffProfilesError].find(Boolean);
     if(queryError) throw queryError;
     const sourceEvidence:string[]=[];
+    const sourceDownloadFailures:string[]=[];
     for(const a of (artifacts||[]).filter((x:any)=>Number(x.version)===sourceVersion && /^(text\/|application\/json|application\/xml|image\/svg\+xml)/.test(String(x.content_type||"")) && Number(x.size_bytes||0)<=60000).slice(0,8)){
       const {data:blob,error}=await db.storage.from("zore-work-results").download(a.storage_path);
       if(!error && blob) sourceEvidence.push("FILE "+a.relative_path+"\n"+clamp(await blob.text(),10000));
+      else sourceDownloadFailures.push(String(a.relative_path)+": "+String(error?.message||"blob kosong"));
     }
     const latest=(results||[])[0]||null;
     const profileByIdx=new Map((staffProfiles||[]).map((p:any)=>[Number(p.employee_idx),p]));
@@ -142,10 +175,11 @@ Deno.serve(async (req: Request) => {
       "VERSI GAGAL: "+sourceVersion,"ERROR TERAKHIR: "+clamp(task.last_error,2500),"CATATAN REVISI LAMA: "+clamp(task.revision_note,2000),
       "HASIL SEBELUMNYA: "+clamp(latest?.content,12000),"BUILD: "+JSON.stringify(builds||[]).slice(0,8000),
       "LAPORAN: "+JSON.stringify(reports||[]).slice(0,9000),"AKTIVITAS: "+JSON.stringify(activity||[]).slice(0,5000),
-      "MANIFEST FILE: "+JSON.stringify(artifacts||[]).slice(0,5000),sourceEvidence.join("\n\n")
+      "MANIFEST FILE: "+JSON.stringify(artifacts||[]).slice(0,5000),
+      "BUKTI PENYIMPANAN: results="+(results||[]).length+", artifacts="+(artifacts||[]).length+", source_files_read="+sourceEvidence.length+", source_download_failures="+JSON.stringify(sourceDownloadFailures),sourceEvidence.join("\n\n")
     ].join("\n\n");
-    const system="Kamu adalah analis akar masalah dan koordinator perbaikan ZORE AI. Gunakan hanya bukti yang diberikan. ATURAN DIAGNOSIS: bila last_error menyebut Gemini/Hermes Gateway HTTP 429/503, model high demand, timeout, atau provider unavailable, klasifikasikan sebagai kegagalan provider sementara dan rencanakan percobaan ulang melalui Gemini primary dengan Hermes Gateway fallback; jangan menyimpulkan file hilang hanya dari confidence rendah. Nyatakan file hilang hanya bila manifest/artefak membuktikan file tersebut tidak ada. Bedakan kegagalan infrastruktur, validasi source, dan kualitas deliverable. Jangan mengarang file, hasil tes, atau bukti. Jangan mengklaim menjalankan build/test. Jangan mengubah struktur organisasi atau data. Kembalikan JSON valid: {diagnosis,root_cause,repair_plan:[{step,owner_idx,reason,verification}],collaborator_idx,requires_ceo_approval,approval_reason,evidence_gaps}. collaborator_idx harus dipilih berdasarkan skill matrix yang disertakan, bukan acak; pilih satu reviewer yang kompetensinya paling relevan dan berbeda dari penanggung jawab. Untuk kode/backend/API/database/Edge Function/build/CI-CD/deployment pilih Naufal (11), kecuali ia penanggung jawab maka pilih Nadia (1) sebagai reviewer independen. Untuk QA visual/UI pilih Putri (7); modeling 3D pilih Maya (9); rigging/animasi 3D pilih Rizky (10); animasi 2D/creative coding pilih Dimas (6); storyboard pilih Sinta (3); desain karakter pilih Bima (4); environment pilih Laras (5); riset/referensi pilih Fajar (8); naskah/copywriting pilih Raka (2). Untuk gangguan provider sementara tanpa perubahan source, pilih Nadia (1). collaborator_idx harus salah satu idx roster aktif selain CEO dan penanggung jawab, atau null jika tidak ada reviewer relevan. Jika butuh rahasia/izin produksi/perubahan destruktif, set requires_ceo_approval=true.";
-    const diagnosis=parseJson(await askHermes(user.id,taskId,system,"Analisis riwayat tugas dan buat rencana self-repair yang aman. Pilih maksimal satu karyawan pembantu lintas divisi bila diperlukan.\n\n"+evidence));
+    const system="Kamu adalah analis akar masalah dan koordinator perbaikan ZORE AI. Gunakan hanya bukti yang diberikan. ATURAN DIAGNOSIS: bila last_error menyebut Gemini/Hermes Gateway HTTP 429/503, model high demand, timeout, atau provider unavailable, klasifikasikan sebagai kegagalan provider sementara dan rencanakan percobaan ulang melalui Gemini primary dengan Hermes Gateway fallback; jangan menyimpulkan file hilang hanya dari confidence rendah. Nyatakan file hilang hanya bila manifest/artefak membuktikan file tersebut tidak ada. Jika results=0 dan artifacts=0, nyatakan bahwa belum ada deliverable yang tersimpan; jangan menebak nama file yang hilang dan jangan membuat laporan audit palsu. Bedakan kegagalan infrastruktur, validasi source, dan kualitas deliverable. Jangan mengarang file, hasil tes, atau bukti. Jangan mengklaim menjalankan build/test. Jangan mengubah struktur organisasi atau data. Kembalikan JSON valid: {diagnosis,root_cause,repair_plan:[{step,owner_idx,reason,verification}],collaborator_idx,requires_ceo_approval,approval_reason,evidence_gaps}. collaborator_idx harus dipilih berdasarkan skill matrix yang disertakan, bukan acak; pilih satu reviewer yang kompetensinya paling relevan dan berbeda dari penanggung jawab. Untuk kode/backend/API/database/Edge Function/build/CI-CD/deployment pilih Naufal (11), kecuali ia penanggung jawab maka pilih Nadia (1) sebagai reviewer independen. Untuk QA visual/UI pilih Putri (7); modeling 3D pilih Maya (9); rigging/animasi 3D pilih Rizky (10); animasi 2D/creative coding pilih Dimas (6); storyboard pilih Sinta (3); desain karakter pilih Bima (4); environment pilih Laras (5); riset/referensi pilih Fajar (8); naskah/copywriting pilih Raka (2). Untuk gangguan provider sementara tanpa perubahan source, pilih Nadia (1). collaborator_idx harus salah satu idx roster aktif selain CEO dan penanggung jawab, atau null jika tidak ada reviewer relevan. Jika butuh rahasia/izin produksi/perubahan destruktif, set requires_ceo_approval=true.";
+    const diagnosis=parseJson(await askHermes(user.id,taskId,system,"Analisis riwayat tugas dan buat rencana self-repair yang aman. Pilih maksimal satu karyawan pembantu lintas divisi bila diperlukan.\n\n"+evidence,providerTrace));
     const issueText=[task.title,task.instructions,task.last_error,diagnosis.root_cause,diagnosis.diagnosis].join(" ").toLowerCase();
     let skillMatchedIdx:number|null=null;
     if(/429|503|provider|gateway|high demand|timeout|model unavailable/.test(issueText)) skillMatchedIdx=1;
@@ -174,7 +208,8 @@ Deno.serve(async (req: Request) => {
       await db.from("office_task_repair_runs").update({status:"waiting_division",diagnosis:clamp(diagnosis.diagnosis,3000),root_cause:clamp(diagnosis.root_cause,3000),repair_plan:diagnosis.repair_plan||[],collaborator_idx:collaboratorIdx,updated_at:new Date().toISOString()}).eq("id",run.id);
       const peerProfile:any=profileByIdx.get(collaboratorIdx)||{};
       const peerSystem="Kamu "+peer.name+", "+peer.role+". "+String(peerProfile.system_instructions||"")+" Bertindak sebagai peninjau lintas divisi ZORE berdasarkan skill upgrade aktif. Periksa bukti, kecocokan akar masalah, keamanan, risiko regresi, dan checklist verifikasi sesuai kompetensimu. Jangan mengarang hasil tes atau mengklaim mengubah source. Kembalikan JSON {review,risks,required_changes,verification_checks,files_to_inspect}.";
-      peerReview=await askHermes(user.id,taskId,peerSystem,"Tinjau rencana ini secara independen.\n"+JSON.stringify({task:task.title,diagnosis:diagnosis.diagnosis,root_cause:diagnosis.root_cause,repair_plan:diagnosis.repair_plan,evidence_gaps:diagnosis.evidence_gaps}));
+      try{peerReview=await askHermes(user.id,taskId,peerSystem,"Tinjau rencana ini secara independen.\n"+JSON.stringify({task:task.title,diagnosis:diagnosis.diagnosis,root_cause:diagnosis.root_cause,repair_plan:diagnosis.repair_plan,evidence_gaps:diagnosis.evidence_gaps}),providerTrace);}
+       catch(peerError){peerReview=JSON.stringify({status:"review_unavailable",error:clamp(peerError instanceof Error?peerError.message:peerError,500)});}
     }
     const planText=JSON.stringify({self_repair_run_id:run.id,source_version:sourceVersion,target_version:targetVersion,diagnosis:diagnosis.diagnosis,root_cause:diagnosis.root_cause,repair_plan:diagnosis.repair_plan,collaborator_idx:collaboratorIdx,peer_review:peerReview,evidence_gaps:diagnosis.evidence_gaps,mandatory:"Baca file sumber versi sebelumnya dan semua laporan/build error yang disertakan. Perbaiki hanya akar masalah. Simpan hasil sebagai versi baru. Jangan mengaku tes lulus jika belum ada log nyata. Setelah source diperbaiki, jalankan build/test yang tersedia. Jika bukti belum cukup, laporkan partial/blocked."});
     const {data:revisedTask,error:updateError}=await db.from("office_tasks").update({
@@ -185,7 +220,7 @@ Deno.serve(async (req: Request) => {
     if(!revisedTask) throw new Error("Tugas berubah saat Self-Repair berjalan. Muat ulang daftar tugas sebelum mencoba lagi.");
     const {error:runUpdateError}=await db.from("office_task_repair_runs").update({
       status:"repairing",diagnosis:clamp(diagnosis.diagnosis,3000),root_cause:clamp(diagnosis.root_cause,3000),
-      repair_plan:diagnosis.repair_plan||[],collaborator_idx:collaboratorIdx,evidence:[{type:"task",id:taskId,version:sourceVersion},{type:"reports",count:(reports||[]).length},{type:"results",count:(results||[]).length},{type:"artifacts",count:(artifacts||[]).length}],updated_at:new Date().toISOString()
+      repair_plan:diagnosis.repair_plan||[],collaborator_idx:collaboratorIdx,evidence:[{type:"task",id:taskId,version:sourceVersion},{type:"reports",count:(reports||[]).length},{type:"results",count:(results||[]).length},{type:"artifacts",count:(artifacts||[]).length},{type:"source_files_read",count:sourceEvidence.length},{type:"source_download_failures",items:sourceDownloadFailures}],test_report:{provider_trace:providerTrace,peer_review:peerReview?{status:peerReview.includes("review_unavailable")?"unavailable":"completed"}:null},updated_at:new Date().toISOString()
     }).eq("id",run.id);
     if(runUpdateError) throw runUpdateError;
     await db.from("office_reports").insert({owner_id:user.id,task_id:taskId,employee_idx:task.employee_idx,kind:"revision",body:"SELF-REPAIR DIMULAI · versi "+targetVersion+"\nDiagnosis: "+clamp(diagnosis.diagnosis,900)+"\nAkar masalah: "+clamp(diagnosis.root_cause,700)+"\nRencana: "+JSON.stringify(diagnosis.repair_plan||[]).slice(0,1800)+(peerReview?"\nTinjauan rekan: "+clamp(peerReview,1000):"")});
@@ -195,7 +230,7 @@ Deno.serve(async (req: Request) => {
   } catch(e) {
     console.error("office-self-repair",e);
     const reason=clamp(e instanceof Error?e.message:e,1200);
-    if(activeRunId) await db.from("office_task_repair_runs").update({status:"failed_ceo",blocked_reason:reason,updated_at:new Date().toISOString()}).eq("id",activeRunId);
+    if(activeRunId) await db.from("office_task_repair_runs").update({status:"failed_ceo",blocked_reason:reason,test_report:{provider_trace:providerTrace},updated_at:new Date().toISOString()}).eq("id",activeRunId);
     return json({error:reason,run_id:activeRunId},500);
   }
 });
