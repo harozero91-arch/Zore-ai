@@ -1,0 +1,163 @@
+import { createClient } from "npm:@supabase/supabase-js@2";
+
+const url = Deno.env.get("SUPABASE_URL")!;
+const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const db = createClient(url, serviceKey, { auth: { persistSession: false } });
+const corsHeaders = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, apikey, content-type, x-client-info", "access-control-allow-methods": "POST, OPTIONS", "content-type": "application/json", "cache-control": "no-store" };
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: corsHeaders });
+const clamp = (s: unknown, n = 12000) => String(s ?? "").slice(0, n);
+async function askHermes(ownerId: string, taskId: string, system: string, prompt: string) {
+  const token = Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b => b.toString(16).padStart(2, "0")).join("");
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const hash = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
+  const { error } = await db.from("hermes_task_tokens").insert({ token_hash: hash, owner_id: ownerId, task_id: taskId, expires_at: new Date(Date.now()+5*60_000).toISOString(), max_requests: 1 });
+  if (error) throw error;
+  try {
+    let lastError="Hermes/Gemini tidak mengembalikan analisis.";
+    for(let attempt=0;attempt<2;attempt++){
+      const response = await fetch(url + "/functions/v1/hermes-gateway", {
+        method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + token },
+        body: JSON.stringify({ model: "gemini-3.8-flash", messages: [{role:"system",content:system},{role:"user",content:prompt}], temperature:0.2, max_tokens:3500 }),
+        signal: AbortSignal.timeout(35000)
+      });
+      const body = await response.json().catch(()=>({}));
+      if(response.ok){
+        const text=body?.choices?.[0]?.message?.content;
+        if(typeof text==="string"&&text.trim()) return text;
+        lastError="AI tidak mengembalikan analisis.";
+      }else{
+        lastError="Hermes/Gemini HTTP "+response.status+": "+clamp(body?.error?.message||"gagal",500);
+        if(attempt===0&&[408,429,500,502,503,504].includes(response.status)){await new Promise(resolve=>setTimeout(resolve,1200));continue;}
+        throw new Error(lastError);
+      }
+    }
+    throw new Error(lastError);
+  } finally {
+    await db.from("hermes_task_tokens").update({revoked_at:new Date().toISOString()}).eq("token_hash",hash);
+  }
+}
+function parseJson(raw: string) {
+  try { return JSON.parse(raw); } catch {}
+  const start=raw.indexOf("{"), end=raw.lastIndexOf("}");
+  if(start>=0 && end>start) return JSON.parse(raw.slice(start,end+1));
+  throw new Error("Respons AI bukan JSON yang dapat divalidasi.");
+}
+let activeRunId: string | null = null;
+Deno.serve(async (req: Request) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({error:"method_not_allowed"},405);
+  try {
+    const auth = req.headers.get("authorization") || "";
+    const jwt = auth.replace(/^Bearer\s+/i,"").trim();
+    if (!jwt) return json({error:"unauthorized"},401);
+    const {data:userData,error:userError}=await db.auth.getUser(jwt);
+    const user=userData?.user;
+    if(userError || !user) return json({error:"unauthorized"},401);
+    const body=await req.json().catch(()=>({}));
+    const taskId=String(body.task_id||"");
+    if(!/^[0-9a-f-]{36}$/i.test(taskId)) return json({error:"task_id tidak valid"},400);
+
+    const {data:task,error:taskError}=await db.from("office_tasks")
+      .select("id,owner_id,employee_idx,title,instructions,status,version,attempts,last_error,revision_note,chain_id,stage_order")
+      .eq("id",taskId).eq("owner_id",user.id).maybeSingle();
+    if(taskError || !task) return json({error:"Tugas tidak ditemukan atau bukan milik akun ini."},404);
+    const {data:previousRuns,error:previousRunError}=await db.from("office_task_repair_runs")
+      .select("id,status,target_version,updated_at,diagnosis,root_cause,blocked_reason")
+      .eq("owner_id",user.id).eq("task_id",taskId).order("created_at",{ascending:false}).limit(1);
+    if(previousRunError) throw previousRunError;
+    const previousRun=previousRuns?.[0]||null;
+    const activeStatuses=["analyzing","repairing","waiting_division","testing","auditing"];
+    if(previousRun && activeStatuses.includes(previousRun.status)){
+      const ageMs=Math.max(0,Date.now()-new Date(previousRun.updated_at||0).getTime());
+      const taskAlreadyAdvanced=Number(task.version||1)>=Number(previousRun.target_version||0) &&
+        ["revision","queued","running","submitted","completed"].includes(task.status);
+      if(taskAlreadyAdvanced || task.status!=="failed" || ageMs<10*60*1000){
+        return json({ok:true,already_running:true,run_id:previousRun.id,status:previousRun.status,
+          target_version:previousRun.target_version,diagnosis:previousRun.diagnosis,root_cause:previousRun.root_cause,
+          message:taskAlreadyAdvanced?"Versi revisi sudah diteruskan ke antrean karyawan.":"Analisis/perbaikan sudah berjalan; permintaan ganda digabungkan."});
+      }
+      const staleReason="Self-Repair macet lebih dari 10 menit tanpa pembaruan. Run lama ditutup agar percobaan baru dapat dimulai.";
+      const {error:staleError}=await db.from("office_task_repair_runs").update({
+        status:"failed_ceo",blocked_reason:staleReason,updated_at:new Date().toISOString()
+      }).eq("id",previousRun.id).eq("owner_id",user.id);
+      if(staleError) throw staleError;
+      await db.from("office_reports").insert({owner_id:user.id,task_id:taskId,employee_idx:task.employee_idx,kind:"issue",body:staleReason});
+    }
+    if(task.status!=="failed") return json({error:"Self-Repair hanya dapat dimulai untuk tahap berstatus gagal.",status:task.status},409);
+
+    const sourceVersion=Number(task.version||1), targetVersion=sourceVersion+1;
+    const {data:run,error:runError}=await db.from("office_task_repair_runs").insert({
+      owner_id:user.id,task_id:taskId,requested_by:user.id,source_version:sourceVersion,target_version:targetVersion,
+      status:"analyzing",max_attempts:3,evidence:[{type:"task",id:taskId,version:sourceVersion}]
+    }).select("*").single();
+    if(runError) throw runError;
+    activeRunId = run.id;
+
+    const failRun=async(reason:string)=>{
+      await db.from("office_task_repair_runs").update({status:"failed_ceo",blocked_reason:clamp(reason,1500),updated_at:new Date().toISOString()}).eq("id",run.id).eq("owner_id",user.id);
+      await db.from("office_reports").insert({owner_id:user.id,task_id:taskId,employee_idx:task.employee_idx,kind:"issue",body:"Self-Repair dihentikan dan membutuhkan keputusan CEO: "+clamp(reason,1200)});
+      await db.from("office_activity").insert({owner_id:user.id,employee_idx:task.employee_idx,task_id:taskId,kind:"self_repair_blocked",message:"Self-Repair dihentikan: "+clamp(reason,300)});
+    };
+
+    const [{data:results,error:resultError},{data:reports,error:reportError},{data:builds,error:buildError},{data:artifacts,error:artifactError},{data:activity,error:activityError},{data:employee,error:employeeError},{data:staff,error:staffError}]=await Promise.all([
+      db.from("office_task_results").select("id,version,content,model,build_status,build_error,build_workflow_url,files_manifest,storage_path,file_name,content_type,created_at").eq("owner_id",user.id).eq("task_id",taskId).order("version",{ascending:false}).limit(5),
+      db.from("office_reports").select("kind,body,created_at,employee_idx").eq("owner_id",user.id).eq("task_id",taskId).order("created_at",{ascending:false}).limit(30),
+      db.from("office_build_runs").select("status,workflow_name,github_run_id,branch,commit_sha,error_message,log_url,details,created_at").eq("owner_id",user.id).eq("task_id",taskId).order("created_at",{ascending:false}).limit(10),
+      db.from("office_task_artifacts").select("version,relative_path,file_name,content_type,size_bytes,sha256,storage_path").eq("owner_id",user.id).eq("task_id",taskId).order("version",{ascending:false}).limit(40),
+      db.from("office_activity").select("kind,message,created_at,employee_idx").eq("owner_id",user.id).eq("task_id",taskId).order("created_at",{ascending:false}).limit(30),
+      db.from("office_employees").select("idx,name,role,persona").eq("owner_id",user.id).eq("idx",task.employee_idx).maybeSingle(),
+      db.from("office_employees").select("idx,name,role,persona").eq("owner_id",user.id).order("idx")
+    ]);
+    const queryError=[resultError,reportError,buildError,artifactError,activityError,employeeError,staffError].find(Boolean);
+    if(queryError) throw queryError;
+    const sourceEvidence:string[]=[];
+    for(const a of (artifacts||[]).filter((x:any)=>Number(x.version)===sourceVersion && /^(text\/|application\/json|application\/xml|image\/svg\+xml)/.test(String(x.content_type||"")) && Number(x.size_bytes||0)<=60000).slice(0,8)){
+      const {data:blob,error}=await db.storage.from("zore-work-results").download(a.storage_path);
+      if(!error && blob) sourceEvidence.push("FILE "+a.relative_path+"\n"+clamp(await blob.text(),10000));
+    }
+    const latest=(results||[])[0]||null;
+    const evidence=[
+      "TUGAS: "+task.title,"INSTRUKSI ASLI: "+task.instructions,"PENANGGUNG JAWAB: "+(employee?.name||("Karyawan "+task.employee_idx))+" — "+(employee?.role||""),
+      "VERSI GAGAL: "+sourceVersion,"ERROR TERAKHIR: "+clamp(task.last_error,2500),"CATATAN REVISI LAMA: "+clamp(task.revision_note,2000),
+      "HASIL SEBELUMNYA: "+clamp(latest?.content,12000),"BUILD: "+JSON.stringify(builds||[]).slice(0,8000),
+      "LAPORAN: "+JSON.stringify(reports||[]).slice(0,9000),"AKTIVITAS: "+JSON.stringify(activity||[]).slice(0,5000),
+      "MANIFEST FILE: "+JSON.stringify(artifacts||[]).slice(0,5000),sourceEvidence.join("\n\n")
+    ].join("\n\n");
+    const system="Kamu adalah analis akar masalah dan koordinator perbaikan ZORE AI. Gunakan hanya bukti yang diberikan. Jangan mengklaim menjalankan build/test. Jangan mengubah struktur organisasi atau data. Kembalikan JSON valid: {diagnosis,root_cause,repair_plan:[{step,owner_idx,reason,verification}],collaborator_idx,requires_ceo_approval,approval_reason,evidence_gaps}. collaborator_idx harus salah satu idx spesialis yang tersedia selain CEO dan penanggung jawab, atau null. Jika butuh rahasia/izin produksi/perubahan destruktif, set requires_ceo_approval=true.";
+    const diagnosis=parseJson(await askHermes(user.id,taskId,system,"Analisis riwayat tugas dan buat rencana self-repair yang aman. Pilih maksimal satu karyawan pembantu lintas divisi bila diperlukan.\n\n"+evidence));
+    const collaboratorIdx=Number.isInteger(diagnosis.collaborator_idx) && (staff||[]).some((x:any)=>x.idx===diagnosis.collaborator_idx && x.idx!==0 && x.idx!==task.employee_idx) ? diagnosis.collaborator_idx : null;
+    if(diagnosis.requires_ceo_approval===true){
+      await db.from("office_task_repair_runs").update({status:"failed_ceo",diagnosis:clamp(diagnosis.diagnosis,3000),root_cause:clamp(diagnosis.root_cause,3000),repair_plan:diagnosis.repair_plan||[],collaborator_idx:collaboratorIdx,blocked_reason:clamp(diagnosis.approval_reason||"Memerlukan persetujuan CEO.",1200),evidence:[{type:"task",id:taskId,version:sourceVersion}],updated_at:new Date().toISOString()}).eq("id",run.id);
+      await db.from("office_reports").insert({owner_id:user.id,task_id:taskId,employee_idx:task.employee_idx,kind:"revision",body:"Analisis Self-Repair: "+clamp(diagnosis.diagnosis,900)+"\nAkar masalah: "+clamp(diagnosis.root_cause,700)+"\nDihentikan untuk persetujuan CEO: "+clamp(diagnosis.approval_reason,500)});
+      return json({ok:true,needs_ceo:true,run_id:run.id,diagnosis,collaborator_idx:collaboratorIdx});
+    }
+    let peerReview="";
+    if(collaboratorIdx!==null){
+      const peer=(staff||[]).find((x:any)=>x.idx===collaboratorIdx);
+      await db.from("office_task_repair_runs").update({status:"waiting_division",diagnosis:clamp(diagnosis.diagnosis,3000),root_cause:clamp(diagnosis.root_cause,3000),repair_plan:diagnosis.repair_plan||[],collaborator_idx:collaboratorIdx,updated_at:new Date().toISOString()}).eq("id",run.id);
+      const peerSystem="Kamu "+peer.name+", "+peer.role+". Bertindak sebagai peninjau lintas divisi ZORE. Tinjau akar masalah dan rencana perbaikan berdasarkan keahlian jabatanmu. Jangan mengarang hasil tes atau melakukan perubahan. Kembalikan JSON {review,risks,required_changes,verification_checks}.";
+      peerReview=await askHermes(user.id,taskId,peerSystem,"Tinjau rencana ini secara independen.\n"+JSON.stringify({task:task.title,diagnosis:diagnosis.diagnosis,root_cause:diagnosis.root_cause,repair_plan:diagnosis.repair_plan,evidence_gaps:diagnosis.evidence_gaps}));
+    }
+    const planText=JSON.stringify({self_repair_run_id:run.id,source_version:sourceVersion,target_version:targetVersion,diagnosis:diagnosis.diagnosis,root_cause:diagnosis.root_cause,repair_plan:diagnosis.repair_plan,collaborator_idx:collaboratorIdx,peer_review:peerReview,evidence_gaps:diagnosis.evidence_gaps,mandatory:"Baca file sumber versi sebelumnya dan semua laporan/build error yang disertakan. Perbaiki hanya akar masalah. Simpan hasil sebagai versi baru. Jangan mengaku tes lulus jika belum ada log nyata. Setelah source diperbaiki, jalankan build/test yang tersedia. Jika bukti belum cukup, laporkan partial/blocked."});
+    const {data:revisedTask,error:updateError}=await db.from("office_tasks").update({
+      status:"revision",version:targetVersion,attempts:0,revision_note:planText,last_error:clamp(task.last_error,500),
+      locked_by:null,locked_at:null,started_at:null,completed_at:null,progress:0,progress_kind:"ai_generated",updated_at:new Date().toISOString()
+    }).eq("id",taskId).eq("owner_id",user.id).eq("status","failed").select("id,status,version").maybeSingle();
+    if(updateError) throw updateError;
+    if(!revisedTask) throw new Error("Tugas berubah saat Self-Repair berjalan. Muat ulang daftar tugas sebelum mencoba lagi.");
+    const {error:runUpdateError}=await db.from("office_task_repair_runs").update({
+      status:"repairing",diagnosis:clamp(diagnosis.diagnosis,3000),root_cause:clamp(diagnosis.root_cause,3000),
+      repair_plan:diagnosis.repair_plan||[],collaborator_idx:collaboratorIdx,evidence:[{type:"task",id:taskId,version:sourceVersion},{type:"reports",count:(reports||[]).length},{type:"results",count:(results||[]).length},{type:"artifacts",count:(artifacts||[]).length}],updated_at:new Date().toISOString()
+    }).eq("id",run.id);
+    if(runUpdateError) throw runUpdateError;
+    await db.from("office_reports").insert({owner_id:user.id,task_id:taskId,employee_idx:task.employee_idx,kind:"revision",body:"SELF-REPAIR DIMULAI · versi "+targetVersion+"\nDiagnosis: "+clamp(diagnosis.diagnosis,900)+"\nAkar masalah: "+clamp(diagnosis.root_cause,700)+"\nRencana: "+JSON.stringify(diagnosis.repair_plan||[]).slice(0,1800)+(peerReview?"\nTinjauan rekan: "+clamp(peerReview,1000):"")});
+    await db.from("office_activity").insert({owner_id:user.id,employee_idx:task.employee_idx,task_id:taskId,kind:"self_repair_started",message:"Self-Repair dimulai untuk "+task.title+" · versi "+targetVersion+(collaboratorIdx!==null?" · kolaborasi "+(staff||[]).find((x:any)=>x.idx===collaboratorIdx)?.name:"")});
+    if(task.chain_id) await db.from("office_task_chains").update({status:"active",updated_at:new Date().toISOString()}).eq("id",task.chain_id).eq("owner_id",user.id);
+    return json({ok:true,run_id:run.id,source_version:sourceVersion,target_version:targetVersion,diagnosis:diagnosis.diagnosis,root_cause:diagnosis.root_cause,repair_plan:diagnosis.repair_plan,collaborator_idx:collaboratorIdx,peer_review:peerReview,status:"repairing",task_status:revisedTask.status,message:"Diagnosis tersimpan dan revisi dikembalikan ke antrean karyawan."});
+  } catch(e) {
+    console.error("office-self-repair",e);
+    const reason=clamp(e instanceof Error?e.message:e,1200);
+    if(activeRunId) await db.from("office_task_repair_runs").update({status:"failed_ceo",blocked_reason:reason,updated_at:new Date().toISOString()}).eq("id",activeRunId);
+    return json({error:reason,run_id:activeRunId},500);
+  }
+});
