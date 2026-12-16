@@ -71,6 +71,9 @@ function worker(x,z,shirt,turn=0){
  return root;
 }
 worker(-5,-2,suit,.3);worker(5,-2,green,-.3);worker(-8,4,suit,.5);worker(8,4,green,-.5);
+worker(-11,-5,green,.2);worker(-7,-6,suit,-.2);worker(-2,-7,green,.4);worker(3,-7,suit,-.4);
+worker(8,-6,green,.2);worker(11,-4,suit,-.2);worker(-5,7,green,.4);worker(5,7,suit,-.4);
+const generatedWorkerMeshes=new Set(generatedWalkers.flatMap(w=>scene.meshes.filter(m=>m.parent===w.node)));
 // Area rapat: meja panjang dan kursi menghadap meja.
 box("meeting table",8,.22,2.2,0,1.35,5,wood);box("meeting gold rim",8.05,.05,2.24,0,1.49,5,gold);
 for(const x of [-3,3])box("meeting table support",.35,1.25,1.5,x,.65,5,dark);
@@ -90,7 +93,13 @@ const characterNodePattern=/(employee|karyawan|character|char|staff|agent|worker
 function setupImportedCharacterMovement(result,boundsMin,boundsMax){
  importedWalkers=[];importedWalkClip=null;importedIdleClips=[];
  const nodes=[...(result.transformNodes||[]),...(result.meshes||[])];
- const named=nodes.filter(node=>node&&node.position&&characterNodePattern.test(String(node.name||"")));
+ // Detect character roots using names and employee metadata, including names without numeric suffixes.
+ const named=nodes.filter(node=>{
+  if(!node||!node.position)return false;
+  const name=String(node.name||""),meta=node.metadata||{};
+  return characterNodePattern.test(name)||meta.employeeIdx!==undefined||meta.employee_idx!==undefined||
+    /(?:employee|karyawan|character|staff|agent|worker|npc)/i.test(name);
+ });
  const candidates=named.filter(node=>{
   let parent=node.parent;
   while(parent){
@@ -227,7 +236,9 @@ async function loadBundledOffice(){
    const scale=26/largest;importedOfficeRoot.scaling.setAll(scale);
    importedOfficeRoot.position.set(-(min.x+max.x)*.5*scale,-min.y*scale,-(min.z+max.z)*.5*scale);
    setupImportedCharacterMovement(result,min,max);
-   for(const mesh of generatedOfficeMeshes)mesh.setEnabled(false);
+   const showFallback=importedWalkers.length<12;
+   for(const mesh of generatedOfficeMeshes)mesh.setEnabled(showFallback?generatedWorkerMeshes.has(mesh):false);
+   console.info("ZORE movement fallback",{importedCharacterRoots:importedWalkers.length,proceduralEmployeesVisible:showFallback?12:0});
    camera.target.set(0,2,0);camera.radius=38;
    restoreButton.hidden=false;
    status.textContent="Kantor GLB ZORE aktif · 12 karyawan · "+importedAnimationGroups.length+" klip animasi";
@@ -254,7 +265,9 @@ modelInput.addEventListener("change",async()=>{
   const scale=22/largest;importedOfficeRoot.scaling.setAll(scale);
   importedOfficeRoot.position.set(-(min.x+max.x)*.5*scale,-min.y*scale,-(min.z+max.z)*.5*scale);
   setupImportedCharacterMovement(result,min,max);
-  for(const mesh of generatedOfficeMeshes)mesh.setEnabled(false);
+  const showFallback=importedWalkers.length<12;
+   for(const mesh of generatedOfficeMeshes)mesh.setEnabled(showFallback?generatedWorkerMeshes.has(mesh):false);
+   console.info("ZORE movement fallback",{importedCharacterRoots:importedWalkers.length,proceduralEmployeesVisible:showFallback?12:0});
   restoreButton.hidden=false;status.textContent="Model Blender aktif · "+file.name;
  }catch(error){status.textContent="Gagal memuat GLB: "+(error?.message||"format tidak didukung");console.error("Blender GLB import failed",error);}
  modelInput.value="";
