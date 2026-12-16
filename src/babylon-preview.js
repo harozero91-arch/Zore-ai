@@ -111,11 +111,12 @@ let importedOfficeRoot=null;
 let importedAnimationGroups=[];
 let importedWalkers=[];
 let importedWalkClip=null;
+let importedWorkClip=null;
 let importedIdleClips=[];
 let lastMovementTick=0;
 const characterNodePattern=/(employee|karyawan|character|char|staff|agent|worker|person|npc)[_\s-]*\d{1,2}$/i;
 function setupImportedCharacterMovement(result,boundsMin,boundsMax){
- importedWalkers=[];importedWalkClip=null;importedIdleClips=[];
+ importedWalkers=[];importedWalkClip=null;importedWorkClip=null;importedIdleClips=[];
  const nodes=[...(result.transformNodes||[]),...(result.meshes||[])];
  // Detect character roots using names and employee metadata, including names without numeric suffixes.
  const named=nodes.filter(node=>{
@@ -151,7 +152,7 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
   const dx=Math.min(2.2,Math.max(.5,(maxX-minX)*.16)),dz=Math.min(1.8,Math.max(.5,(maxZ-minZ)*.14));
   const points=[[dx,0],[dx,dz],[-dx,dz],[-dx,0],[0,-dz]];
   const route=points.map(([x,z])=>new Vector3(clamp(origin.x+x,minX,maxX),origin.y,clamp(origin.z+z,minZ,maxZ)));
-  const slot=importedWalkers.length,anchor=workstationAnchors[slot];
+  const slot=idx,anchor=workstationAnchors[slot];
   if(anchor){
    try{node.setAbsolutePosition(new Vector3(anchor.x,0,anchor.seatZ));node.rotation.y=anchor.face;}catch{}
   }
@@ -161,9 +162,36 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
  for(const group of importedAnimationGroups){try{group.stop();}catch{}}
  importedIdleClips=importedAnimationGroups.filter(g=>/idle|stand|rest/i.test(g.name||""));
  importedWalkClip=importedAnimationGroups.find(g=>/walk|locomotion|move/i.test(g.name||""))||null;
- for(const clip of importedIdleClips){try{clip.start(true);}catch(error){console.warn("Idle clip gagal",clip.name,error);}}
+ importedWorkClip=importedAnimationGroups.find(g=>/sit|sitting|typing|working|computer|desk/i.test(g.name||""))||null;
+ const initialClip=importedWorkClip||importedIdleClips[0]||null;
+ if(initialClip){try{initialClip.start(true);}catch(error){console.warn("Animasi kerja gagal",initialClip.name,error);}}
  lastMovementTick=performance.now()/1000;
- console.info("ZORE character movement setup",{walkers:importedWalkers.length,animationGroups:importedAnimationGroups.map(g=>g.name),walkClip:importedWalkClip?.name||null});
+ console.info("ZORE character movement setup",{walkers:importedWalkers.length,animationGroups:importedAnimationGroups.map(g=>g.name),workClip:importedWorkClip?.name||null,walkClip:importedWalkClip?.name||null});
+}
+function applyWorkstationIntegration(result){
+ const occupied=new Set(importedWalkers.map(w=>Number(w.idx)));
+ const characterRoots=importedWalkers.map(w=>w.node);
+ // Keep only character hierarchies from the imported campus package. The procedural
+ // office is the canonical workstation layout, so GLB desks/floors cannot drift from anchors.
+ for(const mesh of result.meshes||[]){
+  if(!mesh||typeof mesh.getTotalVertices!=="function"||mesh.getTotalVertices()===0)continue;
+  let parent=mesh,belongsToEmployee=false;
+  while(parent){
+   if(characterRoots.includes(parent)){belongsToEmployee=true;break;}
+   parent=parent.parent;
+  }
+  if(!belongsToEmployee)mesh.setEnabled(false);
+ }
+ // Preserve the procedural office and show a seated fallback only for vacant employee slots.
+ for(const mesh of generatedOfficeMeshes){
+  if(!generatedWorkerMeshes.has(mesh)){mesh.setEnabled(true);continue;}
+  const slot=generatedWalkers.findIndex(w=>w.node===mesh.parent);
+  mesh.setEnabled(slot>=0&&!occupied.has(slot));
+ }
+ for(let slot=0;slot<generatedWalkers.length;slot++){
+  generatedWalkers[slot].node.setEnabled(!occupied.has(slot));
+ }
+ console.info("ZORE workstation integration",{glbEmployees:occupied.size,proceduralEmployees:12-occupied.size,workstations:12,unmatchedSlots:[...Array(12).keys()].filter(i=>!occupied.has(i))});
 }
 function updateImportedCharacterMovement(now){
  const dt=Math.min(.05,Math.max(0,now-lastMovementTick));lastMovementTick=now;
@@ -196,8 +224,8 @@ function updateImportedCharacterMovement(now){
  }
  if(importedWalkClip){
   const active=importedWalkClip.isPlaying;
-  if(moving&&!active){for(const clip of importedIdleClips)clip.stop();importedWalkClip.start(true);}
-  else if(!moving&&active){importedWalkClip.stop();for(const clip of importedIdleClips)if(!clip.isPlaying)clip.start(true);}
+  if(moving&&!active){if(importedWorkClip)importedWorkClip.stop();for(const clip of importedIdleClips)clip.stop();importedWalkClip.start(true);}
+  else if(!moving&&active){importedWalkClip.stop();const resting=importedWorkClip||importedIdleClips[0];if(resting&&!resting.isPlaying)resting.start(true);}
  }
 }
 let activeChatEmployee=null,activeChatConversation=null,activeChatChannel=null;
@@ -270,15 +298,7 @@ async function loadBundledOffice(){
    const scale=26/largest;importedOfficeRoot.scaling.setAll(scale);
    importedOfficeRoot.position.set(-(min.x+max.x)*.5*scale,-min.y*scale,-(min.z+max.z)*.5*scale);
    setupImportedCharacterMovement(result,min,max);
-   const missingEmployees=Math.max(0,12-importedWalkers.length);
-   const visibleFallbackRoots=new Set(generatedWalkers.slice(importedWalkers.length,importedWalkers.length+missingEmployees).map(w=>w.node));
-   for(const mesh of generatedOfficeMeshes){
-    const isFallbackWorker=generatedWorkerMeshes.has(mesh);
-    const keepFallback=isFallbackWorker&&visibleFallbackRoots.has(mesh.parent);
-    mesh.setEnabled(importedWalkers.length===0?isFallbackWorker:keepFallback);
-   }
-   for(const walker of generatedWalkers)walker.node.setEnabled(importedWalkers.length===0||visibleFallbackRoots.has(walker.node));
-   console.info("ZORE employee count guard",{importedCharacterRoots:importedWalkers.length,proceduralEmployeesVisible:importedWalkers.length===0?12:missingEmployees,targetEmployees:12});
+   applyWorkstationIntegration(result);
    camera.target.set(0,2,0);camera.radius=38;
    restoreButton.hidden=false;
    status.textContent="Kantor GLB ZORE aktif · 12 karyawan · "+importedAnimationGroups.length+" klip animasi";
@@ -305,15 +325,7 @@ modelInput.addEventListener("change",async()=>{
   const scale=22/largest;importedOfficeRoot.scaling.setAll(scale);
   importedOfficeRoot.position.set(-(min.x+max.x)*.5*scale,-min.y*scale,-(min.z+max.z)*.5*scale);
   setupImportedCharacterMovement(result,min,max);
-  const missingEmployees=Math.max(0,12-importedWalkers.length);
-  const visibleFallbackRoots=new Set(generatedWalkers.slice(importedWalkers.length,importedWalkers.length+missingEmployees).map(w=>w.node));
-  for(const mesh of generatedOfficeMeshes){
-   const isFallbackWorker=generatedWorkerMeshes.has(mesh);
-   const keepFallback=isFallbackWorker&&visibleFallbackRoots.has(mesh.parent);
-   mesh.setEnabled(importedWalkers.length===0?isFallbackWorker:keepFallback);
-  }
-  for(const walker of generatedWalkers)walker.node.setEnabled(importedWalkers.length===0||visibleFallbackRoots.has(walker.node));
-  console.info("ZORE employee count guard",{importedCharacterRoots:importedWalkers.length,proceduralEmployeesVisible:importedWalkers.length===0?12:missingEmployees,targetEmployees:12});
+  applyWorkstationIntegration(result);
   restoreButton.hidden=false;status.textContent="Model Blender aktif · "+file.name;
  }catch(error){status.textContent="Gagal memuat GLB: "+(error?.message||"format tidak didukung");console.error("Blender GLB import failed",error);}
  modelInput.value="";
