@@ -53,7 +53,7 @@ box("HQ south exterior wall",108,9,.8,0,4.25,39.6,hqFacade);
 box("HQ west exterior wall",.8,9,80,-53.6,4.25,0,hqFacade);
 box("HQ east exterior wall",.8,9,80,53.6,4.25,0,hqFacade);
 /* Four connected department wings share the same foundation and enclosed corridors. */
-function hqWing(name,x,z,w,d,accent){
+function hqWing(name,x,z,w,d,accent,floorMaterial){
  const wingMat=mat(name+" architectural panel",accent,.68,.12);
  /* Hollow room shell: shared floor, perimeter walls and open glazed entry. */
  box(name+" interior floor",w,.24,d,x,-.08,z,floorMaterial);\n box(name+" floor perimeter inlay",w-1,.035,.16,x,-.205,z+d/2-1,floorLine);\n box(name+" floor department runner",2.2,.025,d-4,x,-.195,z,floorLine);
