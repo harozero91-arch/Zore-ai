@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 600" width="100%" height="100%">
+  <!-- Background -->
+  <rect width="800" height="600" fill="#111118" />
+  
+  <!-- Title Header -->
+  <text x="400" y="40" font-family="Arial, sans-serif" font-size="24" font-weight="bold" fill="#ff5722" text-anchor="middle">THE RHYTHM BRAWLER - STORYBOARD PANEL 01</text>
+  
+  <!-- Frame Panel 1 -->
+  <rect x="50" y="80" width="700" height="350" rx="10" fill="#1a1a24" stroke="#03a9f4" stroke-width="3" />
+  
+  <!-- Scene Elements inside SVG -->
+  <!-- Horizon / Cityline background silhouettes -->
+  <path d="M 70 380 L 120 300 L 170 350 L 220 280 L 300 380 L 450 380 L 520 290 L 600 380 L 730 380 Z" fill="#222233" />
+  
+  <!-- Rain lines -->
+  <line x1="150" y1="100" x2="130" y2="180" stroke="#03a9f4" stroke-width="1.5" opacity="0.6" />
+  <line x1="350" y1="120" x2="330" y2="200" stroke="#03a9f4" stroke-width="1.5" opacity="0.6" />
+  <line x1="550" y1="110" x2="530" y2="190" stroke="#03a9f4" stroke-width="1.5" opacity="0.6" />
+
+  <!-- Character Kael (Left side, facing right) -->
+  <circle cx="200" cy="240" r="25" fill="#ff5722" />
+  <rect x="185" y="265" width="30" height="80" rx="5" fill="#ff5722" />
+  <text x="200" y="370" font-family="Arial" font-size="14" fill="#ffffff" text-anchor="middle">Kael (Player A - Left)</text>
+
+  <!-- Direction Arrow -->
+  <path d="M 260 280 L 340 280 M 320 270 L 340 280 L 320 290" stroke="#03a9f4" stroke-width="3" fill="none" />
+  <text x="300" y="260" font-family="Arial" font-size="12" fill="#03a9f4" text-anchor="middle">Screen Direction (Kiri ke Kanan)</text>
+
+  <!-- Footer Metadata -->
+  <rect x="50" y="450" width="700" height="110" rx="5" fill="#1e1e2d" stroke="#444" stroke-width="1" />
+  <text x="70" y="480" font-family="Arial" font-size="14" font-weight="bold" fill="#03a9f4">Shot: 01 | Wide Shot (WS) | Durasi: 00:00 - 00:04</text>
+  <text x="70" y="510" font-family="Arial" font-size="12" fill="#ccc">Framing: Low Angle Wide Shot | Komposisi: Rule of Thirds</text>
+  <text x="70" y="535" font-family="Arial" font-size="12" fill="#ccc">Blocking: Kael berdiri di sisi kiri layar, siap menyerang searah sumbu horizontal.</text>
+</svg>
