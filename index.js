@@ -93,7 +93,16 @@ export function mountZoreVirtualOffice(host, options = {}) {
     <div class="zore-office__layout zore-office__layout--single">
       <div class="zore-office__viewport">
         <div class="zore-office__canvas"></div>
-        <div class="zore-office__room-label" aria-live="polite">Kantor Terpadu · Semua Divisi</div>
+        <div class="zore-office__room-label" aria-live="polite">ZORE AI · Executive Campus</div>
+        <nav class="zore-campus-nav" aria-label="Navigasi area kantor virtual">
+          <button type="button" data-campus-zone="campus" class="is-active">⌂ Kampus</button>
+          <button type="button" data-campus-zone="executive">Direksi</button>
+          <button type="button" data-campus-zone="creative">Studio 2D</button>
+          <button type="button" data-campus-zone="studio3d">Studio 3D</button>
+          <button type="button" data-campus-zone="engineering">Engineering</button>
+          <button type="button" data-campus-zone="research">Research & QA</button>
+          <button type="button" data-campus-zone="hub">Employee Hub</button>
+        </nav>
         <div class="zore-office__social-status">● Karyawan aktif · berjalan & berinteraksi otomatis</div>
         <div class="zore-office__touch-hint">Geser satu jari untuk melihat sisi · cubit dua jari untuk zoom</div>
         <div class="zore-office__help">Tampilan tetap · satu area kantor terbuka</div>
@@ -109,8 +118,8 @@ export function mountZoreVirtualOffice(host, options = {}) {
   scene.background = null; // Biarkan gradasi CSS terlihat melalui canvas transparan.
   scene.fog = new THREE.Fog(0xc9c4bd, 105, 185);
   const isMobile = window.matchMedia?.("(max-width: 760px)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
-  const camera = new THREE.PerspectiveCamera(isMobile ? 52 : 46, 1, 0.1, 220);
-  camera.position.set(34, 37, 39);
+  const camera = new THREE.PerspectiveCamera(isMobile ? 52 : 46, 1, 0.1, 320);
+  camera.position.set(105, 112, 126);
   camera.lookAt(0, 1.5, 0);
 
   const deviceCores = navigator.hardwareConcurrency || 4;
@@ -260,6 +269,113 @@ export function mountZoreVirtualOffice(host, options = {}) {
   function cylinder(parent, x, y, z, r1, r2, h, mat) {
     const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, h, 32, 1), mat);
     mesh.position.set(x, y, z); mesh.castShadow = true; parent.add(mesh); return mesh;
+  }
+
+  // Expanded six-zone campus. The original executive office remains intact;
+  // satellite buildings are lightweight procedural Three.js geometry.
+  const campusRoot = new THREE.Group();
+  campusRoot.name = "ZORE AI Corporate Campus";
+  scene.add(campusRoot);
+  const campusGroundMat = material(0x31494a, 0.94, 0.01);
+  const campusRoadMat = material(0x273642, 0.88, 0.04);
+  const campusPathMat = material(0xb7a17c, 0.8, 0.02);
+  const campusGlassMat = new THREE.MeshPhysicalMaterial({
+    color: 0x8ed6e2, transparent: true, opacity: 0.42,
+    roughness: 0.18, metalness: 0.22, transmission: 0.08
+  });
+  const campusTrimMat = material(0x39c5d2, 0.28, 0.48);
+  const campusGround = new THREE.Mesh(new THREE.PlaneGeometry(142, 112), campusGroundMat);
+  campusGround.rotation.x = -Math.PI / 2;
+  campusGround.position.set(0, -0.29, 0);
+  campusGround.receiveShadow = true;
+  campusRoot.add(campusGround);
+
+  function campusRoad(x1,z1,x2,z2,width=5) {
+    const dx=x2-x1, dz=z2-z1, length=Math.hypot(dx,dz);
+    const road=new THREE.Mesh(new THREE.PlaneGeometry(width,length),campusRoadMat);
+    road.rotation.set(-Math.PI/2,0,Math.atan2(dx,dz));
+    road.position.set((x1+x2)/2,-0.245,(z1+z2)/2);
+    road.receiveShadow=true;campusRoot.add(road);
+    const edgeMat=material(0x4b7180,0.72,0.12);
+    for(const side of [-1,1]){
+      const edge=new THREE.Mesh(new THREE.PlaneGeometry(0.12,length),edgeMat);
+      edge.rotation.copy(road.rotation);
+      edge.position.set((x1+x2)/2+Math.cos(Math.atan2(dx,dz))*width*side/2,-0.238,(z1+z2)/2-Math.sin(Math.atan2(dx,dz))*width*side/2);
+      campusRoot.add(edge);
+    }
+  }
+  // Broad paths connect every satellite zone to the existing central office.
+  campusRoad(-18,-10,-38,-25,5.2);
+  campusRoad(0,-16,0,-33,5.2);
+  campusRoad(18,-10,38,-25,5.2);
+  campusRoad(-18,10,-38,25,5.2);
+  campusRoad(18,10,38,25,5.2);
+  const plaza=new THREE.Mesh(new THREE.CircleGeometry(12,48),campusPathMat);
+  plaza.rotation.x=-Math.PI/2;plaza.position.set(0,-0.235,0);campusRoot.add(plaza);
+  const plazaRing=new THREE.Mesh(new THREE.RingGeometry(12.3,12.65,64),campusTrimMat);
+  plazaRing.rotation.x=-Math.PI/2;plazaRing.position.set(0,-0.225,0);campusRoot.add(plazaRing);
+
+  function addCampusLabel(parent,title,subtitle,accent="#54dbe5") {
+    const canvas=document.createElement("canvas");canvas.width=768;canvas.height=190;
+    const ctx=canvas.getContext("2d");
+    ctx.fillStyle="#071827";ctx.fillRect(0,0,768,190);
+    ctx.strokeStyle=accent;ctx.lineWidth=8;ctx.strokeRect(8,8,752,174);
+    ctx.textAlign="center";ctx.textBaseline="middle";
+    ctx.fillStyle="#f0f8ff";ctx.font="bold 42px Arial";ctx.fillText(title,384,72,710);
+    ctx.fillStyle=accent;ctx.font="bold 23px Arial";ctx.fillText(subtitle,384,132,710);
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(9.2,2.28),
+      new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
+    sign.position.set(0,5.2,10.08);parent.add(sign);sign.userData.texture=texture;
+  }
+  function addCampusBuilding(spec) {
+    const group=new THREE.Group();group.position.set(spec.x,0,spec.z);group.name=spec.id;
+    campusRoot.add(group);
+    const wall=material(spec.wall,0.56,0.08);
+    const roof=material(spec.roof,0.34,0.34);
+    const base=material(0x142737,0.58,0.2);
+    box(group,0,0.18,0,spec.w+1.8,0.36,spec.d+1.8,base,false);
+    box(group,0,2.45,0,spec.w,4.5,spec.d,wall);
+    // Glazed front facade and cyan vertical mullions.
+    box(group,0,2.45,spec.d/2+0.035,spec.w-1.2,3.35,0.08,campusGlassMat,false);
+    for(let x=-spec.w/2+1.2;x<=spec.w/2-1.2;x+=3.2){
+      box(group,x,2.45,spec.d/2+0.11,0.075,3.55,0.12,campusTrimMat,false);
+    }
+    box(group,0,4.82,0,spec.w+0.5,0.32,spec.d+0.5,roof);
+    box(group,0,5.02,0,spec.w+0.8,0.12,spec.d+0.8,campusTrimMat,false);
+    box(group,0,1.0,spec.d/2+0.16,2.2,2.0,0.18,base,false);
+    box(group,0,0.22,spec.d/2+0.24,4.2,0.12,1.0,campusTrimMat,false);
+    // Repeated side windows are instanced visually as simple low-cost panels.
+    for(const side of [-1,1]){
+      for(let z=-spec.d/2+2;z<=spec.d/2-2;z+=4.2){
+        box(group,side*(spec.w/2+0.045),2.75,z,0.08,1.7,2.2,campusGlassMat,false);
+      }
+    }
+    addCampusLabel(group,spec.title,spec.subtitle,spec.accent);
+    const beacon=new THREE.Mesh(new THREE.SphereGeometry(0.22,12,10),
+      new THREE.MeshBasicMaterial({color:spec.accent}));
+    beacon.position.set(0,5.45,-spec.d/2-0.5);group.add(beacon);
+    return group;
+  }
+  const campusBuildings = [
+    {id:"creative",x:-48,z:-27,w:25,d:20,title:"STUDIO KREATIF 2D",subtitle:"SVG · CANVAS · ANIMATION",wall:0x24394a,roof:0x152a3b,accent:"#69cfe0"},
+    {id:"studio3d",x:0,z:-46,w:30,d:20,title:"STUDIO 3D",subtitle:"BABYLON · THREE · GLTF",wall:0x293c50,roof:0x172a3b,accent:"#65dce4"},
+    {id:"engineering",x:48,z:-27,w:25,d:20,title:"ENGINEERING CENTER",subtitle:"CODE · INTEGRATION · BUILD",wall:0x26394b,roof:0x13263a,accent:"#e2bd70"},
+    {id:"research",x:-48,z:27,w:25,d:20,title:"RESEARCH & QA",subtitle:"RESEARCH · TEST · REVIEW",wall:0x2b4050,roof:0x162c3b,accent:"#8dd3ad"},
+    {id:"hub",x:48,z:27,w:25,d:20,title:"EMPLOYEE HUB",subtitle:"MEETING · LOUNGE · GAME",wall:0x33434b,roof:0x1a2b39,accent:"#d9b977"}
+  ];
+  campusBuildings.forEach(addCampusBuilding);
+
+  // Low-poly campus greenery, kept outside employee walk paths and optimized for phones.
+  const treeTrunkMat=material(0x70523a,0.92);
+  const treeLeafMat=material(0x4b8768,0.9);
+  for(const [x,z] of [[-64,-44],[-32,-43],[32,-43],[64,-44],[-65,0],[65,0],[-64,44],[-32,44],[32,44],[64,44],[-26,0],[26,0]]){
+    const tree=new THREE.Group();tree.position.set(x,0,z);campusRoot.add(tree);
+    cylinder(tree,0,1.0,0,0.22,0.3,2.0,treeTrunkMat);
+    const crown=new THREE.Mesh(new THREE.ConeGeometry(1.35,3.0,7),treeLeafMat);
+    crown.position.y=3.0;crown.castShadow=true;tree.add(crown);
+    const crownTop=new THREE.Mesh(new THREE.SphereGeometry(0.8,8,6),treeLeafMat);
+    crownTop.position.set(0,4.1,0);tree.add(crownTop);
   }
 
   // Isometric open-plan ZORE campus inspired by the supplied reference.
@@ -765,9 +881,9 @@ export function mountZoreVirtualOffice(host, options = {}) {
     sprite.userData.texture = texture;
     return sprite;
   };
-  employees.slice(0, 9).forEach((employee, i) => {
+  employees.slice(0, 12).forEach((employee, i) => {
     const group = new THREE.Group();
-    const staffSpots = [[-13,-8],[-8,-7],[-13,0],[-8,1],[8,-8],[13,-8],[8,0],[13,1],[-4,7]];
+    const staffSpots = [[-13,-8],[-8,-7],[-13,0],[-8,1],[8,-8],[13,-8],[8,0],[13,1],[-4,7],[-4,10],[2,10],[6,7]];
     const [staffX, staffZ] = staffSpots[i] || [0,0];
     group.position.set(staffX, 0.12, staffZ);
     const outfitColor = employee.accent || (i % 2 ? "#345c50" : "#70513a");
@@ -1060,7 +1176,8 @@ export function mountZoreVirtualOffice(host, options = {}) {
     {x:-16.5,z:-0.45,yaw:Math.PI},{x:-10.7,z:-0.45,yaw:Math.PI},
     {x:10.7,z:-12.85,yaw:0},{x:16.5,z:-12.85,yaw:0},
     {x:10.7,z:-3.75,yaw:0},{x:16.5,z:-3.75,yaw:0},
-    {x:-5.4,z:-9.55,yaw:Math.PI},{x:0,z:-9.55,yaw:Math.PI},{x:5.4,z:-9.55,yaw:Math.PI}
+    {x:-5.4,z:-9.55,yaw:Math.PI},{x:0,z:-9.55,yaw:Math.PI},{x:5.4,z:-9.55,yaw:Math.PI},
+    {x:5.4,z:-0.45,yaw:Math.PI}
   ];
 
   // Nine named personal studios: one dedicated visual workspace per roster member.
@@ -1075,7 +1192,10 @@ export function mountZoreVirtualOffice(host, options = {}) {
     {title:"LARAS AYU",subtitle:"ENVIRONMENT ART STUDIO",color:0x7c9a58,kind:"environment"},
     {title:"DIMAS KURNIAWAN",subtitle:"2D · 3D · CODING · DUBBING",color:0x58a6a6,kind:"animation"},
     {title:"PUTRI ANINDYA",subtitle:"CLEANUP & COLOR STUDIO",color:0xc078a0,kind:"color"},
-    {title:"FAJAR NUGROHO",subtitle:"GRAPHIC & VIDEO SUITE",color:0xb58b65,kind:"multimedia"}
+    {title:"FAJAR NUGROHO",subtitle:"RESEARCH & VISUAL ANALYSIS",color:0xb58b65,kind:"multimedia"},
+    {title:"MAYA KUSUMA",subtitle:"3D ASSET & SCENE DEVELOPMENT",color:0x58a6a6,kind:"environment"},
+    {title:"RIZKY PRATAMA",subtitle:"3D ANIMATION & MOTION",color:0x8a78b8,kind:"animation"},
+    {title:"NAUFAL PRADANA",subtitle:"SOFTWARE ENGINEERING",color:0x4b78a8,kind:"multimedia"}
   ];
   function addStudioPlaque(x,z,spec){
     const canvas=document.createElement("canvas");canvas.width=900;canvas.height=220;
@@ -1315,12 +1435,12 @@ export function mountZoreVirtualOffice(host, options = {}) {
   // Slightly wider default framing, a little more camera orbit range and sensitivity.
   const orbit = { theta: baseAzimuth, phi: basePolar, radius: spherical.radius * 0.98 };
   const limits = {
-    minTheta: baseAzimuth - THREE.MathUtils.degToRad(45),
-    maxTheta: baseAzimuth + THREE.MathUtils.degToRad(45),
-    minPhi: Math.max(THREE.MathUtils.degToRad(26), basePolar - THREE.MathUtils.degToRad(14)),
-    maxPhi: Math.min(THREE.MathUtils.degToRad(74), basePolar + THREE.MathUtils.degToRad(14)),
-    minRadius: spherical.radius * 0.58,
-    maxRadius: spherical.radius * 1.55
+    minTheta: baseAzimuth - THREE.MathUtils.degToRad(58),
+    maxTheta: baseAzimuth + THREE.MathUtils.degToRad(58),
+    minPhi: Math.max(THREE.MathUtils.degToRad(24), basePolar - THREE.MathUtils.degToRad(18)),
+    maxPhi: Math.min(THREE.MathUtils.degToRad(76), basePolar + THREE.MathUtils.degToRad(18)),
+    minRadius: 34,
+    maxRadius: 225
   };
   const touchSurface = renderer.domElement;
   const pointers = new Map();
@@ -1332,6 +1452,26 @@ export function mountZoreVirtualOffice(host, options = {}) {
     camera.position.copy(orbitTarget).add(offset);
     camera.lookAt(orbitTarget);
   };
+  const campusZoneTargets = {
+    campus:{x:0,z:0,radius:190,label:"ZORE AI · Corporate Campus"},
+    executive:{x:0,z:0,radius:57,label:"Gedung Direksi · Kantor Utama"},
+    creative:{x:-48,z:-27,radius:43,label:"Studio Kreatif 2D"},
+    studio3d:{x:0,z:-46,radius:48,label:"Studio 3D · Babylon & Three.js"},
+    engineering:{x:48,z:-27,radius:43,label:"Engineering Center"},
+    research:{x:-48,z:27,radius:43,label:"Research & QA Center"},
+    hub:{x:48,z:27,radius:43,label:"Employee Hub · Ruang Kolaborasi"}
+  };
+  host.querySelectorAll("[data-campus-zone]").forEach(button=>{
+    button.addEventListener("click",()=>{
+      const zone=campusZoneTargets[button.dataset.campusZone];
+      if(!zone)return;
+      orbitTarget.set(zone.x,1.5,zone.z);
+      orbit.radius=zone.radius;orbit.theta=baseAzimuth;orbit.phi=basePolar;
+      applyCamera();
+      label.textContent=zone.label;
+      host.querySelectorAll("[data-campus-zone]").forEach(item=>item.classList.toggle("is-active",item===button));
+    });
+  });
   const distanceBetweenPointers = () => {
     const pts = [...pointers.values()];
     if (pts.length < 2) return 0;
