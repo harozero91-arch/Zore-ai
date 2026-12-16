@@ -59,12 +59,15 @@ box("monitor body",1.55,1,.12,0,2.45,-3.45,dark);
 box("monitor screen",1.38,.82,.025,0,2.47,-3.37,glass);
 box("monitor stand",.16,.42,.16,0,2.12,-3.48,gold);
 for(const x of [-1.15,1.15]){cylinder("chair base",.72,.12,x, .18,-.65,dark,24);cylinder("chair post",.12,.65,x,.5,-.65,gold);box("chair seat",1.25,.25,1.1,x,.95,-.65,green);box("chair back",1.25,1.35,.22,x,1.7,-1.12,green);}
+const generatedWalkers=[];
 function worker(x,z,shirt,turn=0){
  const root=new TransformNode("employee",scene);root.position.set(x,0,z);root.rotation.y=turn;
  const body=MeshBuilder.CreateCapsule("employee body",{height:1.45,radius:.34},scene);body.position.y=1.12;body.material=shirt;body.parent=root;
  const head=MeshBuilder.CreateSphere("employee head",{diameter:.58,segments:16},scene);head.position.y=2.12;head.material=skin;head.parent=root;
  const hair=MeshBuilder.CreateSphere("employee hair",{diameter:.6,segments:12,slice:0.48},scene);hair.position.y=2.32;hair.material=dark;hair.parent=root;
- for(const sx of [-.2,.2]){const leg=MeshBuilder.CreateBox("employee leg",{width:.2,height:.65,depth:.24},scene);leg.position.set(sx,.32,0);leg.material=dark;leg.parent=root;}
+ const legs=[];for(const sx of [-.2,.2]){const leg=MeshBuilder.CreateBox("employee leg",{width:.2,height:.65,depth:.24},scene);leg.position.set(sx,.32,0);leg.material=dark;leg.parent=root;legs.push(leg);}
+ const route=[[x+2,z],[x+2,z+2],[x-2,z+2],[x-2,z],[x,z-2]].map(([px,pz])=>new Vector3(Math.max(-13,Math.min(13,px)),0,Math.max(-9,Math.min(9,pz))));
+ generatedWalkers.push({node:root,legs,route,target:route[0],routeIndex:0,speed:.7+(generatedWalkers.length%3)*.12,wait:generatedWalkers.length*.7,phase:0});
  return root;
 }
 worker(-5,-2,suit,.3);worker(5,-2,green,-.3);worker(-8,4,suit,.5);worker(8,4,green,-.5);
@@ -122,8 +125,15 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
  console.info("ZORE character movement setup",{walkers:importedWalkers.length,animationGroups:importedAnimationGroups.map(g=>g.name),walkClip:importedWalkClip?.name||null});
 }
 function updateImportedCharacterMovement(now){
- if(!importedWalkers.length)return;
  const dt=Math.min(.05,Math.max(0,now-lastMovementTick));lastMovementTick=now;
+ for(const walker of generatedWalkers){
+  if(walker.wait>0){walker.wait=Math.max(0,walker.wait-dt);continue;}
+  const delta=walker.target.subtract(walker.node.position);delta.y=0;const distance=delta.length();
+  if(distance<.12){walker.routeIndex=(walker.routeIndex+1)%walker.route.length;walker.target=walker.route[walker.routeIndex];walker.wait=.5;continue;}
+  const direction=delta.scale(1/Math.max(distance,.0001));walker.node.position.addInPlace(direction.scale(Math.min(distance,walker.speed*dt)));walker.node.rotation.y=Math.atan2(direction.x,direction.z);walker.phase+=dt*8;
+  walker.legs[0].rotation.x=Math.sin(walker.phase)*.42;walker.legs[1].rotation.x=-Math.sin(walker.phase)*.42;
+ }
+ if(!importedWalkers.length)return;
  let moving=false;
  for(const walker of importedWalkers){
   if(walker.wait>0){walker.wait=Math.max(0,walker.wait-dt);continue;}
@@ -205,7 +215,7 @@ async function loadBundledOffice(){
   try{
    if(importedOfficeRoot){importedOfficeRoot.dispose(false,true);importedOfficeRoot=null;}
    const result=await SceneLoader.ImportMeshAsync("", "", url, scene, undefined, ".glb");
-   setupImportedCharacterMovement(result,min,max);console.info("ZORE rig check",{animationGroups:importedAnimationGroups.map(g=>g.name),skeletons:(result.skeletons||[]).map(sk=>({name:sk.name,bones:sk.bones.length}))});
+   console.info("ZORE rig check",{animationGroups:importedAnimationGroups.map(g=>g.name),skeletons:(result.skeletons||[]).map(sk=>({name:sk.name,bones:sk.bones.length}))});
    const meshes=result.meshes.filter(mesh=>mesh.getTotalVertices()>0);
    if(!meshes.length)throw new Error("Model GLB tidak berisi mesh.");
    let min=new Vector3(Infinity,Infinity,Infinity),max=new Vector3(-Infinity,-Infinity,-Infinity);
@@ -216,6 +226,7 @@ async function loadBundledOffice(){
    const importedRoots=[...(result.transformNodes||[]),...meshes].filter(node=>!node.parent);for(const node of importedRoots)node.parent=importedOfficeRoot;
    const scale=26/largest;importedOfficeRoot.scaling.setAll(scale);
    importedOfficeRoot.position.set(-(min.x+max.x)*.5*scale,-min.y*scale,-(min.z+max.z)*.5*scale);
+   setupImportedCharacterMovement(result,min,max);
    for(const mesh of generatedOfficeMeshes)mesh.setEnabled(false);
    camera.target.set(0,2,0);camera.radius=38;
    restoreButton.hidden=false;
@@ -240,8 +251,9 @@ modelInput.addEventListener("change",async()=>{
   if(!Number.isFinite(largest)||largest<=0)throw new Error("Ukuran model tidak valid.");
   importedOfficeRoot=new TransformNode("blender-office-root",scene);
   const importedRoots=[...(result.transformNodes||[]),...meshes].filter(node=>!node.parent);for(const node of importedRoots)node.parent=importedOfficeRoot;
-  setupImportedCharacterMovement(result,min,max);const scale=22/largest;importedOfficeRoot.scaling.setAll(scale);
+  const scale=22/largest;importedOfficeRoot.scaling.setAll(scale);
   importedOfficeRoot.position.set(-(min.x+max.x)*.5*scale,-min.y*scale,-(min.z+max.z)*.5*scale);
+  setupImportedCharacterMovement(result,min,max);
   for(const mesh of generatedOfficeMeshes)mesh.setEnabled(false);
   restoreButton.hidden=false;status.textContent="Model Blender aktif · "+file.name;
  }catch(error){status.textContent="Gagal memuat GLB: "+(error?.message||"format tidak didukung");console.error("Blender GLB import failed",error);}
