@@ -58,21 +58,45 @@ box("desk blotter",2.6,.035,1.05,0,1.82,-4,green);
 box("monitor body",1.55,1,.12,0,2.45,-3.45,dark);
 box("monitor screen",1.38,.82,.025,0,2.47,-3.37,glass);
 box("monitor stand",.16,.42,.16,0,2.12,-3.48,gold);
-for(const x of [-1.15,1.15]){cylinder("chair base",.72,.12,x, .18,-.65,dark,24);cylinder("chair post",.12,.65,x,.5,-.65,gold);box("chair seat",1.25,.25,1.1,x,.95,-.65,green);box("chair back",1.25,1.35,.22,x,1.7,-1.12,green);}
+// Dua belas workstation terpadu: meja, monitor, keyboard, dan kursi memiliki satu anchor.
+const workstationAnchors=[];
+const workstationFurniture=new Set();
+const addWorkstationMesh=m=>{workstationFurniture.add(m);return m;};
+let employeeSlot=0;
+for(const z of [-6,0,6])for(const x of [-10,-3.33,3.33,10]){
+ const anchor={x,z,seatZ:z+1.42,face:Math.PI};workstationAnchors.push(anchor);
+ addWorkstationMesh(box("workstation desk "+(employeeSlot+1),2.35,.16,1.25,x,1.18,z,wood));
+ addWorkstationMesh(box("workstation desk edge "+(employeeSlot+1),2.39,.045,1.29,x,1.275,z,gold));
+ addWorkstationMesh(box("workstation monitor body "+(employeeSlot+1),1.12,.78,.10,x,2.02,z-.43,dark));
+ addWorkstationMesh(box("workstation monitor screen "+(employeeSlot+1),1.00,.64,.025,x,2.03,z-.37,glass));
+ addWorkstationMesh(box("workstation monitor stand "+(employeeSlot+1),.12,.30,.13,x,1.63,z-.43,gold));
+ addWorkstationMesh(box("workstation keyboard "+(employeeSlot+1),.72,.045,.25,x,1.31,z+.20,dark));
+ addWorkstationMesh(box("workstation chair seat "+(employeeSlot+1),.92,.18,.88,x,.82,z+1.42,green));
+ addWorkstationMesh(box("workstation chair back "+(employeeSlot+1),.92,.95,.16,x,1.34,z+1.82,green));
+ addWorkstationMesh(cylinder("workstation chair post "+(employeeSlot+1),.13,.55,x,.48,z+1.42,gold));
+ addWorkstationMesh(cylinder("workstation chair base "+(employeeSlot+1),.72,.10,x,.17,z+1.42,dark,20));
+ employeeSlot++;
+}
+// Sembunyikan furnitur demo lama agar tidak menumpuk dengan 12 workstation baru.
+for(const mesh of scene.meshes){if(/executive desk|desk gold edge|desk pedestal|desk blotter|monitor body|monitor screen|monitor stand|chair base|chair post|chair seat|chair back|meeting table|meeting gold rim|meeting table support|meeting chair|meeting divider|divider cap/i.test(mesh.name))mesh.setEnabled(false);}
 const generatedWalkers=[];
 function worker(x,z,shirt,turn=0){
- const root=new TransformNode("employee",scene);root.position.set(x,0,z);root.rotation.y=turn;
- const body=MeshBuilder.CreateCapsule("employee body",{height:1.45,radius:.34},scene);body.position.y=1.12;body.material=shirt;body.parent=root;
- const head=MeshBuilder.CreateSphere("employee head",{diameter:.58,segments:16},scene);head.position.y=2.12;head.material=skin;head.parent=root;
- const hair=MeshBuilder.CreateSphere("employee hair",{diameter:.6,segments:12,slice:0.48},scene);hair.position.y=2.32;hair.material=dark;hair.parent=root;
- const legs=[];for(const sx of [-.2,.2]){const leg=MeshBuilder.CreateBox("employee leg",{width:.2,height:.65,depth:.24},scene);leg.position.set(sx,.32,0);leg.material=dark;leg.parent=root;legs.push(leg);}
- const route=[[x+2,z],[x+2,z+2],[x-2,z+2],[x-2,z],[x,z-2]].map(([px,pz])=>new Vector3(Math.max(-13,Math.min(13,px)),0,Math.max(-9,Math.min(9,pz))));
- generatedWalkers.push({node:root,legs,route,target:route[0],routeIndex:0,speed:.7+(generatedWalkers.length%3)*.12,wait:generatedWalkers.length*.7,phase:0});
+ const slot=generatedWalkers.length,anchor=workstationAnchors[slot]||{x,z,seatZ:z+1.4,face:Math.PI};
+ const root=new TransformNode("employee "+(slot+1),scene);root.position.set(anchor.x,0,anchor.seatZ);root.rotation.y=anchor.face;
+ const part=(name,w,h,d,px,py,pz,material)=>{const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.position.set(px,py,pz);m.material=material;m.parent=root;return m;};
+ const body=MeshBuilder.CreateCapsule("employee body "+(slot+1),{height:1.18,radius:.30},scene);body.position.set(0,1.42,0);body.material=shirt;body.parent=root;
+ const head=MeshBuilder.CreateSphere("employee head "+(slot+1),{diameter:.54,segments:16},scene);head.position.set(0,2.22,-.05);head.material=skin;head.parent=root;
+ const hair=MeshBuilder.CreateSphere("employee hair "+(slot+1),{diameter:.56,segments:12,slice:.48},scene);hair.position.set(0,2.39,-.05);hair.material=dark;hair.parent=root;
+ for(const side of [-1,1]){
+  part("employee upper arm",.20,.52,.22,side*.39,1.55,-.20,shirt).rotation.x=-.35;
+  part("employee forearm",.17,.48,.18,side*.39,1.34,-.48,skin).rotation.x=-.55;
+  part("employee thigh",.22,.58,.24,side*.17,.88,.18,dark).rotation.x=Math.PI/2;
+  part("employee lower leg",.18,.48,.20,side*.17,.49,.46,dark);
+ }
+ generatedWalkers.push({node:root,legs:[],route:[],working:true,phase:0});
  return root;
 }
-worker(-5,-2,suit,.3);worker(5,-2,green,-.3);worker(-8,4,suit,.5);worker(8,4,green,-.5);
-worker(-11,-5,green,.2);worker(-7,-6,suit,-.2);worker(-2,-7,green,.4);worker(3,-7,suit,-.4);
-worker(8,-6,green,.2);worker(11,-4,suit,-.2);worker(-5,7,green,.4);worker(5,7,suit,-.4);
+for(let i=0;i<12;i++){const a=workstationAnchors[i];worker(a.x,a.z,i%2?suit:green,Math.PI);}
 const generatedWorkerMeshes=new Set(generatedWalkers.flatMap(w=>scene.meshes.filter(m=>m.parent===w.node)));
 // Area rapat: meja panjang dan kursi menghadap meja.
 box("meeting table",8,.22,2.2,0,1.35,5,wood);box("meeting gold rim",8.05,.05,2.24,0,1.49,5,gold);
@@ -127,7 +151,11 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
   const dx=Math.min(2.2,Math.max(.5,(maxX-minX)*.16)),dz=Math.min(1.8,Math.max(.5,(maxZ-minZ)*.14));
   const points=[[dx,0],[dx,dz],[-dx,dz],[-dx,0],[0,-dz]];
   const route=points.map(([x,z])=>new Vector3(clamp(origin.x+x,minX,maxX),origin.y,clamp(origin.z+z,minZ,maxZ)));
-  importedWalkers.push({node,origin,target:route[0],route,routeIndex:0,speed:.65+(idx%4)*.12,wait:idx*.35,idx});
+  const slot=importedWalkers.length,anchor=workstationAnchors[slot];
+  if(anchor){
+   try{node.setAbsolutePosition(new Vector3(anchor.x,0,anchor.seatZ));node.rotation.y=anchor.face;}catch{}
+  }
+  importedWalkers.push({node,origin,target:route[0],route,routeIndex:0,speed:.65+(idx%4)*.12,wait:idx*.35,idx,working:true});
  }
  importedAnimationGroups=result.animationGroups||[];
  for(const group of importedAnimationGroups){try{group.stop();}catch{}}
@@ -140,6 +168,7 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
 function updateImportedCharacterMovement(now){
  const dt=Math.min(.05,Math.max(0,now-lastMovementTick));lastMovementTick=now;
  for(const walker of generatedWalkers){
+  if(walker.working)continue;
   if(walker.wait>0){walker.wait=Math.max(0,walker.wait-dt);continue;}
   const delta=walker.target.subtract(walker.node.position);delta.y=0;const distance=delta.length();
   if(distance<.12){walker.routeIndex=(walker.routeIndex+1)%walker.route.length;walker.target=walker.route[walker.routeIndex];walker.wait=.5;continue;}
@@ -149,6 +178,7 @@ function updateImportedCharacterMovement(now){
  if(!importedWalkers.length)return;
  let moving=false;
  for(const walker of importedWalkers){
+  if(walker.working)continue;
   if(walker.wait>0){walker.wait=Math.max(0,walker.wait-dt);continue;}
   const delta=walker.target.subtract(walker.node.position);delta.y=0;
   const distance=delta.length();
