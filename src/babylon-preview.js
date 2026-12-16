@@ -5,6 +5,7 @@ import { Vector3 } from "@babylonjs/core/Maths/math.vector";
 import { Color3, Color4 } from "@babylonjs/core/Maths/math.color";
 import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight";
 import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
+import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
@@ -23,19 +24,19 @@ let quality="auto",disposed=false,lastFrame=performance.now(),frames=0,fps=0;
 const engine=new Engine(canvas,false,{preserveDrawingBuffer:false,stencil:false,antialias:true,powerPreference:"high-performance"},false);
 const scene=new Scene(engine);
 scene.clearColor=new Color4(0,0,0,0);
-scene.ambientColor=new Color3(.22,.20,.17);
+scene.ambientColor=new Color3(.18,.20,.23);
 const camera=new ArcRotateCamera("zoreCamera",-Math.PI/4,1.02,35,new Vector3(0,2,0),scene);
 camera.lowerRadiusLimit=22;camera.upperRadiusLimit=180;
 camera.lowerBetaLimit=.72;camera.upperBetaLimit=1.38;
 camera.lowerAlphaLimit=-Math.PI*.82;camera.upperAlphaLimit=Math.PI*.32;
 camera.panningSensibility=95;camera.wheelPrecision=45;camera.pinchPrecision=90;camera.radius=124;camera.setTarget(new Vector3(0,0,0));
 camera.attachControl(canvas,true);
-const hemi=new HemisphericLight("softAmbient",new Vector3(0,1,0),scene);hemi.intensity=1.05;hemi.groundColor=new Color3(.30,.25,.20);
-const sun=new DirectionalLight("warmKey",new Vector3(-.45,-1,.35),scene);sun.position=new Vector3(-12,20,-8);sun.intensity=mobile?1.0:1.2;
+const hemi=new HemisphericLight("softAmbient",new Vector3(0,1,0),scene);hemi.intensity=.72;hemi.diffuse=new Color3(.78,.84,.92);hemi.groundColor=new Color3(.24,.29,.34);
+const sun=new DirectionalLight("warmKey",new Vector3(-.45,-1,.35),scene);sun.position=new Vector3(-22,32,-18);sun.intensity=mobile?.78:.95;sun.diffuse=new Color3(1,.91,.78);sun.specular=new Color3(.45,.52,.62);
 function mat(name,color,rough=.7,metal=0){
  const m=new PBRMaterial(name,scene);m.albedoColor=Color3.FromHexString(color);m.roughness=rough;m.metallic=metal;return m;
 }
-const marble=mat("ivory marble","#ddd4c4",.32,.08),wood=mat("mahogany","#4b2c20",.43,.08),gold=mat("champagne gold","#c7a56a",.28,.72),wall=mat("warm plaster","#b7a58d",.88),green=mat("emerald upholstery","#1f5b48",.76),dark=mat("dark details","#211b18",.55),skin=mat("skin","#c58d68",.8),suit=mat("navy suit","#263544",.78),glass=mat("glass","#81949a",.2,.2);
+const marble=mat("premium graphite concrete","#778591",.72,.04),wood=mat("mahogany","#4b2c20",.52,.04),gold=mat("champagne gold","#c7a56a",.38,.55),wall=mat("warm plaster","#aeb9c2",.9),green=mat("emerald upholstery","#1f5b48",.8),dark=mat("dark details","#17232e",.62),skin=mat("skin","#c58d68",.8),suit=mat("navy suit","#263544",.78),glass=mat("glass","#81949a",.24,.12);\nconst floorMain=mat("HQ satin stone floor","#87939e",.76,.035),floorExecutive=mat("executive charcoal floor","#46535f",.7,.06),floor2D=mat("2D studio floor","#687987",.78,.025),floor3D=mat("3D studio floor","#657b86",.76,.035),floorEngineering=mat("engineering floor","#536b70",.76,.04),floorResearch=mat("research floor","#777d78",.8,.02),floorLine=mat("floor inlay satin metal","#a9bac4",.42,.38);
 const cutawayRoofMeshes=[],cutawayWallMeshes=[];
 function box(name,w,h,d,x,y,z,material,opts={}){const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d,...opts},scene);m.position.set(x,y,z);m.material=material;if(/roof|canopy|ceiling/i.test(name))cutawayRoofMeshes.push(m);if(/exterior wall|.*interior wall|.*front .*wall|left .*wall|right .*wall/i.test(name))cutawayWallMeshes.push(m);return m;}
 function cylinder(name,diam,height,x,y,z,material,tess=20){const m=MeshBuilder.CreateCylinder(name,{diameter:diam,height,tessellation:tess},scene);m.position.set(x,y,z);m.material=material;return m;}
@@ -45,7 +46,7 @@ function sphere(name,diam,x,y,z,material){const m=MeshBuilder.CreateSphere(name,
 const campusMat=mat("integrated HQ ground","#c6d0c9",.92),roadMat=mat("HQ approach paving","#35424a",.95),lawnMat=mat("HQ landscape","#496b50",.98),windowMat=mat("HQ blue glass","#397a88",.22,.28),trimMat=mat("HQ cyan trim","#38c8d4",.3,.55);
 const hqFacade=mat("HQ unified facade","#526776",.72,.12),hqLight=mat("HQ light facade","#9aabb0",.7,.08),hqRoof=mat("HQ graphite roof","#263b4a",.48,.25);
 box("single integrated HQ foundation",112,.55,84,0,-.62,0,campusMat);
-box("continuous HQ main floor",108,.16,80,0,-.27,0,marble);
+box("continuous HQ main floor",108,.16,80,0,-.27,0,floorMain);
 /* Continuous outer perimeter: no detached satellite buildings. */
 box("HQ north exterior wall",108,9,.8,0,4.25,-39.6,hqFacade);
 box("HQ south exterior wall",108,9,.8,0,4.25,39.6,hqFacade);
@@ -55,7 +56,7 @@ box("HQ east exterior wall",.8,9,80,53.6,4.25,0,hqFacade);
 function hqWing(name,x,z,w,d,accent){
  const wingMat=mat(name+" architectural panel",accent,.68,.12);
  /* Hollow room shell: shared floor, perimeter walls and open glazed entry. */
- box(name+" interior floor",w,.24,d,x,-.08,z,marble);
+ box(name+" interior floor",w,.24,d,x,-.08,z,floorMaterial);\n box(name+" floor perimeter inlay",w-1,.035,.16,x,-.205,z+d/2-1,floorLine);\n box(name+" floor department runner",2.2,.025,d-4,x,-.195,z,floorLine);
  box(name+" rear interior wall",w,6.8,.35,x,3.35,z-d/2,wingMat);
  box(name+" left interior wall",.35,6.8,d,x-w/2,3.35,z,wingMat);
  box(name+" right interior wall",.35,6.8,d,x+w/2,3.35,z,wingMat);
@@ -73,10 +74,10 @@ function hqWing(name,x,z,w,d,accent){
  box(name+" illuminated fascia",w*.55,.5,.22,x,6.25,z+d/2+.25,trimMat);
 }
 /* The wing volumes physically meet the central HQ hub and corridor spine. */
-hqWing("2D CREATIVE WING",-34,-23,36,30,"#596d80");
-hqWing("3D PRODUCTION WING",34,-23,36,30,"#526f7d");
-hqWing("ENGINEERING WING",34,23,36,30,"#536f70");
-hqWing("RESEARCH QA WING",-34,23,36,30,"#77765f");
+hqWing("2D CREATIVE WING",-34,-23,36,30,"#596d80",floor2D);
+hqWing("3D PRODUCTION WING",34,-23,36,30,"#526f7d",floor3D);
+hqWing("ENGINEERING WING",34,23,36,30,"#536f70",floorEngineering);
+hqWing("RESEARCH QA WING",-34,23,36,30,"#77765f",floorResearch);
 /* Enclosed links make the whole floorplan one connected building. */
 box("northwest enclosed connector",5,5.8,9,-15.5,-3,-9.5,hqLight);
 box("northeast enclosed connector",5,5.8,9,15.5,-3,-9.5,hqLight);
@@ -84,6 +85,20 @@ box("southwest enclosed connector",5,5.8,9,-15.5,-3,9.5,hqLight);
 box("southeast enclosed connector",5,5.8,9,15.5,-3,9.5,hqLight);
 box("central executive hub roof frame",34,.45,26,0,8.1,0,hqRoof);
 box("executive hub cyan roof rim",34.5,.14,26.5,0,8.4,0,trimMat);
+/* Soft architectural lighting: warm work zones, neutral circulation, restrained cyan accents. */
+const officeLights=[];
+function addOfficeLight(name,x,y,z,color,intensity,range){
+ const light=new PointLight(name,new Vector3(x,y,z),scene);
+ light.diffuse=Color3.FromHexString(color);light.specular=new Color3(.35,.42,.5);
+ light.intensity=mobile?intensity*.68:intensity;light.range=range;
+ officeLights.push(light);return light;
+}
+addOfficeLight("executive warm ceiling light",-5,6.2,-3,"#ffe2b5",.72,28);
+addOfficeLight("executive fill ceiling light",7,6.2,5,"#d7eaff",.58,26);
+addOfficeLight("studio 2D ceiling light",-34,6.1,-23,"#e2efff",.72,28);
+addOfficeLight("studio 3D ceiling light",34,6.1,-23,"#d9f3ff",.72,28);
+addOfficeLight("engineering ceiling light",34,6.1,23,"#d8f4ee",.68,28);
+addOfficeLight("research ceiling light",-34,6.1,23,"#fff0d8",.68,28);
 /* Glass atrium opening above the existing executive office preserves its visibility. */
 box("atrium north glass canopy",30,.12,3,0,8.0,-13,windowMat);
 box("atrium south glass canopy",30,.12,3,0,8.0,13,windowMat);
@@ -106,7 +121,7 @@ const campusZones={
  employee:{label:"Employee Hub",target:new Vector3(0,2,0),radius:27}
 };
 // Ruang utama dengan lantai marmer, dinding panel kayu, dan aksen metal.
-box("marble floor",30,.35,22,0,-.2,0,marble);
+box("marble floor",30,.35,22,0,-.2,0,floorExecutive);\nfor(let x=-12;x<=12;x+=4)box("executive floor joint",.025,.012,20,x,.0,0,floorLine);\nfor(let z=-8;z<=8;z+=4)box("executive floor joint",28,.012,.025,0,.0,z,floorLine);
 box("rear wall",30,8,.45,0,3.8,-11,wall);
 box("left wall",.45,8,22,-15,3.8,0,wall);
 for(let x=-13.5;x<=13.5;x+=1.5){box("wall wood panel",.09,6.8,.08,x,3.6,-10.72,wood);box("panel gold trim",.025,6.8,.035,x+.12,3.6,-10.66,gold);}
@@ -195,7 +210,7 @@ for(const x of [-3,-1.5,1.5,3])for(const z of [2.9,7.1]){box("meeting chair seat
 box("meeting divider",.18,2.4,9,-10,1.2,1,wood);box("divider cap",.28,.12,9,-10,2.45,1,gold);
 // Lighting fixtures and columns.
 for(const x of [-10,0,10]){cylinder("gold column",.16,7,x,3.5,-8,gold,16);cylinder("column base",.42,.16,x,.12,-8,wood,20);}
-for(const x of [-8,0,8]){box("ceiling light",3,.08,.55,x,7.5,-2,gold);box("light diffuser",2.7,.04,.42,x,7.43,-2,marble);}
+for(const x of [-8,0,8]){const fixture=box("ceiling light",3,.08,.55,x,7.5,-2,gold);const diffuser=box("light diffuser",2.7,.04,.42,x,7.43,-2,floorLine);diffuser.material.emissiveColor=new Color3(.24,.29,.34);fixture.material.emissiveColor=new Color3(.12,.09,.04);}
 const generatedOfficeMeshes=new Set(scene.meshes);
 let importedOfficeRoot=null;
 let importedAnimationGroups=[];
