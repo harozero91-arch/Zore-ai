@@ -3,22 +3,157 @@ name: ZORE AI Blender Runtime Build
   workflow_dispatch:
     inputs:
       task_id:
+        description: ZORE AI task UUID
         required: true
         type: string
       version:
+        description: Task result version
         required: true
         type: string
       employee:
+        description: Employee responsible for the source files
         required: true
         type: string
       manifest_url:
+        description: Short-lived signed URL to the ZORE build manifest
         required: true
         type: string
+
 permissions:
   contents: write
+
+concurrency:
+  group: zore-blender-${{ inputs.task_id }}-v${{ inputs.version }}
+  cancel-in-progress: false
+
 jobs:
-  dispatch_probe:
+  build:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
-      - name: Confirm workflow dispatch
-        run: echo "ZORE Blender runtime workflow dispatch accepted"
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate and download ZORE manifest
+        env:
+          MANIFEST_URL: ${{ inputs.manifest_url }}
+          TASK_ID: ${{ inputs.task_id }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, os, urllib.parse, urllib.request
+          from pathlib import Path
+          url = os.environ["MANIFEST_URL"]
+          parsed = urllib.parse.urlparse(url)
+          if parsed.scheme != "https" or parsed.hostname != "qbeeohgmqoublysswagq.supabase.co":
+              raise SystemExit("Manifest URL host is not allowlisted")
+          if not parsed.path.startswith("/storage/v1/object/sign/zore-work-results/"):
+              raise SystemExit("Manifest URL path is not an approved signed ZORE Storage path")
+          with urllib.request.urlopen(url, timeout=30) as response:
+              raw = response.read(4_000_001)
+          if len(raw) > 4_000_000:
+              raise SystemExit("Manifest exceeds 4 MB")
+          data = json.loads(raw)
+          if str(data.get("task_id")) != os.environ["TASK_ID"]:
+              raise SystemExit("Manifest task_id mismatch")
+          if str(data.get("version")) != os.environ["VERSION"]:
+              raise SystemExit("Manifest version mismatch")
+          files = data.get("files")
+          if not isinstance(files, list) or not 1 <= len(files) <= 30:
+              raise SystemExit("Manifest must contain 1-30 files")
+          Path("/tmp/zore-manifest.json").write_text(json.dumps(data), encoding="utf-8")
+          print(f"Validated manifest: {len(files)} files")
+          PY
+
+      - name: Materialize source files safely
+        env:
+          TASK_ID: ${{ inputs.task_id }}
+          VERSION: ${{ inputs.version }}
+          EMPLOYEE: ${{ inputs.employee }}
+        run: |
+          set -euo pipefail
+          mkdir -p "zore-build/${TASK_ID}/v${VERSION}"
+          python3 - <<'PY'
+          import base64, json, os
+          from pathlib import Path, PurePosixPath
+          data = json.loads(Path("/tmp/zore-manifest.json").read_text(encoding="utf-8"))
+          root = Path("zore-build") / os.environ["TASK_ID"] / ("v" + os.environ["VERSION"])
+          total = 0
+          blocked = {".git", ".github", "node_modules"}
+          for item in data["files"]:
+              rel = str(item.get("path", "")).replace("\\", "/")
+              p = PurePosixPath(rel)
+              if not rel or p.is_absolute() or any(part in ("", ".", "..") for part in p.parts):
+                  raise SystemExit(f"Unsafe file path: {rel}")
+              if any(part.lower() in blocked for part in p.parts):
+                  raise SystemExit(f"Blocked path: {rel}")
+              if p.name.lower() in (".env", ".npmrc", ".pypirc") or p.suffix.lower() in (".pem", ".key", ".p12"):
+                  raise SystemExit(f"Sensitive file type is blocked: {rel}")
+              if "content_base64" in item and item["content_base64"] is not None:
+                  content = base64.b64decode(item["content_base64"], validate=True)
+              else:
+                  content = str(item.get("content", "")).encode("utf-8")
+              if not content or len(content) > 512_000:
+                  raise SystemExit(f"Empty or oversized file: {rel}")
+              total += len(content)
+              if total > 3_000_000:
+                  raise SystemExit("Total source size exceeds 3 MB")
+              dest = root.joinpath(*p.parts)
+              dest.parent.mkdir(parents=True, exist_ok=True)
+              dest.write_bytes(content)
+          (root / "BUILD-INFO.txt").write_text(
+              "ZORE AI source artifact\nTask: " + os.environ["TASK_ID"] +
+              "\nVersion: " + os.environ["VERSION"] +
+              "\nEmployee: " + os.environ["EMPLOYEE"] + "\n",
+              encoding="utf-8"
+          )
+          print(f"Materialized {len(data['files'])} source files ({total} bytes)")
+          PY
+
+      - name: Install Blender and run actual scene build
+        env:
+          TASK_ID: ${{ inputs.task_id }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          ROOT="zore-build/$TASK_ID/v$VERSION"
+          SCRIPT="$ROOT/scripts/build_house_model.py"
+          CONFIG="$ROOT/config/production-config.json"
+          test -f "$SCRIPT" || { echo "Blender Python source missing"; exit 1; }
+          test -f "$CONFIG" || { echo "Production config missing"; exit 1; }
+          sudo apt-get update
+          sudo apt-get install -y blender
+          BLENDER_VERSION="$(blender --version | head -n 1)"
+          export BLENDER_VERSION
+          python3 scripts/validate_blender_output.py "$ROOT" preflight
+          blender --background --factory-startup --python-exit-code 1 --python "$SCRIPT" 2>&1 | tee "$ROOT/blender-runtime.log"
+          python3 scripts/validate_blender_output.py "$ROOT" postflight
+
+      - name: Commit verified source and GLB artifacts
+        env:
+          TASK_ID: ${{ inputs.task_id }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          BRANCH="zore-artifact/$TASK_ID-v$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --force-create "$BRANCH"
+          git add "zore-build/$TASK_ID/v$VERSION"
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+          else
+            git commit -m "Add verified ZORE Blender artifacts $TASK_ID v$VERSION"
+            git push --force-with-lease origin "$BRANCH"
+          fi
+
+      - name: Upload source, GLB and Blender test report
+        uses: actions/upload-artifact@v4
+        with:
+          name: zore-blender-${{ inputs.task_id }}-v${{ inputs.version }}
+          path: zore-build/${{ inputs.task_id }}/v${{ inputs.version }}/
+          if-no-files-found: error
+          retention-days: 14
