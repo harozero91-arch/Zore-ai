@@ -1536,7 +1536,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
       p_report: out.laporan, p_issues: out.kendala, p_requires_build: (requiresBuild && Array.isArray(out.files) && out.files.length > 0),
     });
     if (error) throw new Error(error.message);
-    if (ok !== true) await updateRepairRunForTask(t,{status:'failed_ceo',blocked_reason:'Worker tidak berhasil mengunci penyelesaian versi revisi.'});
+    if (ok !== true) await updateRepairRunForTask(t,{status:'failed',blocked_reason:'Worker tidak berhasil mengunci penyelesaian versi revisi.'});
     else await updateRepairRunForTask(t,{status:'testing',test_report:{worker_completion:'passed',version:Number(t.version||1),source_validation:'passed',artifact_persistence:'pending'}});
     // Persist each completed deliverable as a real downloadable Markdown artifact.
     let artifact: { path: string; file_name: string } | null = null;
@@ -1711,7 +1711,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     }
     if(ok===true){
       if(artifactError){
-        await updateRepairRunForTask(t,{status:'failed_ceo',blocked_reason:'Penyimpanan/verifikasi artefak gagal: '+artifactError.slice(0,1000),test_report:{worker_completion:'passed',artifact_persistence:'failed',error:artifactError.slice(0,1000)}});
+        await updateRepairRunForTask(t,{status:'failed',blocked_reason:'Penyimpanan/verifikasi artefak gagal: '+artifactError.slice(0,1000),test_report:{worker_completion:'passed',artifact_persistence:'failed',error:artifactError.slice(0,1000)}});
       }else if(requiresBuild){
         await updateRepairRunForTask(t,{status:'testing',test_report:{worker_completion:'passed',artifact_persistence:'passed',build_status:'queued_or_running',version:Number(t.version||1)}});
       }else{
@@ -1722,7 +1722,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     if(trace.length) await db.from('office_reports').insert({owner_id:t.owner_id,task_id:t.id,employee_idx:t.employee_idx,kind:'issue',body:'Provider trace Worker: '+JSON.stringify(trace.slice(-24)).slice(0,5000)});
-    await updateRepairRunForTask(t,{status:'failed_ceo',blocked_reason:message.slice(0,1200),test_report:{worker_completion:'failed',error:message.slice(0,1200),provider_trace:trace.slice(-24)}});
+    await updateRepairRunForTask(t,{status:'failed',blocked_reason:message.slice(0,1200),test_report:{worker_completion:'failed',error:message.slice(0,1200),provider_trace:trace.slice(-24)}});
     await db.rpc('office_fail_task', { p_task: t.id, p_worker: workerId, p_error: message });
     return { id: t.id, saved: false, error: message };
   }
