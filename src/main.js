@@ -354,7 +354,7 @@ function renderEmployeeStage(stage){
   const results=resultRows.filter(r=>r.task_id===stage.id).sort((a,b)=>b.version-a.version);
   const activities=officeData.activity.filter(a=>a.task_id===stage.id).sort((a,b)=>new Date(a.created_at)-new Date(b.created_at));
   const repair=repairRuns.filter(r=>String(r.task_id)===String(stage.id)).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at))[0];
-  const repairLabels={analyzing:"Sedang dianalisis",repairing:"Sedang diperbaiki",waiting_division:"Menunggu bantuan divisi",testing:"Sedang diuji",auditing:"Menunggu audit",completed:"Perbaikan selesai · menunggu CEO",failed_ceo:"Gagal · membutuhkan keputusan CEO"};
+  const repairLabels={analyzing:"Sedang dianalisis",repairing:"Sedang diperbaiki",waiting_division:"Menunggu bantuan divisi",testing:"Sedang diuji",auditing:"Sedang diaudit",completed:"Perbaikan selesai",blocked:"Terhambat · perlu pemeriksaan",failed:"Perbaikan gagal · lihat laporan",failed_ceo:"Riwayat lama · status persetujuan CEO"};
   const author=Number(stage.stage_order||0)===0?"Manajer / perencana alur":(employee?.name||"Karyawan");
   return `<article class="team-stage"><div class="team-stage-head"><div><span class="team-stage-number">TAHAP ${Number(stage.stage_order||0)+1} · ${esc(employee?.title||"Perencanaan manajer")}</span><h4>${esc(stage.title)}</h4><small>Penanggung jawab: ${esc(author)}</small></div><span class="task-status ${esc(status)}">${esc(taskStatusLabel(stage))}</span></div><p class="team-stage-summary">${esc((stage.instructions||"").slice(0,220))}</p>${repair?'<section class="self-repair-card"><strong>SELF-REPAIR · '+esc(repairLabels[repair.status]||repair.status)+'</strong><p>'+esc(repair.diagnosis||repair.blocked_reason||"Analisis sedang disiapkan.")+'</p>'+(repair.root_cause?'<small>Akar masalah: '+esc(repair.root_cause)+'</small>':"")+(repair.collaborator_idx!==null?'<small>Kolaborator: '+esc(employeeByIdx(repair.collaborator_idx)?.name||("Karyawan "+repair.collaborator_idx))+'</small>':"")+(repair.blocked_reason?'<p class="task-error">'+esc(repair.blocked_reason)+'</p>':"")+'</section>':""}<details class="stage-detail"><summary>Lihat detail pekerjaan, laporan, dan hasil</summary>
   <p class="team-stage-instructions">${esc(stage.instructions||"Instruksi tahap tidak tersedia.")}</p>
@@ -868,7 +868,7 @@ async function handleWorkListClick(event){
       showNotice("Self-Repair gagal: "+reason,"error");return;
     }
     await syncOffice(true);
-    showNotice(detail.needs_ceo?"Analisis selesai, tetapi menunggu keputusan CEO.":detail.already_running?"Self-Repair sudah berjalan; sistem melanjutkan proses yang sama.":"Diagnosis tersimpan. Revisi versi baru diteruskan ke antrean karyawan AI.","success");
+    showNotice(detail.requires_authorization?"Tindakan berisiko tinggi ditahan untuk otorisasi; pekerjaan rutin tidak dihentikan.":detail.blocked?"Self-Repair dihentikan setelah batas percobaan. Lihat laporan untuk analisis berikutnya.":detail.already_running?"Self-Repair sudah berjalan; sistem melanjutkan proses yang sama.":"Diagnosis tersimpan. Revisi versi baru diteruskan ke antrean karyawan AI.","success");
     return;
   }
   const downloadButton=target.closest("[data-download-result]");
