@@ -70,10 +70,10 @@ hqWing("3D PRODUCTION WING",34,-23,36,30,"#526f7d");
 hqWing("ENGINEERING WING",34,23,36,30,"#536f70");
 hqWing("RESEARCH QA WING",-34,23,36,30,"#77765f");
 /* Enclosed links make the whole floorplan one connected building. */
-box("north enclosed corridor",18,5.8,18,0,-3,-28,hqLight);
-box("south enclosed corridor",18,5.8,18,0,-3,28,hqLight);
-box("west enclosed corridor",18,5.8,18,-43,-3,0,hqLight);
-box("east enclosed corridor",18,5.8,18,43,-3,0,hqLight);
+box("northwest enclosed connector",5,5.8,9,-15.5,-3,-9.5,hqLight);
+box("northeast enclosed connector",5,5.8,9,15.5,-3,-9.5,hqLight);
+box("southwest enclosed connector",5,5.8,9,-15.5,-3,9.5,hqLight);
+box("southeast enclosed connector",5,5.8,9,15.5,-3,9.5,hqLight);
 box("central executive hub roof frame",34,.45,26,0,8.1,0,hqRoof);
 box("executive hub cyan roof rim",34.5,.14,26.5,0,8.4,0,trimMat);
 /* Glass atrium opening above the existing executive office preserves its visibility. */
