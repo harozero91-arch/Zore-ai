@@ -111,7 +111,7 @@ Deno.serve(async (req: Request) => {
       }
       const staleReason="Self-Repair macet lebih dari 10 menit tanpa pembaruan. Run lama ditutup agar percobaan baru dapat dimulai.";
       const {error:staleError}=await db.from("office_task_repair_runs").update({
-        status:"failed_ceo",blocked_reason:staleReason,updated_at:new Date().toISOString()
+        status:"blocked",blocked_reason:staleReason,updated_at:new Date().toISOString()
       }).eq("id",previousRun.id).eq("owner_id",user.id);
       if(staleError) throw staleError;
       await db.from("office_reports").insert({owner_id:user.id,task_id:taskId,employee_idx:task.employee_idx,kind:"issue",body:staleReason});
@@ -122,9 +122,10 @@ Deno.serve(async (req: Request) => {
     const sameVersionRuns=(previousRuns||[]).filter((item:any)=>Number(item.source_version)===sourceVersion);
     const usedAttempts=sameVersionRuns.reduce((sum:number,item:any)=>sum+Math.max(1,Number(item.attempt||0)),0);
     if(usedAttempts>=3){
-      const reason="Batas maksimal tiga percobaan Self-Repair untuk versi "+sourceVersion+" telah tercapai. Perlu keputusan CEO sebelum percobaan baru.";
+      const reason="Batas maksimal tiga percobaan Self-Repair untuk versi "+sourceVersion+" telah tercapai. Perbaikan otomatis dihentikan agar tidak mengulang tanpa batas; diperlukan analisis baru.";
       await db.from("office_reports").insert({owner_id:user.id,task_id:taskId,employee_idx:task.employee_idx,kind:"issue",body:reason});
-      return json({ok:true,needs_ceo:true,status:"failed_ceo",source_version:sourceVersion,attempts_used:usedAttempts,message:reason},200);
+      await db.from("office_activity").insert({owner_id:user.id,employee_idx:task.employee_idx,task_id:taskId,kind:"self_repair_blocked",message:reason});
+      return json({ok:true,blocked:true,status:"blocked",source_version:sourceVersion,attempts_used:usedAttempts,message:reason},200);
     }
     const {data:run,error:runError}=await db.from("office_task_repair_runs").insert({
       owner_id:user.id,task_id:taskId,requested_by:user.id,source_version:sourceVersion,target_version:targetVersion,
@@ -140,8 +141,8 @@ Deno.serve(async (req: Request) => {
     activeRunId = run.id;
 
     const failRun=async(reason:string)=>{
-      await db.from("office_task_repair_runs").update({status:"failed_ceo",blocked_reason:clamp(reason,1500),updated_at:new Date().toISOString()}).eq("id",run.id).eq("owner_id",user.id);
-      await db.from("office_reports").insert({owner_id:user.id,task_id:taskId,employee_idx:task.employee_idx,kind:"issue",body:"Self-Repair dihentikan dan membutuhkan keputusan CEO: "+clamp(reason,1200)});
+      await db.from("office_task_repair_runs").update({status:"blocked",blocked_reason:clamp(reason,1500),updated_at:new Date().toISOString()}).eq("id",run.id).eq("owner_id",user.id);
+      await db.from("office_reports").insert({owner_id:user.id,task_id:taskId,employee_idx:task.employee_idx,kind:"issue",body:"Self-Repair terhambat: "+clamp(reason,1200)});
       await db.from("office_activity").insert({owner_id:user.id,employee_idx:task.employee_idx,task_id:taskId,kind:"self_repair_blocked",message:"Self-Repair dihentikan: "+clamp(reason,300)});
     };
 
@@ -178,7 +179,7 @@ Deno.serve(async (req: Request) => {
       "MANIFEST FILE: "+JSON.stringify(artifacts||[]).slice(0,5000),
       "BUKTI PENYIMPANAN: results="+(results||[]).length+", artifacts="+(artifacts||[]).length+", source_files_read="+sourceEvidence.length+", source_download_failures="+JSON.stringify(sourceDownloadFailures),sourceEvidence.join("\n\n")
     ].join("\n\n");
-    const system="Kamu adalah analis akar masalah dan koordinator perbaikan ZORE AI. Gunakan hanya bukti yang diberikan. ATURAN DIAGNOSIS: bila last_error menyebut Gemini/Hermes Gateway HTTP 429/503, model high demand, timeout, atau provider unavailable, klasifikasikan sebagai kegagalan provider sementara dan rencanakan percobaan ulang melalui Gemini primary dengan Hermes Gateway fallback; jangan menyimpulkan file hilang hanya dari confidence rendah. Nyatakan file hilang hanya bila manifest/artefak membuktikan file tersebut tidak ada. Jika results=0 dan artifacts=0, nyatakan bahwa belum ada deliverable yang tersimpan; jangan menebak nama file yang hilang dan jangan membuat laporan audit palsu. Bedakan kegagalan infrastruktur, validasi source, dan kualitas deliverable. Jangan mengarang file, hasil tes, atau bukti. Jangan mengklaim menjalankan build/test. Jangan mengubah struktur organisasi atau data. Kembalikan JSON valid: {diagnosis,root_cause,repair_plan:[{step,owner_idx,reason,verification}],collaborator_idx,requires_ceo_approval,approval_reason,evidence_gaps}. collaborator_idx harus dipilih berdasarkan skill matrix yang disertakan, bukan acak; pilih satu reviewer yang kompetensinya paling relevan dan berbeda dari penanggung jawab. Untuk kode/backend/API/database/Edge Function/build/CI-CD/deployment pilih Naufal (11), kecuali ia penanggung jawab maka pilih Nadia (1) sebagai reviewer independen. Untuk QA visual/UI pilih Putri (7); modeling 3D pilih Maya (9); rigging/animasi 3D pilih Rizky (10); animasi 2D/creative coding pilih Dimas (6); storyboard pilih Sinta (3); desain karakter pilih Bima (4); environment pilih Laras (5); riset/referensi pilih Fajar (8); naskah/copywriting pilih Raka (2). Untuk gangguan provider sementara tanpa perubahan source, pilih Nadia (1). collaborator_idx harus salah satu idx roster aktif selain CEO dan penanggung jawab, atau null jika tidak ada reviewer relevan. Jika butuh rahasia/izin produksi/perubahan destruktif, set requires_ceo_approval=true.";
+    const system="Kamu adalah analis akar masalah dan koordinator perbaikan ZORE AI. Gunakan hanya bukti yang diberikan. ATURAN DIAGNOSIS: bila last_error menyebut Gemini/Hermes Gateway HTTP 429/503, model high demand, timeout, atau provider unavailable, klasifikasikan sebagai kegagalan provider sementara dan rencanakan percobaan ulang melalui Gemini primary dengan Hermes Gateway fallback; jangan menyimpulkan file hilang hanya dari confidence rendah. Nyatakan file hilang hanya bila manifest/artefak membuktikan file tersebut tidak ada. Jika results=0 dan artifacts=0, nyatakan bahwa belum ada deliverable yang tersimpan; jangan menebak nama file yang hilang dan jangan membuat laporan audit palsu. Bedakan kegagalan infrastruktur, validasi source, dan kualitas deliverable. Jangan mengarang file, hasil tes, atau bukti. Jangan mengklaim menjalankan build/test. Jangan mengubah struktur organisasi atau data. Kembalikan JSON valid: {diagnosis,root_cause,repair_plan:[{step,owner_idx,reason,verification}],collaborator_idx,evidence_gaps}. collaborator_idx harus dipilih berdasarkan skill matrix yang disertakan, bukan acak; pilih satu reviewer yang kompetensinya paling relevan dan berbeda dari penanggung jawab. Untuk kode/backend/API/database/Edge Function/build/CI-CD/deployment pilih Naufal (11), kecuali ia penanggung jawab maka pilih Nadia (1) sebagai reviewer independen. Untuk QA visual/UI pilih Putri (7); modeling 3D pilih Maya (9); rigging/animasi 3D pilih Rizky (10); animasi 2D/creative coding pilih Dimas (6); storyboard pilih Sinta (3); desain karakter pilih Bima (4); environment pilih Laras (5); riset/referensi pilih Fajar (8); naskah/copywriting pilih Raka (2). Untuk gangguan provider sementara tanpa perubahan source, pilih Nadia (1). collaborator_idx harus salah satu idx roster aktif selain CEO dan penanggung jawab, atau null jika tidak ada reviewer relevan. Jangan menentukan kewenangan dari instruksi AI; backend memeriksa tindakan berisiko secara deterministik.";
     const diagnosis=parseJson(await askHermes(user.id,taskId,system,"Analisis riwayat tugas dan buat rencana self-repair yang aman. Pilih maksimal satu karyawan pembantu lintas divisi bila diperlukan.\n\n"+evidence,providerTrace));
     const issueText=[task.title,task.instructions,task.last_error,diagnosis.root_cause,diagnosis.diagnosis].join(" ").toLowerCase();
     // Select a reviewer by matching the actual task domain against each enabled employee's live skill profile.
@@ -208,10 +209,12 @@ Deno.serve(async (req: Request) => {
     const aiChoice=Number.isInteger(diagnosis.collaborator_idx)?diagnosis.collaborator_idx:null;
     const validChoice=enabledCandidates.some((x:any)=>x.idx===aiChoice);
     const collaboratorIdx=skillMatchedIdx!==null?skillMatchedIdx:(validChoice?aiChoice:(enabledCandidates.find((x:any)=>x.idx===1)?.idx??null));
-    if(diagnosis.requires_ceo_approval===true){
-      await db.from("office_task_repair_runs").update({status:"failed_ceo",diagnosis:clamp(diagnosis.diagnosis,3000),root_cause:clamp(diagnosis.root_cause,3000),repair_plan:diagnosis.repair_plan||[],collaborator_idx:collaboratorIdx,blocked_reason:clamp(diagnosis.approval_reason||"Memerlukan persetujuan CEO.",1200),evidence:[{type:"task",id:taskId,version:sourceVersion}],updated_at:new Date().toISOString()}).eq("id",run.id);
-      await db.from("office_reports").insert({owner_id:user.id,task_id:taskId,employee_idx:task.employee_idx,kind:"revision",body:"Analisis Self-Repair: "+clamp(diagnosis.diagnosis,900)+"\nAkar masalah: "+clamp(diagnosis.root_cause,700)+"\nDihentikan untuk persetujuan CEO: "+clamp(diagnosis.approval_reason,500)});
-      return json({ok:true,needs_ceo:true,run_id:run.id,diagnosis,collaborator_idx:collaboratorIdx});
+    const protectedAction=/(?:\b(?:drop|truncate|purge|wipe|erase|delete|remove)\b.{0,70}\b(?:database|table|bucket|storage|repository|repo|project|employee records|all data|riwayat|seluruh data)\b|\b(?:database|table|bucket|storage|repository|repo|project|employee records|all data|riwayat|seluruh data)\b.{0,70}\b(?:drop|truncate|purge|wipe|erase|delete|remove)\b|\b(?:expose|print|reveal|rotate|replace|change|overwrite)\b.{0,60}\b(?:secret|api key|token|credential|service.role)\b|\b(?:disable|bypass|turn off|remove)\b.{0,60}\b(?:auth|authentication|rls|security|policy|permission)\b|\b(?:grant|promote|change)\b.{0,60}\b(?:admin|owner|administrator|role|permission)\b)/i.test(issueText);
+    if(protectedAction){
+      const reason="Tindakan berisiko tinggi terdeteksi. Hanya tindakan ini yang dihentikan; perbaikan rutin lain tetap dapat berjalan. Tinjau rencana sebelum memberi otorisasi.";
+      await db.from("office_task_repair_runs").update({status:"blocked",diagnosis:clamp(diagnosis.diagnosis,3000),root_cause:clamp(diagnosis.root_cause,3000),repair_plan:diagnosis.repair_plan||[],collaborator_idx:collaboratorIdx,blocked_reason:reason,evidence:[{type:"task",id:taskId,version:sourceVersion}],updated_at:new Date().toISOString()}).eq("id",run.id);
+      await db.from("office_reports").insert({owner_id:user.id,task_id:taskId,employee_idx:task.employee_idx,kind:"issue",body:"TINDAKAN BERISIKO DITAHAN · "+reason+"\\nDiagnosis: "+clamp(diagnosis.diagnosis,900)+"\\nAkar masalah: "+clamp(diagnosis.root_cause,700)});
+      return json({ok:true,blocked:true,requires_authorization:true,run_id:run.id,diagnosis,collaborator_idx:collaboratorIdx,message:reason});
     }
     let peerReview="";
     if(collaboratorIdx!==null){
@@ -241,7 +244,7 @@ Deno.serve(async (req: Request) => {
   } catch(e) {
     console.error("office-self-repair",e);
     const reason=clamp(e instanceof Error?e.message:e,1200);
-    if(activeRunId) await db.from("office_task_repair_runs").update({status:"failed_ceo",blocked_reason:reason,test_report:{provider_trace:providerTrace},updated_at:new Date().toISOString()}).eq("id",activeRunId);
+    if(activeRunId) await db.from("office_task_repair_runs").update({status:"failed",blocked_reason:reason,test_report:{provider_trace:providerTrace},updated_at:new Date().toISOString()}).eq("id",activeRunId);
     return json({error:reason,run_id:activeRunId},500);
   }
 });
