@@ -78,7 +78,7 @@ for(const z of [-6,0,6])for(const x of [-10,-3.33,3.33,10]){
  employeeSlot++;
 }
 // Sembunyikan furnitur demo lama agar tidak menumpuk dengan 12 workstation baru.
-for(const mesh of scene.meshes){if(/executive desk|desk gold edge|desk pedestal|desk blotter|monitor body|monitor screen|monitor stand|chair base|chair post|chair seat|chair back|meeting table|meeting gold rim|meeting table support|meeting chair|meeting divider|divider cap/i.test(mesh.name))mesh.setEnabled(false);}
+for(const mesh of scene.meshes){if(/^(executive desk top|desk gold edge|desk pedestal|desk blotter|monitor body|monitor screen|monitor stand|chair base|chair post|chair seat|chair back|meeting table|meeting gold rim|meeting table support|meeting chair seat|meeting chair back|meeting chair stem|meeting divider|divider cap)$/i.test(mesh.name))mesh.setEnabled(false);}
 const generatedWalkers=[];
 function worker(x,z,shirt,turn=0){
  const slot=generatedWalkers.length,anchor=workstationAnchors[slot]||{x,z,seatZ:z+1.4,face:Math.PI};
