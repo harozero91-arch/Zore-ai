@@ -52,7 +52,8 @@ async function askHermesGateway(system: string, prompt: string, employee: Employ
   }
 }
 async function askGemini(system: string, prompt: string, employee?: Employee, useGoogleSearch = false, task?: Task) {
-  if (task && !useGoogleSearch) return await askHermesGateway(system, prompt, employee, task);
+  // Gemini is the primary worker model. Hermes Gateway is the fallback when Gemini is unavailable.
+  if (task && !useGoogleSearch && !GEMINI_KEY) return await askHermesGateway(system, prompt, employee, task);
   if (useGoogleSearch && !GEMINI_KEY) throw new Error('Google Search grounding memerlukan GEMINI_API_KEY pada office-worker.');
   // Keep each worker request bounded: try the configured model, then two current Flash fallbacks once each.
   const models = [...new Set([MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'])];
@@ -120,6 +121,14 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
       const missingModel = /HTTP 404/.test(lastError);
       if (retryable || missingModel) continue;
       throw e;
+    }
+  }
+  if (task && !useGoogleSearch) {
+    console.warn('Gemini primary unavailable; trying Hermes Gateway fallback:', lastError);
+    try { return await askHermesGateway(system, prompt, employee, task); }
+    catch (fallbackError) {
+      const fallbackMessage=fallbackError instanceof Error?fallbackError.message:String(fallbackError);
+      throw new Error(`Gemini primary gagal: ${lastError}. Hermes Gateway fallback juga gagal: ${fallbackMessage}. Tugas tetap gagal eksplisit dan tidak ditandai selesai.`);
     }
   }
   throw new Error(`Semua model Gemini gagal dalam percobaan singkat (maksimal 20 detik per model): ${lastError}. Tugas tetap gagal secara eksplisit agar dapat dicoba ulang, bukan ditandai selesai.`);
@@ -743,8 +752,26 @@ async function dispatchHermesReview(t: Task, emp: Employee, priorWork: string) {
   }
   return { workflow_url: 'https://github.com/harozero91-arch/Zore-ai/actions/workflows/hermes-agent.yml', dispatch_status: 204, provider_requested: 'Gemini melalui Hermes Gateway', token_expires_in_minutes: 30 };
 }
+async function updateRepairRunForTask(t: Task, patch: Record<string, unknown>) {
+  try {
+    const {data:run,error}=await db.from('office_task_repair_runs')
+      .select('id,attempt,status')
+      .eq('task_id',t.id).eq('owner_id',t.owner_id).eq('target_version',Number(t.version||1))
+      .in('status',['analyzing','repairing','waiting_division','testing','auditing'])
+      .order('created_at',{ascending:false}).limit(1).maybeSingle();
+    if(error) throw error;
+    if(!run) return;
+    const {error:updateError}=await db.from('office_task_repair_runs').update({
+      ...patch,updated_at:new Date().toISOString()
+    }).eq('id',run.id).eq('owner_id',t.owner_id);
+    if(updateError) throw updateError;
+  } catch(error) {
+    console.error('Unable to update Self-Repair lifecycle for task',t.id,error);
+  }
+}
 async function processTask(t: Task, workerId: string, staff: Employee[]) {
   try {
+    await updateRepairRunForTask(t,{status:'repairing'});
     const emp = staff.find(e => e.idx === t.employee_idx);
     if (!emp) throw new Error('Data karyawan tidak ditemukan');
     if (!t.chain_id) {
@@ -1052,10 +1079,14 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
       try {
         const auditRaw = await askGemini(system, auditPrompt, emp, false, t);
         const auditParsed = parseJson(auditRaw);
-        const revisedReport = auditParsed?.technical_report ?? auditParsed?.technicalReport ?? auditParsed?.report;
-        if (revisedReport && typeof revisedReport === 'object') {
+        const revisedReport = auditParsed?.technical_report ?? auditParsed?.technicalReport ?? auditParsed?.report ??
+          ((auditParsed && typeof auditParsed.status === 'string' && Array.isArray(auditParsed.steps)) ? auditParsed : null);
+        if (revisedReport && typeof revisedReport === 'object' &&
+            typeof revisedReport.status === 'string' && Array.isArray(revisedReport.steps)) {
           out.technical_report = revisedReport;
           auditReportReceived = true;
+        } else {
+          console.warn('Technical evidence audit returned JSON without the required technical_report object.');
         }
       } catch (auditError) {
         console.error('Technical report evidence audit failed:', auditError);
@@ -1277,6 +1308,8 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
       p_report: out.laporan, p_issues: out.kendala, p_requires_build: (requiresBuild && Array.isArray(out.files) && out.files.length > 0),
     });
     if (error) throw new Error(error.message);
+    if (ok !== true) await updateRepairRunForTask(t,{status:'failed_ceo',blocked_reason:'Worker tidak berhasil mengunci penyelesaian versi revisi.'});
+    else await updateRepairRunForTask(t,{status:'testing',test_report:{worker_completion:'passed',version:Number(t.version||1),source_validation:'passed',artifact_persistence:'pending'}});
     // Persist each completed deliverable as a real downloadable Markdown artifact.
     let artifact: { path: string; file_name: string } | null = null;
     let artifactError: string | null = null;
@@ -1448,9 +1481,19 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
         });
       }
     }
+    if(ok===true){
+      if(artifactError){
+        await updateRepairRunForTask(t,{status:'failed_ceo',blocked_reason:'Penyimpanan/verifikasi artefak gagal: '+artifactError.slice(0,1000),test_report:{worker_completion:'passed',artifact_persistence:'failed',error:artifactError.slice(0,1000)}});
+      }else if(requiresBuild){
+        await updateRepairRunForTask(t,{status:'testing',test_report:{worker_completion:'passed',artifact_persistence:'passed',build_status:'queued_or_running',version:Number(t.version||1)}});
+      }else{
+        await updateRepairRunForTask(t,{status:'completed',completed_at:new Date().toISOString(),test_report:{worker_completion:'passed',artifact_persistence:'passed',build_status:'not_required',version:Number(t.version||1)}});
+      }
+    }
     return { id: t.id, saved: ok === true, handed_off: ok === true, artifact, artifact_error: artifactError };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
+    await updateRepairRunForTask(t,{status:'failed_ceo',blocked_reason:message.slice(0,1200),test_report:{worker_completion:'failed',error:message.slice(0,1200)}});
     await db.rpc('office_fail_task', { p_task: t.id, p_worker: workerId, p_error: message });
     return { id: t.id, saved: false, error: message };
   }
