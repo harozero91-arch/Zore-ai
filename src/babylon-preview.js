@@ -271,7 +271,7 @@ async function loadBundledOffice(){
    importedOfficeRoot.position.set(-(min.x+max.x)*.5*scale,-min.y*scale,-(min.z+max.z)*.5*scale);
    setupImportedCharacterMovement(result,min,max);
    const missingEmployees=Math.max(0,12-importedWalkers.length);
-   const visibleFallbackRoots=new Set(generatedWalkers.slice(0,missingEmployees).map(w=>w.node));
+   const visibleFallbackRoots=new Set(generatedWalkers.slice(importedWalkers.length,importedWalkers.length+missingEmployees).map(w=>w.node));
    for(const mesh of generatedOfficeMeshes){
     const isFallbackWorker=generatedWorkerMeshes.has(mesh);
     const keepFallback=isFallbackWorker&&visibleFallbackRoots.has(mesh.parent);
@@ -306,7 +306,7 @@ modelInput.addEventListener("change",async()=>{
   importedOfficeRoot.position.set(-(min.x+max.x)*.5*scale,-min.y*scale,-(min.z+max.z)*.5*scale);
   setupImportedCharacterMovement(result,min,max);
   const missingEmployees=Math.max(0,12-importedWalkers.length);
-  const visibleFallbackRoots=new Set(generatedWalkers.slice(0,missingEmployees).map(w=>w.node));
+  const visibleFallbackRoots=new Set(generatedWalkers.slice(importedWalkers.length,importedWalkers.length+missingEmployees).map(w=>w.node));
   for(const mesh of generatedOfficeMeshes){
    const isFallbackWorker=generatedWorkerMeshes.has(mesh);
    const keepFallback=isFallbackWorker&&visibleFallbackRoots.has(mesh.parent);
