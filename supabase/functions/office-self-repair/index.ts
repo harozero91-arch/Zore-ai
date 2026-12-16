@@ -181,22 +181,33 @@ Deno.serve(async (req: Request) => {
     const system="Kamu adalah analis akar masalah dan koordinator perbaikan ZORE AI. Gunakan hanya bukti yang diberikan. ATURAN DIAGNOSIS: bila last_error menyebut Gemini/Hermes Gateway HTTP 429/503, model high demand, timeout, atau provider unavailable, klasifikasikan sebagai kegagalan provider sementara dan rencanakan percobaan ulang melalui Gemini primary dengan Hermes Gateway fallback; jangan menyimpulkan file hilang hanya dari confidence rendah. Nyatakan file hilang hanya bila manifest/artefak membuktikan file tersebut tidak ada. Jika results=0 dan artifacts=0, nyatakan bahwa belum ada deliverable yang tersimpan; jangan menebak nama file yang hilang dan jangan membuat laporan audit palsu. Bedakan kegagalan infrastruktur, validasi source, dan kualitas deliverable. Jangan mengarang file, hasil tes, atau bukti. Jangan mengklaim menjalankan build/test. Jangan mengubah struktur organisasi atau data. Kembalikan JSON valid: {diagnosis,root_cause,repair_plan:[{step,owner_idx,reason,verification}],collaborator_idx,requires_ceo_approval,approval_reason,evidence_gaps}. collaborator_idx harus dipilih berdasarkan skill matrix yang disertakan, bukan acak; pilih satu reviewer yang kompetensinya paling relevan dan berbeda dari penanggung jawab. Untuk kode/backend/API/database/Edge Function/build/CI-CD/deployment pilih Naufal (11), kecuali ia penanggung jawab maka pilih Nadia (1) sebagai reviewer independen. Untuk QA visual/UI pilih Putri (7); modeling 3D pilih Maya (9); rigging/animasi 3D pilih Rizky (10); animasi 2D/creative coding pilih Dimas (6); storyboard pilih Sinta (3); desain karakter pilih Bima (4); environment pilih Laras (5); riset/referensi pilih Fajar (8); naskah/copywriting pilih Raka (2). Untuk gangguan provider sementara tanpa perubahan source, pilih Nadia (1). collaborator_idx harus salah satu idx roster aktif selain CEO dan penanggung jawab, atau null jika tidak ada reviewer relevan. Jika butuh rahasia/izin produksi/perubahan destruktif, set requires_ceo_approval=true.";
     const diagnosis=parseJson(await askHermes(user.id,taskId,system,"Analisis riwayat tugas dan buat rencana self-repair yang aman. Pilih maksimal satu karyawan pembantu lintas divisi bila diperlukan.\n\n"+evidence,providerTrace));
     const issueText=[task.title,task.instructions,task.last_error,diagnosis.root_cause,diagnosis.diagnosis].join(" ").toLowerCase();
-    let skillMatchedIdx:number|null=null;
-    if(/429|503|provider|gateway|high demand|timeout|model unavailable/.test(issueText)) skillMatchedIdx=1;
-    else if(/edge function|supabase|backend|api|database|sql|javascript|typescript|debug|bug|build|deployment|ci.?cd|vercel|source code/.test(issueText)) skillMatchedIdx=Number(task.employee_idx)===11?1:11;
-    else if(/visual|ui|css|svg|layout|clipping|overlap|responsive|accessibility/.test(issueText)) skillMatchedIdx=7;
-    else if(/rigging|skinning|weight paint|walk cycle|3d animation|facial rig/.test(issueText)) skillMatchedIdx=10;
-    else if(/3d model|modeling|mesh|topology|uv|glb|gltf|pbr/.test(issueText)) skillMatchedIdx=9;
-    else if(/2d animation|motion graphic|keyframe|easing|canvas/.test(issueText)) skillMatchedIdx=6;
-    else if(/storyboard|shot list|framing|screen direction/.test(issueText)) skillMatchedIdx=3;
-    else if(/character design|character sheet|anatomy|silhouette|costume/.test(issueText)) skillMatchedIdx=4;
-    else if(/environment|background|world.?building|lighting|scene layout/.test(issueText)) skillMatchedIdx=5;
-    else if(/research|reference|competitor|trend|source verification/.test(issueText)) skillMatchedIdx=8;
-    else if(/scriptwriting|naskah|dialog|copywriting|narrative/.test(issueText)) skillMatchedIdx=2;
+    // Select a reviewer by matching the actual task domain against each enabled employee's live skill profile.
+    const domainRules:Array<{pattern:RegExp;terms:string[]}>=[
+      {pattern:/429|503|provider|gateway|high demand|timeout|model unavailable/,terms:["provider","gateway","api","infrastruktur","model","reliability"]},
+      {pattern:/edge function|supabase|backend|api|database|sql|javascript|typescript|debug|bug|build|deployment|ci.?cd|vercel|source code/,terms:["software","engineer","backend","frontend","supabase","api","typescript","javascript","debug","database","deployment","test","ci/cd"]},
+      {pattern:/visual|ui|css|svg|layout|clipping|overlap|responsive|accessibility/,terms:["visual","qa","css","svg","layout","accessibility","design","interface"]},
+      {pattern:/rigging|skinning|weight paint|walk cycle|3d animation|facial rig/,terms:["rigging","skinning","weight","animation","walk","facial","shape keys"]},
+      {pattern:/3d model|modeling|mesh|topology|uv|glb|gltf|pbr/,terms:["3d","modeling","mesh","topology","uv","glb","gltf","pbr","technical artist"]},
+      {pattern:/2d animation|motion graphic|keyframe|easing|canvas/,terms:["2d","animation","motion","keyframe","easing","canvas","creative coding"]},
+      {pattern:/storyboard|shot list|framing|screen direction/,terms:["storyboard","shot","framing","continuity","panel"]},
+      {pattern:/character design|character sheet|anatomy|silhouette|costume/,terms:["character","anatomy","silhouette","costume","model sheet"]},
+      {pattern:/environment|background|world.?building|lighting|scene layout/,terms:["environment","world-building","lighting","layout","atmosphere"]},
+      {pattern:/research|reference|competitor|trend|source verification/,terms:["research","riset","reference","source","verification","ideation"]},
+      {pattern:/scriptwriting|naskah|dialog|copywriting|narrative/,terms:["scriptwriter","naskah","dialog","copywriting","narrative"]}
+    ];
+    const enabledCandidates=(staff||[]).filter((member:any)=>member.idx!==0&&member.idx!==task.employee_idx&&((profileByIdx.get(member.idx) as any)?.enabled!==false));
+    const domainTerms=domainRules.filter(rule=>rule.pattern.test(issueText)).flatMap(rule=>rule.terms);
+    const scoredCandidates=enabledCandidates.map((member:any)=>{
+      const profile:any=profileByIdx.get(member.idx)||{};
+      const skillText=(String(profile.system_instructions||"")+" "+String(member.persona||"")+" "+String(member.role||"")).toLowerCase();
+      const score=domainTerms.reduce((sum,term)=>sum+(skillText.includes(term.toLowerCase())?1:0),0);
+      return {idx:member.idx,score};
+    }).sort((a:any,b:any)=>b.score-a.score);
+    const bestScore=scoredCandidates[0]?.score||0;
+    const skillMatchedIdx=bestScore>0?scoredCandidates.find((x:any)=>x.score===bestScore)?.idx:null;
     const aiChoice=Number.isInteger(diagnosis.collaborator_idx)?diagnosis.collaborator_idx:null;
-    const validChoice=(staff||[]).some((x:any)=>x.idx===aiChoice&&x.idx!==0&&x.idx!==task.employee_idx&&((profileByIdx.get(x.idx) as any)?.enabled!==false));
-    const candidate=skillMatchedIdx!==null?skillMatchedIdx:(validChoice?aiChoice:1);
-    const collaboratorIdx=(staff||[]).some((x:any)=>x.idx===candidate&&x.idx!==0&&x.idx!==task.employee_idx&&((profileByIdx.get(x.idx) as any)?.enabled!==false))?candidate:((staff||[]).some((x:any)=>x.idx===1&&x.idx!==task.employee_idx)?1:null);
+    const validChoice=enabledCandidates.some((x:any)=>x.idx===aiChoice);
+    const collaboratorIdx=skillMatchedIdx!==null?skillMatchedIdx:(validChoice?aiChoice:(enabledCandidates.find((x:any)=>x.idx===1)?.idx??null));
     if(diagnosis.requires_ceo_approval===true){
       await db.from("office_task_repair_runs").update({status:"failed_ceo",diagnosis:clamp(diagnosis.diagnosis,3000),root_cause:clamp(diagnosis.root_cause,3000),repair_plan:diagnosis.repair_plan||[],collaborator_idx:collaboratorIdx,blocked_reason:clamp(diagnosis.approval_reason||"Memerlukan persetujuan CEO.",1200),evidence:[{type:"task",id:taskId,version:sourceVersion}],updated_at:new Date().toISOString()}).eq("id",run.id);
       await db.from("office_reports").insert({owner_id:user.id,task_id:taskId,employee_idx:task.employee_idx,kind:"revision",body:"Analisis Self-Repair: "+clamp(diagnosis.diagnosis,900)+"\nAkar masalah: "+clamp(diagnosis.root_cause,700)+"\nDihentikan untuk persetujuan CEO: "+clamp(diagnosis.approval_reason,500)});
@@ -207,8 +218,8 @@ Deno.serve(async (req: Request) => {
       const peer=(staff||[]).find((x:any)=>x.idx===collaboratorIdx);
       await db.from("office_task_repair_runs").update({status:"waiting_division",diagnosis:clamp(diagnosis.diagnosis,3000),root_cause:clamp(diagnosis.root_cause,3000),repair_plan:diagnosis.repair_plan||[],collaborator_idx:collaboratorIdx,updated_at:new Date().toISOString()}).eq("id",run.id);
       const peerProfile:any=profileByIdx.get(collaboratorIdx)||{};
-      const peerSystem="Kamu "+peer.name+", "+peer.role+". "+String(peerProfile.system_instructions||"")+" Bertindak sebagai peninjau lintas divisi ZORE berdasarkan skill upgrade aktif. Periksa bukti, kecocokan akar masalah, keamanan, risiko regresi, dan checklist verifikasi sesuai kompetensimu. Jangan mengarang hasil tes atau mengklaim mengubah source. Kembalikan JSON {review,risks,required_changes,verification_checks,files_to_inspect}.";
-      try{peerReview=await askHermes(user.id,taskId,peerSystem,"Tinjau rencana ini secara independen.\n"+JSON.stringify({task:task.title,diagnosis:diagnosis.diagnosis,root_cause:diagnosis.root_cause,repair_plan:diagnosis.repair_plan,evidence_gaps:diagnosis.evidence_gaps}),providerTrace);}
+      const peerSystem="Kamu "+peer.name+", "+peer.role+". "+String(peerProfile.system_instructions||"")+" Bertindak sebagai reviewer teknis lintas divisi yang wajib menggunakan kompetensi aktifmu. Periksa source evidence dan artefak asli yang disertakan, bukan hanya ringkasan diagnosis. Berikan temuan yang menunjuk path/baris bila tersedia, cek kesesuaian perubahan dengan brief, risiko regresi, keamanan, serta checklist verifikasi konkret. Jika source evidence kosong atau tidak lengkap, tandai BLOCKED dan sebutkan bahan yang kurang. Jangan mengarang hasil tes atau mengklaim mengubah source. Kembalikan JSON {review,status,risks,required_changes,verification_checks,files_to_inspect,missing_evidence}.";
+      try{peerReview=await askHermes(user.id,taskId,peerSystem,"TINJAUAN SOURCE DAN RENCANA SELF-REPAIR.\n"+JSON.stringify({task:task.title,instructions:task.instructions,source_version:sourceVersion,source_files:sourceEvidence,source_download_failures:sourceDownloadFailures,latest_result:latest?.content||null,reports:reports||[],builds:builds||[],diagnosis:diagnosis.diagnosis,root_cause:diagnosis.root_cause,repair_plan:diagnosis.repair_plan,evidence_gaps:diagnosis.evidence_gaps}),providerTrace);}
        catch(peerError){peerReview=JSON.stringify({status:"review_unavailable",error:clamp(peerError instanceof Error?peerError.message:peerError,500)});}
     }
     const planText=JSON.stringify({self_repair_run_id:run.id,source_version:sourceVersion,target_version:targetVersion,diagnosis:diagnosis.diagnosis,root_cause:diagnosis.root_cause,repair_plan:diagnosis.repair_plan,collaborator_idx:collaboratorIdx,peer_review:peerReview,evidence_gaps:diagnosis.evidence_gaps,mandatory:"Baca file sumber versi sebelumnya dan semua laporan/build error yang disertakan. Perbaiki hanya akar masalah. Simpan hasil sebagai versi baru. Jangan mengaku tes lulus jika belum ada log nyata. Setelah source diperbaiki, jalankan build/test yang tersedia. Jika bukti belum cukup, laporkan partial/blocked."});
