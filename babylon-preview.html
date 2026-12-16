@@ -380,9 +380,14 @@ body.zore-debug-on #viewport .stats{display:block}
 #gameHud .ai-workforce-section{padding:20px}
 @media(max-width:760px){
   #gameHud .game-hud-panel{
-    inset:calc(env(safe-area-inset-top,0px) + 6px) 5px calc(6px + env(safe-area-inset-bottom,0px));
-    border-radius:17px;
+    inset:calc(env(safe-area-inset-top,0px) + 84px) 5px calc(8px + env(safe-area-inset-bottom,0px));
+    max-height:none;height:auto;display:flex;flex-direction:column;
+    border-radius:17px;overflow:hidden;
   }
+  #gameHud .game-hud-panel.open{display:flex}
+  #gameHud .game-hud-header,#gameHud .game-hud-tabs{flex-shrink:0}
+  #gameHud .game-hud-view:not([hidden]){display:block;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+  #gameHud .game-hud-view[hidden]{display:none}
   #gameHud .game-hud-header{padding:13px 14px}
   #gameHud .game-hud-header b{font-size:14px}
   #gameHud .game-hud-header small{font-size:11px}
