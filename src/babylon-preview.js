@@ -236,7 +236,7 @@ async function loadBundledOffice(){
    const scale=26/largest;importedOfficeRoot.scaling.setAll(scale);
    importedOfficeRoot.position.set(-(min.x+max.x)*.5*scale,-min.y*scale,-(min.z+max.z)*.5*scale);
    setupImportedCharacterMovement(result,min,max);
-   const showFallback=importedWalkers.length<12;
+   const showFallback=importedWalkers.length===0;
    for(const mesh of generatedOfficeMeshes)mesh.setEnabled(showFallback?generatedWorkerMeshes.has(mesh):false);
    console.info("ZORE movement fallback",{importedCharacterRoots:importedWalkers.length,proceduralEmployeesVisible:showFallback?12:0});
    camera.target.set(0,2,0);camera.radius=38;
@@ -265,7 +265,7 @@ modelInput.addEventListener("change",async()=>{
   const scale=22/largest;importedOfficeRoot.scaling.setAll(scale);
   importedOfficeRoot.position.set(-(min.x+max.x)*.5*scale,-min.y*scale,-(min.z+max.z)*.5*scale);
   setupImportedCharacterMovement(result,min,max);
-  const showFallback=importedWalkers.length<12;
+  const showFallback=importedWalkers.length===0;
    for(const mesh of generatedOfficeMeshes)mesh.setEnabled(showFallback?generatedWorkerMeshes.has(mesh):false);
    console.info("ZORE movement fallback",{importedCharacterRoots:importedWalkers.length,proceduralEmployeesVisible:showFallback?12:0});
   restoreButton.hidden=false;status.textContent="Model Blender aktif · "+file.name;
