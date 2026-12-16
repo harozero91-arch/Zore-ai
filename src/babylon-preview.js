@@ -54,7 +54,14 @@ box("HQ east exterior wall",.8,9,80,53.6,4.25,0,hqFacade);
 /* Four connected department wings share the same foundation and enclosed corridors. */
 function hqWing(name,x,z,w,d,accent){
  const wingMat=mat(name+" architectural panel",accent,.68,.12);
- box(name+" wing volume",w,7,d,x,3.5,z,wingMat);
+ /* Hollow room shell: shared floor, perimeter walls and open glazed entry. */
+ box(name+" interior floor",w,.24,d,x,-.08,z,marble);
+ box(name+" rear interior wall",w,6.8,.35,x,3.35,z-d/2,wingMat);
+ box(name+" left interior wall",.35,6.8,d,x-w/2,3.35,z,wingMat);
+ box(name+" right interior wall",.35,6.8,d,x+w/2,3.35,z,wingMat);
+ box(name+" front left wall",w*.22,6.8,.35,x-w*.39,3.35,z+d/2,wingMat);
+ box(name+" front right wall",w*.22,6.8,.35,x+w*.39,3.35,z+d/2,wingMat);
+ box(name+" front lintel",w*.56,.55,.35,x,6.55,z+d/2,wingMat);
  box(name+" wing roof",w+1,.5,d+1,x,7.25,z,hqRoof);
  box(name+" roof cyan line",w+1.1,.12,.22,x,7.57,z+d/2-.4,trimMat);
  for(let wx=x-w/2+3;wx<x+w/2-1;wx+=5){
@@ -546,7 +553,7 @@ function setInteriorMode(enabled){
  camera.radius=enabled?58:124;
  const button=document.getElementById("layerInteriorToggle");
  if(button){button.textContent=enabled?"↗ Eksterior":"👁 Interior";button.setAttribute("aria-pressed",String(enabled));}
- if(enabled)setCutaway(true);
+ if(enabled)setCutaway(true);else setCutaway(false);
 }
 document.getElementById("layerCutawayToggle")?.addEventListener("click",()=>setCutaway(!cutawayEnabled));
 document.getElementById("layerInteriorToggle")?.addEventListener("click",()=>setInteriorMode(!interiorMode));
