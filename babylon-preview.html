@@ -450,6 +450,18 @@ body.zore-debug-on #viewport .stats{display:block}
   #viewport{margin-bottom:118px}
 }
 
+
+/* Six-zone campus selector for the live Babylon preview. */
+#campusNav{position:relative;z-index:19;display:flex;align-items:center;gap:7px;padding:7px 10px;min-width:0;overflow-x:auto;scrollbar-width:thin;background:#091a28;border-bottom:1px solid #294b60}
+#campusNav .campus-nav-label{flex:0 0 auto;color:#68dce4;font:800 10px Inter,system-ui,sans-serif;letter-spacing:.13em;padding:0 5px}
+#campusNav button{flex:0 0 auto;min-height:36px;padding:7px 12px;border:1px solid #31536a;border-radius:9px;background:#142b40;color:#eaf8ff;font:700 11px Inter,system-ui,sans-serif;white-space:nowrap}
+#campusNav button.active{background:#08677d;border-color:#5bd8e1;box-shadow:0 0 0 1px #5bd8e133 inset}
+@media(max-width:760px){
+ #campusNav{gap:5px;padding:6px 8px}
+ #campusNav button{min-height:34px;padding:7px 10px;font-size:10px}
+ #campusNav .campus-nav-label{font-size:9px}
+}
+
 </style>
 </head>
 <body><div id="app">
@@ -470,6 +482,15 @@ body.zore-debug-on #viewport .stats{display:block}
   <button type="button" id="layerCameraReset">Reset</button>
   <button type="button" id="layerDebugToggle" aria-pressed="false">Debug</button>
  </div>
+</nav>
+<nav id="campusNav" aria-label="Zona kampus ZORE AI">
+ <span class="campus-nav-label">KAMPUS</span>
+ <button type="button" data-campus-zone="executive" class="active">🏢 Direksi</button>
+ <button type="button" data-campus-zone="creative">🎨 Studio 2D</button>
+ <button type="button" data-campus-zone="studio3d">🧊 Studio 3D</button>
+ <button type="button" data-campus-zone="engineering">💻 Engineering</button>
+ <button type="button" data-campus-zone="research">🔬 Research & QA</button>
+ <button type="button" data-campus-zone="employee">👥 Employee Hub</button>
 </nav>
 <main id="viewport"><canvas id="renderCanvas" aria-label="Pratinjau kantor virtual Babylon.js"></canvas><div class="hint">Geser untuk memutar · cubit untuk zoom · dua jari untuk menggeser</div><div class="stats" id="stats">Menyiapkan mesin 3D…</div></main>
 <section id="gameHud" aria-label="Tool karyawan dan game"><button id="gameHudToggle" class="game-hud-toggle" type="button">👥 Karyawan & Game <span>＋</span></button><div id="gameHudPanel" class="game-hud-panel"><header class="game-hud-header"><div><b>ZORE GAME CENTER</b><small id="gameCoinBalance">Menghubungkan data ZORE…</small></div><div><button id="gameHudRefresh" type="button">↻</button><button id="gameHudClose" type="button">×</button></div></header><nav class="game-hud-tabs"><button data-game-tab="overview" class="active" type="button">Perusahaan</button><button data-game-tab="employees" type="button">Karyawan</button><button data-game-tab="tasks" type="button">Misi & Tugas</button><button data-game-tab="workforce" type="button">AI Workforce</button></nav><div id="gameView-overview" class="game-hud-view"><div id="gameOverview" class="game-overview"><p>Memuat perkembangan perusahaan…</p></div></div><div id="gameView-employees" class="game-hud-view"><div class="game-hud-columns"><div id="gameEmployeeList" class="game-employee-list"><p>Memuat karyawan…</p></div><div id="gameEmployeeDetails" class="game-employee-details"><p>Pilih karyawan.</p></div></div></div><div id="gameView-tasks" class="game-hud-view" hidden><div id="gameTaskList" class="game-task-list"></div></div>
