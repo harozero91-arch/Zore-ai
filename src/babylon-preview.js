@@ -523,7 +523,7 @@ layerNav?.addEventListener("click",event=>{
 document.querySelectorAll("[data-layer-close]").forEach(button=>button.addEventListener("click",()=>setZoreLayer("office")));
 document.getElementById("layerZoomIn")?.addEventListener("click",()=>{camera.radius=Math.max(camera.lowerRadiusLimit,camera.radius-4);});
 document.getElementById("layerZoomOut")?.addEventListener("click",()=>{camera.radius=Math.min(camera.upperRadiusLimit,camera.radius+4);});
-document.getElementById("layerCameraReset")?.addEventListener("click",()=>{camera.setTarget(new Vector3(0,0,0));camera.alpha=-Math.PI/2;camera.beta=1.08;camera.radius=18;});
+document.getElementById("layerCameraReset")?.addEventListener("click",()=>{camera.setTarget(new Vector3(0,0,0));camera.alpha=-Math.PI/2;camera.beta=1.08;camera.radius=112;});
 document.getElementById("layerDebugToggle")?.addEventListener("click",event=>{
  const enabled=document.body.classList.toggle("zore-debug-on");event.currentTarget.setAttribute("aria-pressed",String(enabled));
  event.currentTarget.textContent=enabled?"Debug: ON":"Debug";
