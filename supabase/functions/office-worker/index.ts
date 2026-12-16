@@ -897,7 +897,10 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
       /storyboard|storybord|shot.?list|papan cerita|panel adegan|film pendek/i.test(sourceContextText);
     const characterDesignTask = emp.idx === 4 && /character design source|character sheet|desain karakter|desain character|turnaround karakter|model sheet karakter/i.test(sourceContextText);
     const expectsSourceFiles = !qaOnlyTask && /\bwebsite\b|\bweb app\b|\bhtml\b|\bcss\b|\bjavascript\b|\bcoding\b|\bsource code\b|\bprogram\b|\bdashboard\b|\baplikasi\b|\bsoftware\b|\bbuild\b|\bblender\b|\bpython\b|\bsvg\b|\bcharacter sheet\b|\bcharacter design\b|\benvironment\b|\bblueprint\b|\b3d asset\b|\basset source\b/i.test(sourceContextText);
-    const sourceFileContract = storyboardSourceTask
+    const mayaHouseModelTask = emp.idx === 9 && /3d modeling|pemodelan|modeling/i.test(sourceContextText) && /blender|python|production-config/i.test(sourceContextText);
+    const sourceFileContract = mayaHouseModelTask
+      ? `\\n\\nKONTRAK FILE MAYA KUSUMA WAJIB: Serahkan tepat dua source file lengkap pada files[]: scripts/build_house_model.py (skrip Blender bpy yang dapat dieksekusi, dengan fungsi build_site, build_house, build_walls, build_openings, setup_materials, main, dan guard __main__) serta config/production-config.json (JSON valid dengan schema_version, scene_settings, asset_specifications, materials, dan export_settings). Kedua file harus memiliki path persis seperti tertulis, content penuh, bukan blok kode di hasil/laporan. Jangan klaim Blender telah dijalankan; tandai eksekusi Blender NOT_RUN jika tidak tersedia.\\nBalas JSON valid dengan files:[{path,content,content_type}].`
+      : storyboardSourceTask
       ? `\n\nKONTRAK FILE STORYBOARD WAJIB: Field files TIDAK BOLEH kosong. Serahkan minimal satu file nyata storyboard.svg dengan content_type image/svg+xml dan content berisi SVG mandiri lengkap (viewBox, panel storyboard tersusun, label scene/panel, framing kamera, komposisi, karakter/objek, arah gerak, serta catatan visual). Jangan hanya menulis spesifikasi dalam field hasil. Field hasil tetap memuat rincian lengkap setiap scene: durasi, shot size, angle, blocking, pose/ekspresi, aksi, gerak kamera, dialog/SFX, transisi, continuity, dan prompt visual. Balas JSON valid dengan files:[{path,content,content_type}]. SVG adalah source editable, bukan gambar hasil render.`
       : expectsSourceFiles
         ? `\n\nKONTRAK SOURCE CODE WAJIB: Field files harus berisi SEMUA file source yang diminta, masing-masing dengan path relatif, content penuh dari baris pertama sampai terakhir, dan content_type yang benar. DILARANG excerpt, potongan, placeholder, TODO pengganti implementasi, pseudocode, ringkasan, atau tautan. Cocokkan seluruh nama file yang diminta di brief. Isi files adalah file nyata yang akan disimpan/diunduh; field hasil dan laporan tidak menggantikan files. Jika tidak mampu menyelesaikan semua file, status technical_report wajib partial/blocked dan sebutkan kekurangan. Jangan mengaku file lengkap bila isi tidak lengkap. Balas JSON valid dengan files:[{path,content,content_type}].`
@@ -1124,6 +1127,48 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
         }
       } catch (auditError) {
         console.error('Technical report evidence audit failed:', auditError);
+      }
+      // Maya's Blender source can be audited deterministically when Gemini/Hermes
+      // is unavailable. This is static validation, never a claim Blender was run.
+      if (!auditReportReceived && mayaHouseModelTask) {
+        const files = Array.isArray(out.files) ? out.files : [];
+        const py = files.find((file:any) => String(file.path || '').replace(/\\/g,'/') === 'scripts/build_house_model.py');
+        const configFile = files.find((file:any) => String(file.path || '').replace(/\\/g,'/') === 'config/production-config.json');
+        const pyText = typeof py?.content === 'string' ? py.content : '';
+        const configText = typeof configFile?.content === 'string' ? configFile.content : '';
+        let config: any = null;
+        try { config = JSON.parse(configText); } catch (_error) { config = null; }
+        const requiredFunctions = ['build_site','build_house','build_walls','build_openings','setup_materials','main'];
+        const missingFunctions = requiredFunctions.filter((name) => !new RegExp('\\bdef\\s+' + name + '\\s*\\(').test(pyText));
+        const checks = [
+          pyText.length >= 1200,
+          /^\\s*import\\s+bpy\\b/m.test(pyText),
+          missingFunctions.length === 0,
+          /if\\s+__name__\\s*==\\s*['"]__main__['"]/.test(pyText),
+          !!configFile,
+          !!config && typeof config === 'object' && !Array.isArray(config),
+          !!config?.schema_version && !!config?.scene_settings && !!config?.asset_specifications && !!config?.export_settings
+        ];
+        if (checks.every(Boolean)) {
+          out.technical_report = {
+            schema_version:'zore.employee-work-report.v1',
+            status:'completed',
+            confidence:'medium',
+            objective:'Menyerahkan skrip Blender Python dan konfigurasi produksi sebagai file source nyata.',
+            steps:[
+              {step:'Validasi skrip Blender',result:'scripts/build_house_model.py berisi import bpy, fungsi pemodelan wajib, dan entry point.',evidence:['scripts/build_house_model.py']},
+              {step:'Validasi konfigurasi',result:'config/production-config.json valid dan memuat schema, scene settings, spesifikasi aset, serta export settings.',evidence:['config/production-config.json']},
+              {step:'Audit statis source',result:'Pemeriksaan struktur file dan JSON lulus; ini bukan eksekusi Blender.',evidence:['scripts/build_house_model.py','config/production-config.json']},
+              {step:'Eksekusi Blender',result:'NOT_RUN — runtime Blender tidak tersedia pada worker ini; jalankan skrip di Blender untuk memverifikasi scene dan ekspor GLB.',evidence:'Tidak ada klaim eksekusi/render.'}
+            ],
+            issues:[],
+            tests:[{name:'Static Python/JSON validation',status:'passed',evidence:'Validasi struktur dan JSON saja; Blender runtime NOT_RUN.'}],
+            handoff:{next_employee:'Naufal Pradana — Dukungan coding lintas tim',next_action:'Tinjau source tersimpan dan lakukan uji Blender runtime.'}
+          };
+          auditReportReceived = true;
+        } else {
+          console.warn('Maya deterministic audit blocked: required files or static checks missing.', {missingFunctions,hasPython:!!pyText,hasConfig:!!config});
+        }
       }
     }
     let hermesDispatch: any = null;
