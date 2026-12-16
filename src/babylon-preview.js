@@ -275,9 +275,15 @@ modelInput.addEventListener("change",async()=>{
   const scale=22/largest;importedOfficeRoot.scaling.setAll(scale);
   importedOfficeRoot.position.set(-(min.x+max.x)*.5*scale,-min.y*scale,-(min.z+max.z)*.5*scale);
   setupImportedCharacterMovement(result,min,max);
-  const showFallback=importedWalkers.length===0;
-   for(const mesh of generatedOfficeMeshes)mesh.setEnabled(showFallback?generatedWorkerMeshes.has(mesh):false);
-   console.info("ZORE movement fallback",{importedCharacterRoots:importedWalkers.length,proceduralEmployeesVisible:showFallback?12:0});
+  const missingEmployees=Math.max(0,12-importedWalkers.length);
+  const visibleFallbackRoots=new Set(generatedWalkers.slice(0,missingEmployees).map(w=>w.node));
+  for(const mesh of generatedOfficeMeshes){
+   const isFallbackWorker=generatedWorkerMeshes.has(mesh);
+   const keepFallback=isFallbackWorker&&visibleFallbackRoots.has(mesh.parent);
+   mesh.setEnabled(importedWalkers.length===0?isFallbackWorker:keepFallback);
+  }
+  for(const walker of generatedWalkers)walker.node.setEnabled(importedWalkers.length===0||visibleFallbackRoots.has(walker.node));
+  console.info("ZORE employee count guard",{importedCharacterRoots:importedWalkers.length,proceduralEmployeesVisible:importedWalkers.length===0?12:missingEmployees,targetEmployees:12});
   restoreButton.hidden=false;status.textContent="Model Blender aktif · "+file.name;
  }catch(error){status.textContent="Gagal memuat GLB: "+(error?.message||"format tidak didukung");console.error("Blender GLB import failed",error);}
  modelInput.value="";
