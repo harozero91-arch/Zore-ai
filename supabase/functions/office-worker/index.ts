@@ -7,6 +7,9 @@ import { applyEvidenceBasedConfidenceGate } from './confidence-gate.ts';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 const MODEL = 'gemini-3.8-flash';
+const providerTraceByTask = new Map<string, Array<Record<string,unknown>>>();
+const waitForProvider = (ms:number) => new Promise(resolve=>setTimeout(resolve,ms));
+const retryableProviderStatus = (status:number) => [408,429,500,502,503,504].includes(status);
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
 type Employee = { idx: number; name: string; role: string; persona: string; core_identity?: string; ambition?: string; long_term_goal?: string; current_goal?: string; motivation_state?: string; initiative?: string; last_reflection?: string; ai_model?: string; ai_system_instructions?: string; ai_temperature?: number; ai_max_output_tokens?: number; ai_enabled?: boolean };
 type Task = {
@@ -22,34 +25,48 @@ function isFajarIdeationTask(task: Task, employeeIdx: number) {
 }
 async function askHermesGateway(system: string, prompt: string, employee: Employee | undefined, task: Task) {
   const gateway = 'https://qbeeohgmqoublysswagq.supabase.co/functions/v1/hermes-gateway';
-  const rawToken = Array.from(crypto.getRandomValues(new Uint8Array(32))).map((b) => b.toString(16).padStart(2, '0')).join('');
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawToken));
-  const tokenHash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
-  const { error: grantError } = await db.from('hermes_task_tokens').insert({
-    token_hash: tokenHash, owner_id: task.owner_id, task_id: task.id,
-    expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(), max_requests: 1
-  });
-  if (grantError) throw new Error('Tidak dapat membuat token tugas Hermes: ' + grantError.message);
-  try {
-    const response = await fetch(gateway, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + rawToken },
-      body: JSON.stringify({
-        model: employee?.ai_model || MODEL,
-        messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
-        temperature: Number(employee?.ai_temperature ?? 0.35),
-        max_tokens: Math.max(256, Math.min(8000, Number(employee?.ai_max_output_tokens ?? 6000)))
-      }),
-      signal: AbortSignal.timeout(70000)
+  let lastError = 'Hermes Gateway tidak mengembalikan isi jawaban.';
+  const trace=providerTraceByTask.get(task.id)||[];
+  for (let attempt=0; attempt<2; attempt++) {
+    const rawToken = Array.from(crypto.getRandomValues(new Uint8Array(32))).map((b) => b.toString(16).padStart(2, '0')).join('');
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawToken));
+    const tokenHash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    const { error: grantError } = await db.from('hermes_task_tokens').insert({
+      token_hash: tokenHash, owner_id: task.owner_id, task_id: task.id,
+      expires_at: new Date(Date.now() + 5 * 60 * 1000).toISOString(), max_requests: 1
     });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error('Hermes Gateway gagal (' + response.status + '): ' + String(payload?.error?.message || 'Permintaan gagal').slice(0, 500));
-    const content = payload?.choices?.[0]?.message?.content;
-    if (typeof content !== 'string' || !content.trim()) throw new Error('Hermes Gateway tidak mengembalikan isi jawaban.');
-    return content;
-  } finally {
-    await db.from('hermes_task_tokens').update({ revoked_at: new Date().toISOString() }).eq('token_hash', tokenHash);
+    if (grantError) throw new Error('Tidak dapat membuat token tugas Hermes: ' + grantError.message);
+    const started=Date.now();let status=0;
+    try {
+      const response = await fetch(gateway, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + rawToken },
+        body: JSON.stringify({
+          model: employee?.ai_model || MODEL,
+          messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
+          temperature: Number(employee?.ai_temperature ?? 0.35),
+          max_tokens: Math.max(256, Math.min(8000, Number(employee?.ai_max_output_tokens ?? 6000)))
+        }),
+        signal: AbortSignal.timeout(45000)
+      });
+      status=response.status;
+      const payload = await response.json().catch(() => ({}));
+      const content = payload?.choices?.[0]?.message?.content;
+      if (response.ok && typeof content === 'string' && content.trim()) {
+        trace.push({provider:'hermes-gateway',model:String(payload?.model||employee?.ai_model||MODEL),attempt:attempt+1,http_status:status,duration_ms:Date.now()-started,outcome:'success'});
+        return content;
+      }
+      lastError = 'Hermes Gateway gagal (' + response.status + '): ' + String(payload?.error?.message || 'Permintaan gagal').slice(0, 500);
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error);
+    } finally {
+      await db.from('hermes_task_tokens').update({ revoked_at: new Date().toISOString() }).eq('token_hash', tokenHash);
+    }
+    trace.push({provider:'hermes-gateway',model:employee?.ai_model||MODEL,attempt:attempt+1,http_status:status||null,duration_ms:Date.now()-started,outcome:'failed',error:lastError.slice(0,500)});
+    if (status && !retryableProviderStatus(status)) break;
+    if (attempt<1) await waitForProvider(900*Math.pow(2,attempt));
   }
+  throw new Error(lastError);
 }
 async function askGemini(system: string, prompt: string, employee?: Employee, useGoogleSearch = false, task?: Task) {
   // Gemini is the primary worker model. Hermes Gateway is the fallback when Gemini is unavailable.
@@ -58,69 +75,79 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
   // Keep each worker request bounded: try the configured model, then two current Flash fallbacks once each.
   const models = [...new Set([MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'])];
   let lastError = '';
+  const trace=task ? (providerTraceByTask.get(task.id)||[]) : [];
   for (const model of models) {
-    try {
-      const requestBody: Record<string, unknown> = {
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: {
-          temperature: Math.max(0, Math.min(2, system.includes('ZORE_SCRIPT_CREATIVE_MODE') ? Math.max(0.85, Number(employee?.ai_temperature ?? 0.85)) : Number(employee?.ai_temperature ?? 0.35))),
-          maxOutputTokens: Math.max(256, Math.min(8000, Number(employee?.ai_max_output_tokens ?? 6000))),
-          responseMimeType: 'application/json'
+    for (let attempt=0; attempt<2; attempt++) {
+      const started=Date.now();let status=0;
+      try {
+        const requestBody: Record<string, unknown> = {
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: Math.max(0, Math.min(2, system.includes('ZORE_SCRIPT_CREATIVE_MODE') ? Math.max(0.85, Number(employee?.ai_temperature ?? 0.85)) : Number(employee?.ai_temperature ?? 0.35))),
+            maxOutputTokens: Math.max(256, Math.min(8000, Number(employee?.ai_max_output_tokens ?? 6000))),
+            responseMimeType: 'application/json'
+          }
+        };
+        if (useGoogleSearch) requestBody.tools = [{ googleSearch: {} }];
+        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
+          signal: AbortSignal.timeout(20000),
+          body: JSON.stringify(requestBody)
+        });
+        status=res.status;
+        if (!res.ok) {
+          const detail = (await res.text()).slice(0, 250);
+          lastError = `Gemini ${model} HTTP ${res.status}: ${detail}`;
+          trace.push({provider:'gemini',model,attempt:attempt+1,http_status:status,duration_ms:Date.now()-started,outcome:'failed',error:lastError.slice(0,400)});
+          if (retryableProviderStatus(status) && attempt<1) { await waitForProvider(700*Math.pow(2,attempt)); continue; }
+          if (status===404 || retryableProviderStatus(status)) break;
+          throw new Error(lastError);
         }
-      };
-      // Google Search grounding is opt-in because Google may bill search queries beyond the free allowance.
-      if (useGoogleSearch) requestBody.tools = [{ googleSearch: {} }];
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
-        signal: AbortSignal.timeout(20000),
-        body: JSON.stringify(requestBody)
-      });
-      if (!res.ok) {
-        const detail = (await res.text()).slice(0, 250);
-        lastError = `Gemini ${model} HTTP ${res.status}: ${detail}`;
-        if ([408, 429, 500, 502, 503, 504].includes(res.status) || res.status === 404) continue;
-        throw new Error(lastError);
-      }
-      const data = await res.json();
-      const candidate = data?.candidates?.[0];
-      let out = candidate?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '';
-      if (!out.trim()) {
-        lastError = `Gemini ${model} tidak mengembalikan teks`;
-        continue;
-      }
-      if (useGoogleSearch) {
-        const grounding = candidate?.groundingMetadata ?? candidate?.grounding_metadata ?? {};
-        const queries = Array.isArray(grounding.webSearchQueries) ? grounding.webSearchQueries : [];
-        const chunks = Array.isArray(grounding.groundingChunks) ? grounding.groundingChunks : [];
-        const sources = chunks.map((chunk: any) => chunk?.web).filter((web: any) => web && typeof web.uri === 'string')
-          .map((web: any) => ({ title: String(web.title || web.uri), uri: web.uri }));
-        const uniqueSources = [...new Map(sources.map((source: any) => [source.uri, source])).values()];
-        if (uniqueSources.length || queries.length) {
-          const researchAppendix = [
-            '## CATATAN RISET GOOGLE SEARCH',
-            queries.length ? 'Kueri penelusuran: ' + queries.map(String).join(' | ') : '',
-            uniqueSources.length ? 'Sumber yang dikembalikan Google: ' + uniqueSources.map((source: any) => '[' + source.title + '](' + source.uri + ')').join('; ') : 'Google Search tidak mengembalikan URL sumber yang dapat dicantumkan.',
-            'Gunakan sumber ini sebagai referensi fakta/inspirasi; jangan menyalin tulisan, karakter, atau alur sumber.'
-          ].filter(Boolean).join('\n');
-          try {
-            const parsed = parseJson(out);
-            parsed.hasil = String(parsed.hasil || '') + '\n\n' + researchAppendix;
-            parsed.laporan = [String(parsed.laporan || ''), 'Tahap ini menggunakan Google Search grounding; sumber dicantumkan di hasil.'].filter(Boolean).join(' ');
-            out = JSON.stringify(parsed);
-          } catch {
-            out = JSON.stringify({ hasil: out + '\n\n' + researchAppendix, laporan: 'Hasil riset Google Search disertakan; format keluaran awal perlu ditinjau.', kendala: [], files: [] });
+        const data = await res.json();
+        const candidate = data?.candidates?.[0];
+        let out = candidate?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '';
+        if (!out.trim()) {
+          lastError = `Gemini ${model} tidak mengembalikan teks`;
+          trace.push({provider:'gemini',model,attempt:attempt+1,http_status:status,duration_ms:Date.now()-started,outcome:'empty_response',error:lastError});
+          break;
+        }
+        if (useGoogleSearch) {
+          const grounding = candidate?.groundingMetadata ?? candidate?.grounding_metadata ?? {};
+          const queries = Array.isArray(grounding.webSearchQueries) ? grounding.webSearchQueries : [];
+          const chunks = Array.isArray(grounding.groundingChunks) ? grounding.groundingChunks : [];
+          const sources = chunks.map((chunk: any) => chunk?.web).filter((web: any) => web && typeof web.uri === 'string')
+            .map((web: any) => ({ title: String(web.title || web.uri), uri: web.uri }));
+          const uniqueSources = [...new Map(sources.map((source: any) => [source.uri, source])).values()];
+          if (uniqueSources.length || queries.length) {
+            const researchAppendix = [
+              '## CATATAN RISET GOOGLE SEARCH',
+              queries.length ? 'Kueri penelusuran: ' + queries.map(String).join(' | ') : '',
+              uniqueSources.length ? 'Sumber yang dikembalikan Google: ' + uniqueSources.map((source: any) => '[' + source.title + '](' + source.uri + ')').join('; ') : 'Google Search tidak mengembalikan URL sumber yang dapat dicantumkan.',
+              'Gunakan sumber ini sebagai referensi fakta/inspirasi; jangan menyalin tulisan, karakter, atau alur sumber.'
+            ].filter(Boolean).join('\\n');
+            try {
+              const parsed = parseJson(out);
+              parsed.hasil = String(parsed.hasil || '') + '\\n\\n' + researchAppendix;
+              parsed.laporan = [String(parsed.laporan || ''), 'Tahap ini menggunakan Google Search grounding; sumber dicantumkan di hasil.'].filter(Boolean).join(' ');
+              out = JSON.stringify(parsed);
+            } catch {
+              out = JSON.stringify({ hasil: out + '\\n\\n' + researchAppendix, laporan: 'Hasil riset Google Search disertakan; format keluaran awal perlu ditinjau.', kendala: [], files: [] });
+            }
           }
         }
+        trace.push({provider:'gemini',model,attempt:attempt+1,http_status:status,duration_ms:Date.now()-started,outcome:'success'});
+        return out;
+      } catch (e) {
+        lastError = e instanceof Error ? e.message : String(e);
+        const retryable = /HTTP (408|429|500|502|503|504)|timeout|network|fetch failed/i.test(lastError);
+        const missingModel = /HTTP 404/.test(lastError);
+        trace.push({provider:'gemini',model,attempt:attempt+1,http_status:status||null,duration_ms:Date.now()-started,outcome:'failed',error:lastError.slice(0,400)});
+        if (retryable && attempt<1) { await waitForProvider(700*Math.pow(2,attempt)); continue; }
+        if (retryable || missingModel) break;
+        throw e;
       }
-      return out;
-    } catch (e) {
-      lastError = e instanceof Error ? e.message : String(e);
-      const retryable = /HTTP (408|429|500|502|503|504)|timeout|network|fetch failed/i.test(lastError);
-      const missingModel = /HTTP 404/.test(lastError);
-      if (retryable || missingModel) continue;
-      throw e;
     }
   }
   if (task && !useGoogleSearch) {
@@ -761,8 +788,9 @@ async function updateRepairRunForTask(t: Task, patch: Record<string, unknown>) {
       .order('created_at',{ascending:false}).limit(1).maybeSingle();
     if(error) throw error;
     if(!run) return;
+    const repairPatch={...patch,...(patch.status==='repairing'?{attempt:Math.min(3,Number(t.attempts||1))}:{})};
     const {error:updateError}=await db.from('office_task_repair_runs').update({
-      ...patch,updated_at:new Date().toISOString()
+      ...repairPatch,updated_at:new Date().toISOString()
     }).eq('id',run.id).eq('owner_id',t.owner_id);
     if(updateError) throw updateError;
   } catch(error) {
@@ -770,6 +798,8 @@ async function updateRepairRunForTask(t: Task, patch: Record<string, unknown>) {
   }
 }
 async function processTask(t: Task, workerId: string, staff: Employee[]) {
+  const trace:Array<Record<string,unknown>>=[];
+  providerTraceByTask.set(t.id,trace);
   try {
     await updateRepairRunForTask(t,{status:'repairing'});
     const emp = staff.find(e => e.idx === t.employee_idx);
@@ -1377,7 +1407,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
           issues: Array.isArray(suppliedReport.issues) ? suppliedReport.issues.slice(0,20) : (out.kendala || []).map((issue:string)=>({issue,severity:'medium',resolution:'Belum dinyatakan'})),
           handoff: suppliedReport.handoff && typeof suppliedReport.handoff === 'object' ? suppliedReport.handoff : {next_employee:'Manajer Kreatif / karyawan tahap berikutnya',next_action:'Baca hasil, laporan teknis, dan berkas sumber sebelum melanjutkan.',warnings:['Laporan teknis AI perlu diverifikasi terhadap bukti nyata.']},
           confidence: ['high','medium','low'].includes(String(suppliedReport.confidence)) ? suppliedReport.confidence : 'low',
-          provenance: { generated_at:new Date().toISOString(), model:emp.ai_model || MODEL, code_files_attached:(out.files||[]).length, report_origin:suppliedReport.schema_version || 'fallback-normalized' }
+          provenance: { generated_at:new Date().toISOString(), model:emp.ai_model || MODEL, provider_trace:trace.slice(-24), code_files_attached:(out.files||[]).length, report_origin:suppliedReport.schema_version || 'fallback-normalized' }
         };
         const technicalWrite = await db.from('office_reports').insert({
           owner_id:t.owner_id, task_id:t.id, employee_idx:t.employee_idx, kind:'technical',
@@ -1493,7 +1523,8 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     return { id: t.id, saved: ok === true, handed_off: ok === true, artifact, artifact_error: artifactError };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    await updateRepairRunForTask(t,{status:'failed_ceo',blocked_reason:message.slice(0,1200),test_report:{worker_completion:'failed',error:message.slice(0,1200)}});
+    if(trace.length) await db.from('office_reports').insert({owner_id:t.owner_id,task_id:t.id,employee_idx:t.employee_idx,kind:'issue',body:'Provider trace Worker: '+JSON.stringify(trace.slice(-24)).slice(0,5000)});
+    await updateRepairRunForTask(t,{status:'failed_ceo',blocked_reason:message.slice(0,1200),test_report:{worker_completion:'failed',error:message.slice(0,1200),provider_trace:trace.slice(-24)}});
     await db.rpc('office_fail_task', { p_task: t.id, p_worker: workerId, p_error: message });
     return { id: t.id, saved: false, error: message };
   }
