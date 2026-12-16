@@ -541,7 +541,7 @@ export function mountZoreVirtualOffice(host, options = {}) {
   const deskSpots = [
     [-16.5,-11.2,0],[-10.7,-11.2,0],[-16.5,-2.1,0],[-10.7,-2.1,0],
     [10.7,-11.2,Math.PI],[16.5,-11.2,Math.PI],[10.7,-2.1,Math.PI],[16.5,-2.1,Math.PI],
-    [-5.4,-11.2,0],[0,-11.2,0],[5.4,-11.2,0]
+    [-5.4,-11.2,0],[0,-11.2,0],[5.4,-11.2,0],[5.4,-2.1,Math.PI]
   ];
   deskSpots.forEach((p, i) => addDesk(p[0], p[1], p[2], i % 2 ? emeraldMat : chairMat, 2.8));
 
@@ -680,7 +680,7 @@ export function mountZoreVirtualOffice(host, options = {}) {
   executivePlaque.position.set(-20.78,3.1,0.0);
   executivePlaque.rotation.y=Math.PI/2; building.add(executivePlaque);
   box(executivePlaque,0,0,0,5.6,2.2,0.16,woodMat,false);
-  addDepartmentSign(-20.65,3.1,0.0,"ZERO AI · EXECUTIVE CAMPUS",Math.PI/2,5.0);
+  addDepartmentSign(-20.65,3.1,0.0,"ZORE AI · EXECUTIVE CAMPUS",Math.PI/2,5.0);
 
   // Panoramic glazing and champagne-metal frames bring natural daylight into the open-plan office.
   const windowGlass = new THREE.MeshPhysicalMaterial({
