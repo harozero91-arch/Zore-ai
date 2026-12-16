@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Storyboard Panels - The Rhythm Brawler</title>
+    <style>
+        :root {
+            --bg-color: #0f111a;
+            --card-bg: #1a1d2e;
+            --accent-color: #ff3366;
+            --accent-glow: rgba(255, 51, 102, 0.4);
+            --text-main: #f0f2f5;
+            --text-muted: #94a3b8;
+            --border-color: #2e3548;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            line-height: 1.6;
+            padding: 2rem 1rem;
+        }
+
+        header {
+            max-width: 1200px;
+            margin: 0 auto 2rem auto;
+            text-align: center;
+            border-bottom: 2px solid var(--border-color);
+            padding-bottom: 1.5rem;
+        }
+
+        header h1 {
+            font-size: 2.2rem;
+            color: var(--accent-color);
+            margin-bottom: 0.5rem;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        header p {
+            color: var(--text-muted);
+            font-size: 1.1rem;
+        }
+
+        .controls {
+            max-width: 1200px;
+            margin: 0 auto 2rem auto;
+            display: flex;
+            justify-content: center;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+
+        .filter-btn {
+            background-color: var(--card-bg);
+            color: var(--text-main);
+            border: 1px solid var(--border-color);
+            padding: 0.6rem 1.2rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: all 0.3s ease;
+        }
+
+        .filter-btn:hover, .filter-btn.active {
+            background-color: var(--accent-color);
+            border-color: var(--accent-color);
+            box-shadow: 0 0 10px var(--accent-glow);
+        }
+
+        .grid-container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 2rem;
+        }
+
+        .panel-card {
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+
+        .panel-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.5);
+            border-color: var(--accent-color);
+        }
+
+        .panel-header {
+            background-color: #141724;
+            padding: 0.8rem 1rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 0.9rem;
+            font-weight: bold;
+            color: var(--accent-color);
+        }
+
+        .panel-visual {
+            width: 100%;
+            height: 200px;
+            background-color: #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .panel-visual img, .panel-visual svg {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .panel-body {
+            padding: 1.2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+            flex-grow: 1;
+        }
+
+        .panel-meta {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .panel-desc {
+            font-size: 0.95rem;
+            color: var(--text-main);
+        }
+
+        footer {
+            max-width: 1200px;
+            margin: 3rem auto 0 auto;
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            border-top: 1px solid var(--border-color);
+            padding-top: 1.5rem;
+        }
+
+        @media (max-width: 768px) {
+            header h1 {
+                font-size: 1.8rem;
+            }
+            .grid-container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>The Rhythm Brawler</h1>
+        <p>Storyboard Interaktif 2D — Durasi 30 Detik</p>
+    </header>
+
+    <div class="controls">
+        <button class="filter-btn active" data-filter="all">Semua Shot</button>
+        <button class="filter-btn" data-filter="seq-1">Seq 1: Neon Alley (0-10s)</button>
+        <button class="filter-btn" data-filter="seq-2">Seq 2: Beat Drop (10-20s)</button>
+        <button class="filter-btn" data-filter="seq-3">Seq 3: Climax (20-30s)</button>
+    </div>
+
+    <main class="grid-container">
+        <!-- Panel 01 -->
+        <div class="panel-card" data-category="seq-1">
+            <div class="panel-header">
+                <span>SHOT 01</span>
+                <span>00:00 - 00:03</span>
+            </div>
+            <div class="panel-visual">
+                <object data="storyboard.svg" type="image/svg+xml">
+                    <img src="storyboard.svg" alt="Shot 01 Preview">
+                </object>
+            </div>
+            <div class="panel-body">
+                <div class="panel-meta">
+                    <span>Wide Shot (WS)</span>
+                    <span>Aturan 180°: Sumbu Kiri</span>
+                </div>
+                <p class="panel-desc">Kael berdiri di ujung gang neon remang-remang, mendengarkan ketukan bass dari headset cyberpunk.</p>
+            </div>
+        </div>
+
+        <!-- Panel 02 -->
+        <div class="panel-card" data-category="seq-1">
+            <div class="panel-header">
+                <span>SHOT 02</span>
+                <span>00:03 - 00:07</span>
+            </div>
+            <div class="panel-visual">
+                <div style="color: #94a3b8; font-size: 0.9rem; text-align: center; padding: 1rem;">Medium Close Up (MCU)<br>Kael mengaktifkan sarung tangan bass.</div>
+            </div>
+            <div class="panel-body">
+                <div class="panel-meta">
+                    <span>Medium Close Up (MCU)</span>
+                    <span>Aturan 180°: Netral</span>
+                </div>
+                <p class="panel-desc">Close up pada tangan Kael yang memukul tombol aktivasi; cahaya neon merah menyala sinkron dengan ketukan musik.</p>
+            </div>
+        </div>
+
+        <!-- Panel 03 -->
+        <div class="panel-card" data-category="seq-2">
+            <div class="panel-header">
+                <span>SHOT 03</span>
+                <span>00:10 - 00:15</span>
+            </div>
+            <div class="panel-visual">
+                <div style="color: #94a3b8; font-size: 0.9rem; text-align: center; padding: 1rem;">Action Shot / Tracking<br>Penyergapan preman sibernetik.</div>
+            </div>
+            <div class="panel-body">
+                <div class="panel-meta">
+                    <span>Tracking Shot</span>
+                    <span>Aturan 180°: Sumbu Kanan</span>
+                </div>
+                <p class="panel-desc">Tiga preman bayangan melompat dari atap. Kael menghindar tepat mengikuti tempo ketukan drum.</p>
+            </div>
+        </div>
+
+        <!-- Panel 04 -->
+        <div class="panel-card" data-category="seq-3">
+            <div class="panel-header">
+                <span>SHOT 04</span>
+                <span>00:20 - 00:30</span>
+            </div>
+            <div class="panel-visual">
+                <div style="color: #94a3b8; font-size: 0.9rem; text-align: center; padding: 1rem;">Dynamic Climax Shot<br>Pukulan pamungkas sinkronisasi.</div>
+            </div>
+            <div class="panel-body">
+                <div class="panel-meta">
+                    <span>Dutch Angle / CU</span>
+                    <span>Aturan 180°: Klimaks</span>
+                </div>
+                <p class="panel-desc">Ledakan gelombang suara dari hantaman tinju Kael melumpuhkan musuh terakhir. Layar berkedip hitam putih.</p>
+            </div>
+        </div>
+    </main>
+
+    <footer>
+        <p>&copy; 2025 ZORE AI Studio. All rights reserved. Naufal Pradana (AI Software Engineer).</p>
+    </footer>
+
+    <script>
+        const filterButtons = document.querySelectorAll('.filter-btn');
+        const panelCards = document.querySelectorAll('.panel-card');
+
+        filterButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                filterButtons.forEach(btn => btn.classList.remove('active'));
+                button.classList.add('active');
+
+                const filterValue = button.getAttribute('data-filter');
+
+                panelCards.forEach(card => {
+                    if (filterValue === 'all' || card.getAttribute('data-category') === filterValue) {
+                        card.style.display = 'flex';
+                    } else {
+                        card.style.display = 'none';
+                    }
+                });
+            });
+        });
+    </script>
+</body>
+</html>
