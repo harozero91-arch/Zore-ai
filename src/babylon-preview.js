@@ -702,8 +702,7 @@ async function runEmployeeCapabilityTest(idx){
  if(error||data?.error){if(status)status.textContent="Gagal: "+safeText(data?.message||error?.message||data?.error||"unknown");return {ok:false,message:data?.message||error?.message||data?.error};}
  if(status)status.textContent="Lulus respons · "+safeText(data.provider||data.model);
  const result=document.getElementById("aiDiscussionResult");
- if(result)result.textContent=data.employee+" ("+data.role+")
-"+data.output;
+ if(result)result.textContent=data.employee+" ("+data.role+")\\n"+data.output;
  return {ok:true,data};
 }
 document.getElementById("aiWorkforceRefresh")?.addEventListener("click",async()=>{await refreshGameData();renderAIWorkforce();});
