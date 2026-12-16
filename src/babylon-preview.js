@@ -36,7 +36,8 @@ const sun=new DirectionalLight("warmKey",new Vector3(-.45,-1,.35),scene);sun.pos
 function mat(name,color,rough=.7,metal=0){
  const m=new PBRMaterial(name,scene);m.albedoColor=Color3.FromHexString(color);m.roughness=rough;m.metallic=metal;return m;
 }
-const marble=mat("premium graphite concrete","#778591",.72,.04),wood=mat("mahogany","#4b2c20",.52,.04),gold=mat("champagne gold","#c7a56a",.38,.55),wall=mat("warm plaster","#aeb9c2",.9),green=mat("emerald upholstery","#1f5b48",.8),dark=mat("dark details","#17232e",.62),skin=mat("skin","#c58d68",.8),suit=mat("navy suit","#263544",.78),glass=mat("glass","#81949a",.24,.12);\nconst floorMain=mat("HQ satin stone floor","#87939e",.76,.035),floorExecutive=mat("executive charcoal floor","#46535f",.7,.06),floor2D=mat("2D studio floor","#687987",.78,.025),floor3D=mat("3D studio floor","#657b86",.76,.035),floorEngineering=mat("engineering floor","#536b70",.76,.04),floorResearch=mat("research floor","#777d78",.8,.02),floorLine=mat("floor inlay satin metal","#a9bac4",.42,.38);
+const marble=mat("premium graphite concrete","#778591",.72,.04),wood=mat("mahogany","#4b2c20",.52,.04),gold=mat("champagne gold","#c7a56a",.38,.55),wall=mat("warm plaster","#aeb9c2",.9),green=mat("emerald upholstery","#1f5b48",.8),dark=mat("dark details","#17232e",.62),skin=mat("skin","#c58d68",.8),suit=mat("navy suit","#263544",.78),glass=mat("glass","#81949a",.24,.12);
+const floorMain=mat("HQ satin stone floor","#87939e",.76,.035),floorExecutive=mat("executive charcoal floor","#46535f",.7,.06),floor2D=mat("2D studio floor","#687987",.78,.025),floor3D=mat("3D studio floor","#657b86",.76,.035),floorEngineering=mat("engineering floor","#536b70",.76,.04),floorResearch=mat("research floor","#777d78",.8,.02),floorLine=mat("floor inlay satin metal","#a9bac4",.42,.38);
 const cutawayRoofMeshes=[],cutawayWallMeshes=[];
 function box(name,w,h,d,x,y,z,material,opts={}){const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d,...opts},scene);m.position.set(x,y,z);m.material=material;if(/roof|canopy|ceiling/i.test(name))cutawayRoofMeshes.push(m);if(/exterior wall|.*interior wall|.*front .*wall|left .*wall|right .*wall/i.test(name))cutawayWallMeshes.push(m);return m;}
 function cylinder(name,diam,height,x,y,z,material,tess=20){const m=MeshBuilder.CreateCylinder(name,{diameter:diam,height,tessellation:tess},scene);m.position.set(x,y,z);m.material=material;return m;}
@@ -56,7 +57,9 @@ box("HQ east exterior wall",.8,9,80,53.6,4.25,0,hqFacade);
 function hqWing(name,x,z,w,d,accent,floorMaterial){
  const wingMat=mat(name+" architectural panel",accent,.68,.12);
  /* Hollow room shell: shared floor, perimeter walls and open glazed entry. */
- box(name+" interior floor",w,.24,d,x,-.08,z,floorMaterial);\n box(name+" floor perimeter inlay",w-1,.035,.16,x,-.205,z+d/2-1,floorLine);\n box(name+" floor department runner",2.2,.025,d-4,x,-.195,z,floorLine);
+ box(name+" interior floor",w,.24,d,x,-.08,z,floorMaterial);
+ box(name+" floor perimeter inlay",w-1,.035,.16,x,-.205,z+d/2-1,floorLine);
+ box(name+" floor department runner",2.2,.025,d-4,x,-.195,z,floorLine);
  box(name+" rear interior wall",w,6.8,.35,x,3.35,z-d/2,wingMat);
  box(name+" left interior wall",.35,6.8,d,x-w/2,3.35,z,wingMat);
  box(name+" right interior wall",.35,6.8,d,x+w/2,3.35,z,wingMat);
@@ -121,7 +124,9 @@ const campusZones={
  employee:{label:"Employee Hub",target:new Vector3(0,2,0),radius:27}
 };
 // Ruang utama dengan lantai marmer, dinding panel kayu, dan aksen metal.
-box("marble floor",30,.35,22,0,-.2,0,floorExecutive);\nfor(let x=-12;x<=12;x+=4)box("executive floor joint",.025,.012,20,x,.0,0,floorLine);\nfor(let z=-8;z<=8;z+=4)box("executive floor joint",28,.012,.025,0,.0,z,floorLine);
+box("marble floor",30,.35,22,0,-.2,0,floorExecutive);
+for(let x=-12;x<=12;x+=4)box("executive floor joint",.025,.012,20,x,.0,0,floorLine);
+for(let z=-8;z<=8;z+=4)box("executive floor joint",28,.012,.025,0,.0,z,floorLine);
 box("rear wall",30,8,.45,0,3.8,-11,wall);
 box("left wall",.45,8,22,-15,3.8,0,wall);
 for(let x=-13.5;x<=13.5;x+=1.5){box("wall wood panel",.09,6.8,.08,x,3.6,-10.72,wood);box("panel gold trim",.025,6.8,.035,x+.12,3.6,-10.66,gold);}
@@ -697,7 +702,8 @@ async function runEmployeeCapabilityTest(idx){
  if(error||data?.error){if(status)status.textContent="Gagal: "+safeText(data?.message||error?.message||data?.error||"unknown");return {ok:false,message:data?.message||error?.message||data?.error};}
  if(status)status.textContent="Lulus respons · "+safeText(data.provider||data.model);
  const result=document.getElementById("aiDiscussionResult");
- if(result)result.textContent=data.employee+" ("+data.role+")\n"+data.output;
+ if(result)result.textContent=data.employee+" ("+data.role+")
+"+data.output;
  return {ok:true,data};
 }
 document.getElementById("aiWorkforceRefresh")?.addEventListener("click",async()=>{await refreshGameData();renderAIWorkforce();});
