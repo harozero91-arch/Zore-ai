@@ -88,8 +88,8 @@ function worker(x,z,shirt,turn=0){
  const head=MeshBuilder.CreateSphere("employee head "+(slot+1),{diameter:.54,segments:16},scene);head.position.set(0,2.22,-.05);head.material=skin;head.parent=root;
  const hair=MeshBuilder.CreateSphere("employee hair "+(slot+1),{diameter:.56,segments:12,slice:.48},scene);hair.position.set(0,2.39,-.05);hair.material=dark;hair.parent=root;
  for(const side of [-1,1]){
-  part("employee upper arm",.20,.52,.22,side*.39,1.55,-.20,shirt).rotation.x=-.35;
-  part("employee forearm",.17,.48,.18,side*.39,1.34,-.48,skin).rotation.x=-.55;
+  part("employee upper arm",.20,.52,.22,side*.39,1.55,.48,shirt).rotation.x=-.35;
+  part("employee forearm",.17,.48,.18,side*.39,1.33,.98,skin).rotation.x=-.55;
   part("employee thigh",.22,.58,.24,side*.17,.88,.18,dark).rotation.x=Math.PI/2;
   part("employee lower leg",.18,.48,.20,side*.17,.49,.46,dark);
  }
