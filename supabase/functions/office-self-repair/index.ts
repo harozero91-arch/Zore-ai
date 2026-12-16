@@ -114,16 +114,17 @@ Deno.serve(async (req: Request) => {
       await db.from("office_activity").insert({owner_id:user.id,employee_idx:task.employee_idx,task_id:taskId,kind:"self_repair_blocked",message:"Self-Repair dihentikan: "+clamp(reason,300)});
     };
 
-    const [{data:results,error:resultError},{data:reports,error:reportError},{data:builds,error:buildError},{data:artifacts,error:artifactError},{data:activity,error:activityError},{data:employee,error:employeeError},{data:staff,error:staffError}]=await Promise.all([
+    const [{data:results,error:resultError},{data:reports,error:reportError},{data:builds,error:buildError},{data:artifacts,error:artifactError},{data:activity,error:activityError},{data:employee,error:employeeError},{data:staff,error:staffError},{data:staffProfiles,error:staffProfilesError}]=await Promise.all([
       db.from("office_task_results").select("id,version,content,model,build_status,build_error,build_workflow_url,files_manifest,storage_path,file_name,content_type,created_at").eq("owner_id",user.id).eq("task_id",taskId).order("version",{ascending:false}).limit(5),
       db.from("office_reports").select("kind,body,created_at,employee_idx").eq("owner_id",user.id).eq("task_id",taskId).order("created_at",{ascending:false}).limit(30),
       db.from("office_build_runs").select("status,workflow_name,github_run_id,branch,commit_sha,error_message,log_url,details,created_at").eq("owner_id",user.id).eq("task_id",taskId).order("created_at",{ascending:false}).limit(10),
       db.from("office_task_artifacts").select("version,relative_path,file_name,content_type,size_bytes,sha256,storage_path").eq("owner_id",user.id).eq("task_id",taskId).order("version",{ascending:false}).limit(40),
       db.from("office_activity").select("kind,message,created_at,employee_idx").eq("owner_id",user.id).eq("task_id",taskId).order("created_at",{ascending:false}).limit(30),
       db.from("office_employees").select("idx,name,role,persona").eq("owner_id",user.id).eq("idx",task.employee_idx).maybeSingle(),
-      db.from("office_employees").select("idx,name,role,persona").eq("owner_id",user.id).order("idx")
+      db.from("office_employees").select("idx,name,role,persona").eq("owner_id",user.id).order("idx"),
+      db.from("office_employee_ai_profiles").select("employee_idx,system_instructions,model,enabled").eq("owner_id",user.id)
     ]);
-    const queryError=[resultError,reportError,buildError,artifactError,activityError,employeeError,staffError].find(Boolean);
+    const queryError=[resultError,reportError,buildError,artifactError,activityError,employeeError,staffError,staffProfilesError].find(Boolean);
     if(queryError) throw queryError;
     const sourceEvidence:string[]=[];
     for(const a of (artifacts||[]).filter((x:any)=>Number(x.version)===sourceVersion && /^(text\/|application\/json|application\/xml|image\/svg\+xml)/.test(String(x.content_type||"")) && Number(x.size_bytes||0)<=60000).slice(0,8)){
@@ -131,16 +132,37 @@ Deno.serve(async (req: Request) => {
       if(!error && blob) sourceEvidence.push("FILE "+a.relative_path+"\n"+clamp(await blob.text(),10000));
     }
     const latest=(results||[])[0]||null;
+    const profileByIdx=new Map((staffProfiles||[]).map((p:any)=>[Number(p.employee_idx),p]));
+    const skillMatrix=(staff||[]).map((member:any)=>({idx:member.idx,name:member.name,role:member.role,
+      skill_contract:String((profileByIdx.get(member.idx) as any)?.system_instructions||"").split("ZORE AI SKILL UPGRADE SYSTEM (aktif):")[1]?.slice(0,1800)||member.persona,
+      enabled:(profileByIdx.get(member.idx) as any)?.enabled!==false}));
     const evidence=[
       "TUGAS: "+task.title,"INSTRUKSI ASLI: "+task.instructions,"PENANGGUNG JAWAB: "+(employee?.name||("Karyawan "+task.employee_idx))+" — "+(employee?.role||""),
+      "SKILL MATRIX ROSTER AKTIF: "+JSON.stringify(skillMatrix).slice(0,12000),
       "VERSI GAGAL: "+sourceVersion,"ERROR TERAKHIR: "+clamp(task.last_error,2500),"CATATAN REVISI LAMA: "+clamp(task.revision_note,2000),
       "HASIL SEBELUMNYA: "+clamp(latest?.content,12000),"BUILD: "+JSON.stringify(builds||[]).slice(0,8000),
       "LAPORAN: "+JSON.stringify(reports||[]).slice(0,9000),"AKTIVITAS: "+JSON.stringify(activity||[]).slice(0,5000),
       "MANIFEST FILE: "+JSON.stringify(artifacts||[]).slice(0,5000),sourceEvidence.join("\n\n")
     ].join("\n\n");
-    const system="Kamu adalah analis akar masalah dan koordinator perbaikan ZORE AI. Gunakan hanya bukti yang diberikan. ATURAN DIAGNOSIS: bila last_error menyebut Gemini/Hermes Gateway HTTP 429/503, model high demand, timeout, atau provider unavailable, klasifikasikan sebagai kegagalan provider sementara dan rencanakan percobaan ulang melalui Gemini primary dengan Hermes Gateway fallback; jangan menyimpulkan file hilang hanya dari confidence rendah. Nyatakan file hilang hanya bila manifest/artefak membuktikan file tersebut tidak ada. Bedakan kegagalan infrastruktur, validasi source, dan kualitas deliverable. Jangan mengarang file, hasil tes, atau bukti. Jangan mengklaim menjalankan build/test. Jangan mengubah struktur organisasi atau data. Kembalikan JSON valid: {diagnosis,root_cause,repair_plan:[{step,owner_idx,reason,verification}],collaborator_idx,requires_ceo_approval,approval_reason,evidence_gaps}. collaborator_idx harus salah satu idx spesialis yang tersedia selain CEO dan penanggung jawab, atau null. Jika butuh rahasia/izin produksi/perubahan destruktif, set requires_ceo_approval=true.";
+    const system="Kamu adalah analis akar masalah dan koordinator perbaikan ZORE AI. Gunakan hanya bukti yang diberikan. ATURAN DIAGNOSIS: bila last_error menyebut Gemini/Hermes Gateway HTTP 429/503, model high demand, timeout, atau provider unavailable, klasifikasikan sebagai kegagalan provider sementara dan rencanakan percobaan ulang melalui Gemini primary dengan Hermes Gateway fallback; jangan menyimpulkan file hilang hanya dari confidence rendah. Nyatakan file hilang hanya bila manifest/artefak membuktikan file tersebut tidak ada. Bedakan kegagalan infrastruktur, validasi source, dan kualitas deliverable. Jangan mengarang file, hasil tes, atau bukti. Jangan mengklaim menjalankan build/test. Jangan mengubah struktur organisasi atau data. Kembalikan JSON valid: {diagnosis,root_cause,repair_plan:[{step,owner_idx,reason,verification}],collaborator_idx,requires_ceo_approval,approval_reason,evidence_gaps}. collaborator_idx harus dipilih berdasarkan skill matrix yang disertakan, bukan acak; pilih satu reviewer yang kompetensinya paling relevan dan berbeda dari penanggung jawab. Untuk kode/backend/API/database/Edge Function/build/CI-CD/deployment pilih Naufal (11), kecuali ia penanggung jawab maka pilih Nadia (1) sebagai reviewer independen. Untuk QA visual/UI pilih Putri (7); modeling 3D pilih Maya (9); rigging/animasi 3D pilih Rizky (10); animasi 2D/creative coding pilih Dimas (6); storyboard pilih Sinta (3); desain karakter pilih Bima (4); environment pilih Laras (5); riset/referensi pilih Fajar (8); naskah/copywriting pilih Raka (2). Untuk gangguan provider sementara tanpa perubahan source, pilih Nadia (1). collaborator_idx harus salah satu idx roster aktif selain CEO dan penanggung jawab, atau null jika tidak ada reviewer relevan. Jika butuh rahasia/izin produksi/perubahan destruktif, set requires_ceo_approval=true.";
     const diagnosis=parseJson(await askHermes(user.id,taskId,system,"Analisis riwayat tugas dan buat rencana self-repair yang aman. Pilih maksimal satu karyawan pembantu lintas divisi bila diperlukan.\n\n"+evidence));
-    const collaboratorIdx=Number.isInteger(diagnosis.collaborator_idx) && (staff||[]).some((x:any)=>x.idx===diagnosis.collaborator_idx && x.idx!==0 && x.idx!==task.employee_idx) ? diagnosis.collaborator_idx : null;
+    const issueText=[task.title,task.instructions,task.last_error,diagnosis.root_cause,diagnosis.diagnosis].join(" ").toLowerCase();
+    let skillMatchedIdx:number|null=null;
+    if(/429|503|provider|gateway|high demand|timeout|model unavailable/.test(issueText)) skillMatchedIdx=1;
+    else if(/edge function|supabase|backend|api|database|sql|javascript|typescript|debug|bug|build|deployment|ci.?cd|vercel|source code/.test(issueText)) skillMatchedIdx=Number(task.employee_idx)===11?1:11;
+    else if(/visual|ui|css|svg|layout|clipping|overlap|responsive|accessibility/.test(issueText)) skillMatchedIdx=7;
+    else if(/rigging|skinning|weight paint|walk cycle|3d animation|facial rig/.test(issueText)) skillMatchedIdx=10;
+    else if(/3d model|modeling|mesh|topology|uv|glb|gltf|pbr/.test(issueText)) skillMatchedIdx=9;
+    else if(/2d animation|motion graphic|keyframe|easing|canvas/.test(issueText)) skillMatchedIdx=6;
+    else if(/storyboard|shot list|framing|screen direction/.test(issueText)) skillMatchedIdx=3;
+    else if(/character design|character sheet|anatomy|silhouette|costume/.test(issueText)) skillMatchedIdx=4;
+    else if(/environment|background|world.?building|lighting|scene layout/.test(issueText)) skillMatchedIdx=5;
+    else if(/research|reference|competitor|trend|source verification/.test(issueText)) skillMatchedIdx=8;
+    else if(/scriptwriting|naskah|dialog|copywriting|narrative/.test(issueText)) skillMatchedIdx=2;
+    const aiChoice=Number.isInteger(diagnosis.collaborator_idx)?diagnosis.collaborator_idx:null;
+    const validChoice=(staff||[]).some((x:any)=>x.idx===aiChoice&&x.idx!==0&&x.idx!==task.employee_idx&&((profileByIdx.get(x.idx) as any)?.enabled!==false));
+    const candidate=skillMatchedIdx!==null?skillMatchedIdx:(validChoice?aiChoice:1);
+    const collaboratorIdx=(staff||[]).some((x:any)=>x.idx===candidate&&x.idx!==0&&x.idx!==task.employee_idx&&((profileByIdx.get(x.idx) as any)?.enabled!==false))?candidate:((staff||[]).some((x:any)=>x.idx===1&&x.idx!==task.employee_idx)?1:null);
     if(diagnosis.requires_ceo_approval===true){
       await db.from("office_task_repair_runs").update({status:"failed_ceo",diagnosis:clamp(diagnosis.diagnosis,3000),root_cause:clamp(diagnosis.root_cause,3000),repair_plan:diagnosis.repair_plan||[],collaborator_idx:collaboratorIdx,blocked_reason:clamp(diagnosis.approval_reason||"Memerlukan persetujuan CEO.",1200),evidence:[{type:"task",id:taskId,version:sourceVersion}],updated_at:new Date().toISOString()}).eq("id",run.id);
       await db.from("office_reports").insert({owner_id:user.id,task_id:taskId,employee_idx:task.employee_idx,kind:"revision",body:"Analisis Self-Repair: "+clamp(diagnosis.diagnosis,900)+"\nAkar masalah: "+clamp(diagnosis.root_cause,700)+"\nDihentikan untuk persetujuan CEO: "+clamp(diagnosis.approval_reason,500)});
@@ -150,7 +172,8 @@ Deno.serve(async (req: Request) => {
     if(collaboratorIdx!==null){
       const peer=(staff||[]).find((x:any)=>x.idx===collaboratorIdx);
       await db.from("office_task_repair_runs").update({status:"waiting_division",diagnosis:clamp(diagnosis.diagnosis,3000),root_cause:clamp(diagnosis.root_cause,3000),repair_plan:diagnosis.repair_plan||[],collaborator_idx:collaboratorIdx,updated_at:new Date().toISOString()}).eq("id",run.id);
-      const peerSystem="Kamu "+peer.name+", "+peer.role+". Bertindak sebagai peninjau lintas divisi ZORE. Tinjau akar masalah dan rencana perbaikan berdasarkan keahlian jabatanmu. Jangan mengarang hasil tes atau melakukan perubahan. Kembalikan JSON {review,risks,required_changes,verification_checks}.";
+      const peerProfile:any=profileByIdx.get(collaboratorIdx)||{};
+      const peerSystem="Kamu "+peer.name+", "+peer.role+". "+String(peerProfile.system_instructions||"")+" Bertindak sebagai peninjau lintas divisi ZORE berdasarkan skill upgrade aktif. Periksa bukti, kecocokan akar masalah, keamanan, risiko regresi, dan checklist verifikasi sesuai kompetensimu. Jangan mengarang hasil tes atau mengklaim mengubah source. Kembalikan JSON {review,risks,required_changes,verification_checks,files_to_inspect}.";
       peerReview=await askHermes(user.id,taskId,peerSystem,"Tinjau rencana ini secara independen.\n"+JSON.stringify({task:task.title,diagnosis:diagnosis.diagnosis,root_cause:diagnosis.root_cause,repair_plan:diagnosis.repair_plan,evidence_gaps:diagnosis.evidence_gaps}));
     }
     const planText=JSON.stringify({self_repair_run_id:run.id,source_version:sourceVersion,target_version:targetVersion,diagnosis:diagnosis.diagnosis,root_cause:diagnosis.root_cause,repair_plan:diagnosis.repair_plan,collaborator_idx:collaboratorIdx,peer_review:peerReview,evidence_gaps:diagnosis.evidence_gaps,mandatory:"Baca file sumber versi sebelumnya dan semua laporan/build error yang disertakan. Perbaiki hanya akar masalah. Simpan hasil sebagai versi baru. Jangan mengaku tes lulus jika belum ada log nyata. Setelah source diperbaiki, jalankan build/test yang tersedia. Jika bukti belum cukup, laporkan partial/blocked."});
