@@ -124,24 +124,48 @@ box("desk blotter",2.6,.035,1.05,0,1.82,-4,green);
 box("monitor body",1.55,1,.12,0,2.45,-3.45,dark);
 box("monitor screen",1.38,.82,.025,0,2.47,-3.37,glass);
 box("monitor stand",.16,.42,.16,0,2.12,-3.48,gold);
-// Dua belas workstation terpadu: meja, monitor, keyboard, dan kursi memiliki satu anchor.
-const workstationAnchors=[];
+// Workstation terdistribusi berdasarkan indeks karyawan dan departemen.
+const workstationAnchors=Array(12);
 const workstationFurniture=new Set();
 const addWorkstationMesh=m=>{workstationFurniture.add(m);return m;};
-let employeeSlot=0;
-for(const z of [-6,0,6])for(const x of [-10,-3.33,3.33,10]){
- const anchor={x,z,seatZ:z+1.42,face:Math.PI};workstationAnchors.push(anchor);
- addWorkstationMesh(box("workstation desk "+(employeeSlot+1),2.35,.16,1.25,x,1.18,z,wood));
- addWorkstationMesh(box("workstation desk edge "+(employeeSlot+1),2.39,.045,1.29,x,1.275,z,gold));
- addWorkstationMesh(box("workstation monitor body "+(employeeSlot+1),1.12,.78,.10,x,2.02,z-.43,dark));
- addWorkstationMesh(box("workstation monitor screen "+(employeeSlot+1),1.00,.64,.025,x,2.03,z-.37,glass));
- addWorkstationMesh(box("workstation monitor stand "+(employeeSlot+1),.12,.30,.13,x,1.63,z-.43,gold));
- addWorkstationMesh(box("workstation keyboard "+(employeeSlot+1),.72,.045,.25,x,1.31,z+.20,dark));
- addWorkstationMesh(box("workstation chair seat "+(employeeSlot+1),.92,.18,.88,x,.82,z+1.42,green));
- addWorkstationMesh(box("workstation chair back "+(employeeSlot+1),.92,.95,.16,x,1.34,z+1.82,green));
- addWorkstationMesh(cylinder("workstation chair post "+(employeeSlot+1),.13,.55,x,.48,z+1.42,gold));
- addWorkstationMesh(cylinder("workstation chair base "+(employeeSlot+1),.72,.10,x,.17,z+1.42,dark,20));
- employeeSlot++;
+const departmentLayouts=[
+ {id:"executive",label:"DIREKSI & MANAJEMEN",employees:[0,1],center:[0,0],points:[[-6,-2],[6,-2]],accent:gold},
+ {id:"studio2d",label:"STUDIO 2D",employees:[3,6,4],center:[-34,-23],points:[[-8,-1],[0,-1],[8,-1]],accent:trimMat},
+ {id:"studio3d",label:"STUDIO 3D",employees:[9,10,5],center:[34,-23],points:[[-8,-1],[0,-1],[8,-1]],accent:windowMat},
+ {id:"engineering",label:"ENGINEERING",employees:[11,2],center:[34,23],points:[[-6,-1],[6,-1]],accent:gold},
+ {id:"research",label:"RESEARCH & QA",employees:[8,7],center:[-34,23],points:[[-6,-1],[6,-1]],accent:green}
+];
+for(const dept of departmentLayouts){
+ const [cx,cz]=dept.center;
+ // Papan identitas dan area kerja ditempatkan di dalam ruang departemen.
+ box(dept.id+" department sign",9,.85,.22,cx,5.65,cz-14.35,dept.accent);
+ box(dept.id+" department sign backing",9.4,1.12,.16,cx,5.65,cz-14.48,dark);
+ for(let j=0;j<dept.employees.length;j++){
+  const idx=dept.employees[j],[ox,oz]=dept.points[j],x=cx+ox,z=cz+oz;
+  const anchor={x,z,seatZ:z+1.42,face:Math.PI,departmentId:dept.id,workstationId:dept.id+"-WS-"+(j+1)};
+  workstationAnchors[idx]=anchor;
+  const n=idx+1;
+  addWorkstationMesh(box("workstation desk "+n,2.65,.16,1.35,x,1.18,z,wood));
+  addWorkstationMesh(box("workstation desk edge "+n,2.69,.045,1.39,x,1.275,z,dept.accent));
+  addWorkstationMesh(box("workstation monitor body "+n,1.18,.82,.10,x,2.02,z-.46,dark));
+  addWorkstationMesh(box("workstation monitor screen "+n,1.06,.68,.025,x,2.03,z-.40,glass));
+  addWorkstationMesh(box("workstation monitor stand "+n,.14,.30,.13,x,1.63,z-.46,gold));
+  addWorkstationMesh(box("workstation keyboard "+n,.78,.045,.25,x,1.31,z+.20,dark));
+  addWorkstationMesh(box("workstation chair seat "+n,.96,.18,.9,x,.82,z+1.42,green));
+  addWorkstationMesh(box("workstation chair back "+n,.96,.95,.16,x,1.34,z+1.82,green));
+  addWorkstationMesh(cylinder("workstation chair post "+n,.13,.55,x,.48,z+1.42,gold));
+  addWorkstationMesh(cylinder("workstation chair base "+n,.72,.10,x,.17,z+1.42,dark,20));
+  // Tambahkan perlengkapan khusus tiap departemen tanpa menambah beban mesh berlebihan.
+  if(dept.id==="studio2d"){
+   addWorkstationMesh(box("2d reference tablet "+n,.8,.07,.52,x+1.15,1.32,z-.05,trimMat));
+  }else if(dept.id==="studio3d"){
+   addWorkstationMesh(box("3d asset display "+n,.75,.58,.12,x+1.2,1.9,z-.42,windowMat));
+  }else if(dept.id==="engineering"){
+   addWorkstationMesh(box("engineering code panel "+n,.72,.52,.08,x+1.15,1.88,z-.4,trimMat));
+  }else if(dept.id==="research"){
+   addWorkstationMesh(box("research report stack "+n,.65,.16,.48,x+1.1,1.36,z+.05,marble));
+  }
+ }
 }
 // Sembunyikan furnitur demo lama agar tidak menumpuk dengan 12 workstation baru.
 for(const mesh of scene.meshes){if(/^(executive desk top|desk gold edge|desk pedestal|desk blotter|monitor body|monitor screen|monitor stand|chair base|chair post|chair seat|chair back|meeting table|meeting gold rim|meeting table support|meeting chair seat|meeting chair back|meeting chair stem|meeting divider|divider cap)$/i.test(mesh.name))mesh.setEnabled(false);}
