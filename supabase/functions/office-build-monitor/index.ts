@@ -13,6 +13,39 @@ const ghHeaders = {
   'X-GitHub-Api-Version': '2022-11-28',
 };
 
+async function closeStaleRepairRuns() {
+  const cutoff=new Date(Date.now()-15*60*1000).toISOString();
+  const {data:runs,error}=await admin.from('office_task_repair_runs')
+    .select('id,owner_id,task_id,status,updated_at')
+    .in('status',['analyzing','waiting_division','repairing','testing','auditing'])
+    .lt('updated_at',cutoff).order('updated_at',{ascending:true}).limit(30);
+  if(error) throw error;
+  const closed=[];
+  for(const run of runs||[]){
+    const {data:task,error:taskError}=await admin.from('office_tasks')
+      .select('status,locked_at').eq('id',run.task_id).eq('owner_id',run.owner_id).maybeSingle();
+    if(taskError) throw taskError;
+    const {data:builds,error:buildError}=await admin.from('office_build_runs')
+      .select('id,status').eq('task_id',run.task_id).eq('owner_id',run.owner_id)
+      .in('status',['queued','in_progress']).limit(1);
+    if(buildError) throw buildError;
+    const lockFresh=task?.status==='in_progress'&&task?.locked_at&&new Date(task.locked_at).getTime()>Date.now()-10*60*1000;
+    if(lockFresh||(builds||[]).length) continue;
+    const reason='Self-Repair otomatis ditutup karena tidak ada heartbeat lebih dari 15 menit. Tidak ada build atau worker aktif yang memegang tugas; perlu pemeriksaan CEO.';
+    const {data:updated,error:updateError}=await admin.from('office_task_repair_runs')
+      .update({status:'failed_ceo',blocked_reason:reason,updated_at:new Date().toISOString(),
+        test_report:{timeout:true,timeout_minutes:15,detected_at:new Date().toISOString()}})
+      .eq('id',run.id).eq('owner_id',run.owner_id)
+      .in('status',['analyzing','waiting_division','repairing','testing','auditing'])
+      .select('id').maybeSingle();
+    if(updateError) throw updateError;
+    if(updated){
+      await admin.from('office_reports').insert({owner_id:run.owner_id,task_id:run.task_id,kind:'issue',body:reason});
+      closed.push(run.id);
+    }
+  }
+  return closed;
+}
 async function monitorOne(build: any) {
   let runId = build.github_run_id as number | null;
   let run: any = null;
@@ -207,7 +240,8 @@ Deno.serve(async (req: Request) => {
     if (!secret) return reply({ error: 'unauthorized' }, 401);
     const { data: authorized, error: authError } = await admin.rpc('office_worker_authorized', { p_secret: secret });
     if (authError || authorized !== true) return reply({ error: 'unauthorized' }, 401);
-    if (!githubToken) return reply({ error: 'GITHUB_ACTIONS_TOKEN belum dikonfigurasi' }, 503);
+    const staleRepairRunsClosed=await closeStaleRepairRuns();
+    if (!githubToken) return reply({ error: 'GITHUB_ACTIONS_TOKEN belum dikonfigurasi',stale_repair_runs_closed:staleRepairRunsClosed.length }, 503);
 
     const { data: builds, error } = await admin.from('office_build_runs')
       .select('*').in('status', ['queued','in_progress','passed']).order('created_at', { ascending: true }).limit(50);
@@ -230,7 +264,7 @@ Deno.serve(async (req: Request) => {
         console.warn('office-worker wake after passed build returned HTTP', workerResponse.status);
       }
     }
-    return reply({ ok: true, checked: results.length, results });
+    return reply({ ok: true, checked: results.length, stale_repair_runs_closed:staleRepairRunsClosed.length, results });
   } catch (error) {
     console.error('office-build-monitor error', error);
     return reply({ error: 'Gagal memantau build GitHub Actions.' }, 500);
