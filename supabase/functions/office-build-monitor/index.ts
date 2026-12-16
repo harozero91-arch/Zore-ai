@@ -131,6 +131,20 @@ async function monitorOne(build: any) {
     .eq('id', build.result_id).eq('owner_id', build.owner_id);
   if (resultError) throw resultError;
 
+  // Close the matching Self-Repair run only after the real GitHub build result is known.
+  if (['passed','failed','cancelled'].includes(status)) {
+    const repairUpdate = status === 'passed'
+      ? { status:'completed', completed_at:new Date().toISOString(), blocked_reason:null,
+          test_report:{ build_status:'passed', github_run_id:Number(run.id), conclusion:run.conclusion, failed_steps:[], log_url:logUrl } }
+      : { status:'failed_ceo', blocked_reason:(errorMessage || 'Build tidak berhasil').slice(0,1200),
+          test_report:{ build_status:status, github_run_id:Number(run.id), conclusion:run.conclusion, failed_steps:failedSteps, log_url:logUrl } };
+    const { error: repairError } = await admin.from('office_task_repair_runs').update({
+      ...repairUpdate, updated_at:new Date().toISOString()
+    }).eq('owner_id',build.owner_id).eq('task_id',build.task_id).eq('target_version',build.version)
+      .in('status',['analyzing','repairing','waiting_division','testing','auditing']);
+    if (repairError) console.error('Unable to close Self-Repair run after build:',repairError);
+  }
+
   if (status === 'passed') {
     const { data: taskForChain } = await admin.from('office_tasks').select('chain_id').eq('id',build.task_id).eq('owner_id',build.owner_id).maybeSingle();
     if (taskForChain?.chain_id) {
