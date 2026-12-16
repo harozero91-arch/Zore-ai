@@ -7,6 +7,21 @@ const corsHeaders = { "access-control-allow-origin": "*", "access-control-allow-
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: corsHeaders });
 const clamp = (s: unknown, n = 12000) => String(s ?? "").slice(0, n);
 async function askHermes(ownerId: string, taskId: string, system: string, prompt: string) {
+  const geminiKey=Deno.env.get("GEMINI_API_KEY")||"";
+  if(geminiKey){
+    try{
+      const primary=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{
+        method:"POST",headers:{"content-type":"application/json","x-goog-api-key":geminiKey},
+        body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],
+          generationConfig:{temperature:0.2,maxOutputTokens:3500,responseMimeType:"application/json"}}),
+        signal:AbortSignal.timeout(25000)
+      });
+      const primaryBody=await primary.json().catch(()=>({}));
+      const primaryText=primaryBody?.candidates?.[0]?.content?.parts?.map((part:any)=>part.text||"").join("")||"";
+      if(primary.ok&&primaryText.trim()) return primaryText;
+      console.warn("Self-Repair Gemini primary unavailable; falling back to Hermes Gateway:",primary.status,clamp(primaryBody?.error?.message||"",300));
+    }catch(error){console.warn("Self-Repair Gemini primary request failed; falling back to Hermes Gateway:",error);}
+  }
   const token = Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b => b.toString(16).padStart(2, "0")).join("");
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
   const hash = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, "0")).join("");
@@ -123,7 +138,7 @@ Deno.serve(async (req: Request) => {
       "LAPORAN: "+JSON.stringify(reports||[]).slice(0,9000),"AKTIVITAS: "+JSON.stringify(activity||[]).slice(0,5000),
       "MANIFEST FILE: "+JSON.stringify(artifacts||[]).slice(0,5000),sourceEvidence.join("\n\n")
     ].join("\n\n");
-    const system="Kamu adalah analis akar masalah dan koordinator perbaikan ZORE AI. Gunakan hanya bukti yang diberikan. Jangan mengklaim menjalankan build/test. Jangan mengubah struktur organisasi atau data. Kembalikan JSON valid: {diagnosis,root_cause,repair_plan:[{step,owner_idx,reason,verification}],collaborator_idx,requires_ceo_approval,approval_reason,evidence_gaps}. collaborator_idx harus salah satu idx spesialis yang tersedia selain CEO dan penanggung jawab, atau null. Jika butuh rahasia/izin produksi/perubahan destruktif, set requires_ceo_approval=true.";
+    const system="Kamu adalah analis akar masalah dan koordinator perbaikan ZORE AI. Gunakan hanya bukti yang diberikan. ATURAN DIAGNOSIS: bila last_error menyebut Gemini/Hermes Gateway HTTP 429/503, model high demand, timeout, atau provider unavailable, klasifikasikan sebagai kegagalan provider sementara dan rencanakan percobaan ulang melalui Gemini primary dengan Hermes Gateway fallback; jangan menyimpulkan file hilang hanya dari confidence rendah. Nyatakan file hilang hanya bila manifest/artefak membuktikan file tersebut tidak ada. Bedakan kegagalan infrastruktur, validasi source, dan kualitas deliverable. Jangan mengarang file, hasil tes, atau bukti. Jangan mengklaim menjalankan build/test. Jangan mengubah struktur organisasi atau data. Kembalikan JSON valid: {diagnosis,root_cause,repair_plan:[{step,owner_idx,reason,verification}],collaborator_idx,requires_ceo_approval,approval_reason,evidence_gaps}. collaborator_idx harus salah satu idx spesialis yang tersedia selain CEO dan penanggung jawab, atau null. Jika butuh rahasia/izin produksi/perubahan destruktif, set requires_ceo_approval=true.";
     const diagnosis=parseJson(await askHermes(user.id,taskId,system,"Analisis riwayat tugas dan buat rencana self-repair yang aman. Pilih maksimal satu karyawan pembantu lintas divisi bila diperlukan.\n\n"+evidence));
     const collaboratorIdx=Number.isInteger(diagnosis.collaborator_idx) && (staff||[]).some((x:any)=>x.idx===diagnosis.collaborator_idx && x.idx!==0 && x.idx!==task.employee_idx) ? diagnosis.collaborator_idx : null;
     if(diagnosis.requires_ceo_approval===true){
