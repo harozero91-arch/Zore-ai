@@ -386,7 +386,7 @@ function restoreEmployeeMotionState(walker,idx,home){
   // Save and restore in the same local coordinate space used by advance() and route waypoints.
   walker.node.position.set(v.x,Number.isFinite(v.y)?v.y:home.y,v.z);
   if(Number.isFinite(v.rotationY))walker.node.rotation.y=v.rotationY;
-  if(["roam","return","work","social","respond"].includes(v.behaviorMode))walker.behaviorMode=v.behaviorMode;
+  if(["roam","return","work","travel","social","respond"].includes(v.behaviorMode))walker.behaviorMode=v.behaviorMode;
   if(Number.isFinite(v.behaviorClock))walker.behaviorClock=Math.max(0,Math.min(v.behaviorClock,120));
   if(Number.isFinite(v.routeIndex)&&walker.route?.length)walker.routeIndex=((v.routeIndex%walker.route.length)+walker.route.length)%walker.route.length;
   else if(Number.isFinite(v.officeRouteIndex)&&walker.route?.length)walker.routeIndex=((v.officeRouteIndex%walker.route.length)+walker.route.length)%walker.route.length;
@@ -561,8 +561,52 @@ function updateImportedCharacterMovement(now){
   pool.sort((a,b)=>Vector3.DistanceSquared(a.node.position,walker.node.position)-Vector3.DistanceSquared(b.node.position,walker.node.position));
   return pool[0]||null;
  };
- // Setiap karyawan mengikuti waypoint rute pribadinya yang dibuat dari anchor studio.
- // Ini mencegah 12 karyawan mengulang lintasan global yang sama dan mengurangi tabrakan lintasan.
+ // Studio adalah home base, bukan pagar pergerakan. Gemini menulis current_goal,
+ // initiative dan refleksi ke memori karyawan; tubuh memakai niat itu untuk memilih zona tujuan.
+ const campusTravelNodes={
+  creative:{connector:new Vector3(-11,0,-8),target:new Vector3(-23,0,-7)},
+  studio3d:{connector:new Vector3(11,0,-8),target:new Vector3(23,0,-7)},
+  engineering:{connector:new Vector3(11,0,8),target:new Vector3(23,0,23)},
+  research:{connector:new Vector3(-11,0,8),target:new Vector3(-23,0,23)},
+  executive:{connector:new Vector3(0,0,0),target:new Vector3(0,0,0)}
+ };
+ const campusZoneOrder=["creative","studio3d","engineering","research","executive"];
+ const zoneForIntent=(walker,behavior)=>{
+  const text=[behavior.currentGoal,behavior.initiative,behavior.lastReflection,behavior.taskTitle,behavior.trait].join(" ").toLowerCase();
+  if(/desain|design|ilustr|gambar|storyboard|2d|kreatif|creative/.test(text))return "creative";
+  if(/3d|model|render|animasi|asset|karakter|blender/.test(text))return "studio3d";
+  if(/coding|kode|program|software|engineering|debug|api|web|backend|frontend/.test(text))return "engineering";
+  if(/analisis|analys|riset|research|qa|quality|testing|test|data|audit|evaluasi|review/.test(text))return "research";
+  if(/rapat|meeting|direksi|manajemen|koordinasi|koordinator|briefing/.test(text))return "executive";
+  // If Gemini's current goal is broad, use the employee's role/home department,
+  // then rotate to a different shared zone instead of circling their own desk.
+  const homeId=workstationAnchors[walker.idx]?.departmentId;
+  const homeZone=homeId==="studio2d"?"creative":homeId==="studio3d"?"studio3d":homeId==="engineering"?"engineering":homeId==="research"?"research":"executive";
+  const start=(Math.max(0,walker.idx)+Math.floor(motionSessionSeed/60))%campusZoneOrder.length;
+  for(let n=0;n<campusZoneOrder.length;n++){
+   const candidate=campusZoneOrder[(start+n)%campusZoneOrder.length];
+   if(candidate!==homeZone)return candidate;
+  }
+  return "executive";
+ };
+ const nearestCampusZone=(position)=>{
+  let nearest="executive",best=Infinity;
+  for(const key of campusZoneOrder){
+   const point=campusTravelNodes[key].target;
+   const distance=Vector3.DistanceSquared(position,point);
+   if(distance<best){best=distance;nearest=key;}
+  }
+  return nearest;
+ };
+ const buildCampusTravelRoute=(walker,destination)=>{
+  const from=nearestCampusZone(walker.node.position),points=[];
+  if(from!=="executive")points.push(campusTravelNodes[from].connector.clone());
+  points.push(campusTravelNodes.executive.target.clone());
+  if(destination!=="executive")points.push(campusTravelNodes[destination].connector.clone());
+  points.push(campusTravelNodes[destination].target.clone());
+  return points.filter((point,index)=>index===0||Vector3.DistanceSquared(point,points[index-1])>.25);
+ };
+ // Local desk waypoints remain available for short movements around a workstation.
  const nextOfficeWaypoint=(walker)=>{
   const route=Array.isArray(walker.route)?walker.route:[];
   if(!route.length)return (walker.home||walker.origin||walker.node.position).clone();
@@ -618,10 +662,16 @@ function updateImportedCharacterMovement(now){
     walker.workDuration=randomFor(idx,4,8)*taskBias;
    }
   }else if(walker.behaviorMode==="work"&&walker.behaviorClock>=walker.workDuration){
-   walker.behaviorMode="roam";walker.behaviorClock=0;walker.roamDuration=randomFor(idx,22,34);
-   walker.target=nextOfficeWaypoint(walker);
+   // Setelah satu siklus kerja, otak memilih lokasi berikutnya. Tidak ada perintah
+   // otomatis kembali ke studio asal; karyawan bebas berpindah antarzona kantor.
+   const destination=zoneForIntent(walker,behavior);
+   walker.destinationZone=destination;
+   walker.campusRoute=buildCampusTravelRoute(walker,destination);
+   walker.campusRouteIndex=0;
+   walker.behaviorMode="travel";walker.behaviorClock=0;
+   walker.target=(walker.campusRoute[0]||campusTravelNodes[destination].target).clone();
   }
-  const moving=walker.behaviorMode==="roam"||walker.behaviorMode==="return"||walker.behaviorMode==="social"||walker.behaviorMode==="respond";
+  const moving=walker.behaviorMode==="roam"||walker.behaviorMode==="return"||walker.behaviorMode==="travel"||walker.behaviorMode==="social"||walker.behaviorMode==="respond";
   if(moving){
    const delta=walker.target.subtract(walker.node.position);delta.y=0;
    const distance=delta.length();
@@ -631,6 +681,16 @@ function updateImportedCharacterMovement(now){
     const direction=delta.scale(1/Math.max(distance,.0001));
     walker.node.position.addInPlace(direction.scale(Math.min(distance,walker.speed*dt)));
     smoothEmployeeTurn(walker.node,Math.atan2(direction.x,direction.z),dt);
+   }else if(walker.behaviorMode==="travel"){
+    const route=walker.campusRoute||[];
+    if(walker.campusRouteIndex<route.length-1){
+     walker.campusRouteIndex++;
+     walker.target=route[walker.campusRouteIndex].clone();
+    }else{
+     walker.behaviorMode="work";walker.behaviorClock=0;
+     walker.workDuration=randomFor(idx,7,13)*(behavior.focused?1.3:1);
+     walker.target=walker.node.position.clone();
+    }
    }
   }
   return walker.behaviorMode==="work";
