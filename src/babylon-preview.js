@@ -55,26 +55,20 @@ box("HQ west exterior wall",.8,9,56,-37.6,4.25,0,hqFacade);
 box("HQ east exterior wall",.8,9,56,37.6,4.25,0,hqFacade);
 /* Four connected department wings share the same foundation and enclosed corridors. */
 function hqWing(name,x,z,w,d,accent,floorMaterial){
- const wingMat=mat(name+" architectural panel",accent,.68,.12);
- /* Hollow room shell: shared floor, perimeter walls and open glazed entry. */
- box(name+" interior floor",w,.24,d,x,-.08,z,floorMaterial);
- box(name+" floor perimeter inlay",w-1,.035,.16,x,-.205,z+d/2-1,floorLine);
- box(name+" floor department runner",2.2,.025,d-4,x,-.195,z,floorLine);
- box(name+" rear interior wall",w,6.8,.35,x,3.35,z-d/2,wingMat);
- box(name+" left interior wall",.35,6.8,d,x-w/2,3.35,z,wingMat);
- box(name+" right interior wall",.35,6.8,d,x+w/2,3.35,z,wingMat);
- box(name+" front left wall",w*.22,6.8,.35,x-w*.39,3.35,z+d/2,wingMat);
- box(name+" front right wall",w*.22,6.8,.35,x+w*.39,3.35,z+d/2,wingMat);
- box(name+" front lintel",w*.56,.55,.35,x,6.55,z+d/2,wingMat);
- box(name+" wing roof",w+1,.5,d+1,x,7.25,z,hqRoof);
- box(name+" roof cyan line",w+1.1,.12,.22,x,7.57,z+d/2-.4,trimMat);
- for(let wx=x-w/2+3;wx<x+w/2-1;wx+=5){
-  box(name+" ribbon window",2.8,2.4,.14,wx,4.15,z+d/2+.08,windowMat);
-  box(name+" window mullion",.08,2.5,.16,wx,4.15,z+d/2+.17,gold);
- }
- box(name+" entry portal",4,3.5,.3,x,1.8,z+d/2+.22,dark);
- box(name+" entry glass",3.2,3,.08,x,1.8,z+d/2+.4,windowMat);
- box(name+" illuminated fascia",w*.55,.5,.22,x,6.25,z+d/2+.25,trimMat);
+ const wingMat=mat(name+" low partition",accent,.68,.12);
+ /* Open-plan production studio: a shared floor plate, low dividers and no enclosing box/roof. */
+ box(name+" studio floor",w,.24,d,x,-.08,z,floorMaterial);
+ box(name+" studio perimeter inlay",w-1,.045,.18,x,-.205,z+d/2-1,floorLine);
+ box(name+" studio center runner",2.4,.035,d-3,x,-.19,z,floorLine);
+ /* Waist-high partitions define departments without hiding their work areas. */
+ box(name+" rear low divider",w-1,1.25,.28,x,.64,z-d/2,wingMat);
+ box(name+" left low divider",.28,1.25,d-1,x-w/2,.64,z,wingMat);
+ box(name+" right low divider",.28,1.25,d-1,x+w/2,.64,z,wingMat);
+ box(name+" front left low divider",w*.20,1.25,.28,x-w*.40,.64,z+d/2,wingMat);
+ box(name+" front right low divider",w*.20,1.25,.28,x+w*.40,.64,z+d/2,wingMat);
+ /* Distinctive illuminated studio identity marker, kept at human scale. */
+ box(name+" studio identity plinth",7.2,.28,.5,x,1.55,z-d/2+.7,dark);
+ box(name+" studio identity light",6.8,.12,.16,x,1.76,z-d/2+.7,trimMat);
 }
 /* The wing volumes physically meet the central HQ hub and corridor spine. */
 hqWing("2D CREATIVE WING",-23,-15,24,20,"#596d80",floor2D);
@@ -86,8 +80,8 @@ box("northwest enclosed connector",4,5.8,6,-11,-3,-8,hqLight);
 box("northeast enclosed connector",4,5.8,6,11,-3,-8,hqLight);
 box("southwest enclosed connector",4,5.8,6,-11,-3,8,hqLight);
 box("southeast enclosed connector",4,5.8,6,11,-3,8,hqLight);
-box("central executive hub roof frame",24,.45,18,0,8.1,0,hqRoof);
-box("executive hub cyan roof rim",24.5,.14,18.5,0,8.4,0,trimMat);
+box("central executive hub roof frame",24,.18,18,0,4.6,0,hqRoof);
+box("executive hub cyan roof rim",24.5,.12,18.5,0,4.82,0,trimMat);
 /* Soft architectural lighting: warm work zones, neutral circulation, restrained cyan accents. */
 const officeLights=[];
 function addOfficeLight(name,x,y,z,color,intensity,range){
@@ -594,7 +588,7 @@ function setInteriorMode(enabled){
  camera.setTarget(enabled?new Vector3(0,1.6,0):new Vector3(0,2,0));
  camera.alpha=enabled?-Math.PI/2:-Math.PI/4;
  camera.beta=enabled?1.12:1.02;
- camera.radius=enabled?42:82;
+ camera.radius=enabled?34:82;
  const button=document.getElementById("layerInteriorToggle");
  if(button){button.textContent=enabled?"↗ Eksterior":"👁 Interior";button.setAttribute("aria-pressed",String(enabled));}
  if(enabled)setCutaway(true);else setCutaway(false);
@@ -602,7 +596,7 @@ function setInteriorMode(enabled){
 document.getElementById("layerCutawayToggle")?.addEventListener("click",()=>setCutaway(!cutawayEnabled));
 document.getElementById("layerInteriorToggle")?.addEventListener("click",()=>setInteriorMode(!interiorMode));
 document.getElementById("layerExteriorToggle")?.addEventListener("click",()=>{setInteriorMode(false);setCutaway(false);});
-document.getElementById("layerCameraReset")?.addEventListener("click",()=>{setInteriorMode(false);setCutaway(false);camera.setTarget(new Vector3(0,0,0));camera.alpha=-Math.PI/2;camera.beta=1.08;camera.radius=112;});
+document.getElementById("layerCameraReset")?.addEventListener("click",()=>{setInteriorMode(false);setCutaway(false);camera.setTarget(new Vector3(0,0,0));camera.alpha=-Math.PI/2;camera.beta=1.08;camera.radius=82;});
 document.getElementById("layerDebugToggle")?.addEventListener("click",event=>{
  const enabled=document.body.classList.toggle("zore-debug-on");event.currentTarget.setAttribute("aria-pressed",String(enabled));
  event.currentTarget.textContent=enabled?"Debug: ON":"Debug";
