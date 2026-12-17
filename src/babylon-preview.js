@@ -810,7 +810,6 @@ function updateImportedCharacterMovement(now){
     if(!seat||seat.reservedBy!==walker.idx){walker.behaviorMode="roam";walker.behaviorClock=0;walker.target=nextOfficeWaypoint(walker);}
     else{walker.node.position.x=seat.x;walker.node.position.z=seat.z;walker.node.rotation.y=seat.face;walker.behaviorMode="work";walker.behaviorClock=0;walker.workDuration=randomFor(idx,7,13)*(behavior.focused?1.3:1);walker.target=walker.node.position.clone();}
    }
-   }
   }
   return walker.behaviorMode==="work";
  };
