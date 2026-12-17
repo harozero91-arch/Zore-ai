@@ -18,10 +18,8 @@ export default defineConfig({
             return "playcanvas-vendor";
           }
 
-          if (id.includes("/node_modules/@babylonjs/")) {
-            return "babylon-vendor";
-          }
-
+          // Let Rollup preserve Babylon's internal module graph. Forcing Core and
+          // GLTF Loader into one manual chunk can create a TDZ at startup on mobile.
           if (id.includes("/node_modules/three/")) {
             return "three-vendor";
           }
