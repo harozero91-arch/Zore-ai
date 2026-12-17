@@ -363,12 +363,12 @@ let importedIdleClips=[];
 let importedCharacterClips=[];
 let lastMovementTick=0;
 const EMPLOYEE_MOTION_STORAGE_KEY="zore.employee-motion.v1";
-const OFFICE_ROAM_WAYPOINT_COUNT=13;
+const motionSessionSeed=Math.floor(Date.now()/1000);
 let lastEmployeeMotionSave=0;
 function restoreEmployeeMotionState(walker,idx,home){
  try{const all=JSON.parse(localStorage.getItem(EMPLOYEE_MOTION_STORAGE_KEY)||"{}"),v=all[String(idx)];if(!v||!Number.isFinite(v.x)||!Number.isFinite(v.z)||Math.hypot(v.x-home.x,v.z-home.z)>80)return;
  if(typeof walker.node.setAbsolutePosition==="function")walker.node.setAbsolutePosition(new Vector3(v.x,Number.isFinite(v.y)?v.y:home.y,v.z));else{walker.node.position.x=v.x;walker.node.position.z=v.z;if(Number.isFinite(v.y))walker.node.position.y=v.y;}if(Number.isFinite(v.rotationY))walker.node.rotation.y=v.rotationY;
- if(["roam","return","work"].includes(v.behaviorMode))walker.behaviorMode=v.behaviorMode;if(Number.isFinite(v.behaviorClock))walker.behaviorClock=Math.max(0,Math.min(v.behaviorClock,120));if(Number.isFinite(v.officeRouteIndex)){walker.officeRouteIndex=((v.officeRouteIndex%OFFICE_ROAM_WAYPOINT_COUNT)+OFFICE_ROAM_WAYPOINT_COUNT)%OFFICE_ROAM_WAYPOINT_COUNT;walker.officeRouteReady=true;}if(Number.isFinite(v.socialCooldownRemaining))walker.socialCooldownUntil=(performance.now()/1000)+Math.max(0,Math.min(v.socialCooldownRemaining,86400));else if(Number.isFinite(v.socialCooldownUntil))walker.socialCooldownUntil=(performance.now()/1000)+Math.max(0,Math.min(v.socialCooldownUntil,86400));if(Number.isFinite(v.socialPartnerIdx))walker.socialPartnerIdx=v.socialPartnerIdx;
+ if(["roam","return","work"].includes(v.behaviorMode))walker.behaviorMode=v.behaviorMode;if(Number.isFinite(v.behaviorClock))walker.behaviorClock=Math.max(0,Math.min(v.behaviorClock,120));if(Number.isFinite(v.officeRouteIndex)&&!Number.isFinite(v.routeIndex)){const n=walker.route?.length||1;walker.routeIndex=((v.officeRouteIndex%n)+n)%n;}if(Number.isFinite(v.socialCooldownRemaining))walker.socialCooldownUntil=(performance.now()/1000)+Math.max(0,Math.min(v.socialCooldownRemaining,86400));else if(Number.isFinite(v.socialCooldownUntil))walker.socialCooldownUntil=(performance.now()/1000)+Math.max(0,Math.min(v.socialCooldownUntil,86400));if(Number.isFinite(v.socialPartnerIdx))walker.socialPartnerIdx=v.socialPartnerIdx;
  if(Number.isFinite(v.routeIndex)&&walker.route?.length)walker.routeIndex=((v.routeIndex%walker.route.length)+walker.route.length)%walker.route.length;
  if(Number.isFinite(v.targetX)&&Number.isFinite(v.targetZ))walker.target=new Vector3(v.targetX,home.y,v.targetZ);
  if(Number.isFinite(v.roamDuration))walker.roamDuration=Math.max(1,Math.min(v.roamDuration,60));if(Number.isFinite(v.workDuration))walker.workDuration=Math.max(1,Math.min(v.workDuration,60));
@@ -376,7 +376,7 @@ function restoreEmployeeMotionState(walker,idx,home){
 }
 function persistEmployeeMotionState(now){
  if(now-lastEmployeeMotionSave<2)return;lastEmployeeMotionSave=now;
- try{const all={};for(const w of generatedWalkers.concat(importedWalkers)){const idx=Number.isInteger(w.idx)?w.idx:generatedWalkers.indexOf(w);if(idx<0||idx>11)continue;const p=typeof w.node.getAbsolutePosition==="function"?w.node.getAbsolutePosition():w.node.position,t=w.target;all[String(idx)]={x:p.x,y:p.y,z:p.z,rotationY:w.node.rotation.y,behaviorMode:w.behaviorMode,behaviorClock:w.behaviorClock,routeIndex:w.routeIndex,officeRouteIndex:w.officeRouteIndex,targetX:t?.x,targetZ:t?.z,roamDuration:w.roamDuration,workDuration:w.workDuration,socialCooldownRemaining:Math.max(0,(w.socialCooldownUntil||0)-now),socialPartnerIdx:w.socialPartnerIdx};}localStorage.setItem(EMPLOYEE_MOTION_STORAGE_KEY,JSON.stringify(all));}catch(error){console.warn("ZORE: gagal menyimpan posisi karyawan",error);}
+ try{const all={};for(const w of generatedWalkers.concat(importedWalkers)){const idx=Number.isInteger(w.idx)?w.idx:generatedWalkers.indexOf(w);if(idx<0||idx>11)continue;const p=typeof w.node.getAbsolutePosition==="function"?w.node.getAbsolutePosition():w.node.position,t=w.target;all[String(idx)]={x:p.x,y:p.y,z:p.z,rotationY:w.node.rotation.y,behaviorMode:w.behaviorMode,behaviorClock:w.behaviorClock,routeIndex:w.routeIndex,targetX:t?.x,targetZ:t?.z,roamDuration:w.roamDuration,workDuration:w.workDuration,socialCooldownRemaining:Math.max(0,(w.socialCooldownUntil||0)-now),socialPartnerIdx:w.socialPartnerIdx};}localStorage.setItem(EMPLOYEE_MOTION_STORAGE_KEY,JSON.stringify(all));}catch(error){console.warn("ZORE: gagal menyimpan posisi karyawan",error);}
 }
 // Flush motion immediately on tab close or backgrounding instead of waiting for autosave.
 const flushEmployeeMotionState=()=>{try{lastEmployeeMotionSave=-Infinity;persistEmployeeMotionState(performance.now()/1000);}catch(error){console.warn("ZORE: gagal menyimpan posisi saat kantor ditutup",error);}};
@@ -526,19 +526,16 @@ function updateImportedCharacterMovement(now){
   pool.sort((a,b)=>Vector3.DistanceSquared(a.node.position,walker.node.position)-Vector3.DistanceSquared(b.node.position,walker.node.position));
   return pool[0]||null;
  };
- const officeRoamWaypoints=[
-  new Vector3(0,0,0),new Vector3(-11,0,-8),new Vector3(-23,0,-15),
-  new Vector3(0,0,0),new Vector3(11,0,-8),new Vector3(23,0,-15),
-  new Vector3(0,0,0),new Vector3(11,0,8),new Vector3(23,0,15),
-  new Vector3(0,0,0),new Vector3(-11,0,8),new Vector3(-23,0,15),
-  new Vector3(0,0,5)
- ];
+ // Setiap karyawan mengikuti waypoint rute pribadinya yang dibuat dari anchor studio.
+ // Ini mencegah 12 karyawan mengulang lintasan global yang sama dan mengurangi tabrakan lintasan.
  const nextOfficeWaypoint=(walker)=>{
-  walker.officeRouteIndex=((Number.isInteger(walker.officeRouteIndex)?walker.officeRouteIndex:idxSeed(walker))+1)%officeRoamWaypoints.length;
-  const point=officeRoamWaypoints[walker.officeRouteIndex];
+  const route=Array.isArray(walker.route)?walker.route:[];
+  if(!route.length)return (walker.home||walker.origin||walker.node.position).clone();
+  const current=Number.isInteger(walker.routeIndex)?walker.routeIndex:Math.abs(Number(walker.idx)||0)%route.length;
+  walker.routeIndex=(current+1)%route.length;
+  const point=route[walker.routeIndex];
   return new Vector3(point.x,walker.node.position.y,point.z);
  };
- const idxSeed=walker=>Math.abs(Number(walker.idx)||0)*3;
  const advance=(walker,idx,behavior,home)=>{
   walker.behaviorClock=(walker.behaviorClock||0)+dt;
   if(!walker.officeRouteReady){walker.officeRouteIndex=(idxSeed(walker)+Math.floor(Math.random()*officeRoamWaypoints.length))%officeRoamWaypoints.length;walker.officeRouteReady=true;}
