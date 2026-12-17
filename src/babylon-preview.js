@@ -83,7 +83,7 @@ function cylinder(name,diam,height,x,y,z,material,tess=20){const m=MeshBuilder.C
 function sphere(name,diam,x,y,z,material){const m=MeshBuilder.CreateSphere(name,{diameter:diam,segments:12},scene);m.position.set(x,y,z);m.material=material;return m;}
 
 /* ZORE AI INTEGRATED CORPORATE HQ — one continuous building, six connected work zones. */
-const campusMat=mat("integrated HQ ground","#c6d0c9",.92),roadMat=mat("HQ approach paving","#35424a",.95),lawnMat=mat("HQ landscape","#496b50",.98),windowMat=mat("HQ blue glass","#397a88",.22,.28),trimMat=mat("HQ cyan trim","#38c8d4",.3,.55);
+const campusMat=mat("integrated HQ ground limestone","#d5cfc3",.94),roadMat=mat("warm exterior paving","#a7a095",.94),lawnMat=mat("landscape deep green","#557a55",.98),windowMat=mat("subtle blue display glass","#6c9290",.18,.18),trimMat=mat("restrained ZORE cyan accent","#55aeb0",.34,.38);
 const hqFacade=mat("HQ transparent glass facade","#9ebbb7",.16,.12),hqLight=mat("HQ warm limestone frame","#ded5c6",.78,.02),hqRoof=mat("HQ graphite architectural trim","#343638",.42,.24);
 hqFacade.alpha=.22;hqFacade.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;hqFacade.backFaceCulling=false;
 const glassPartition=mat("interior clear glass partitions","#b7ceca",.12,.08);
@@ -121,6 +121,39 @@ function hqWing(name,x,z,w,d,accent,floorMaterial){
  box(name+" studio identity plinth",7.2,.28,.5,x,1.55,z-d/2+.7,dark);
  box(name+" studio identity light",6.8,.12,.16,x,1.76,z-d/2+.7,trimMat);
 }
+/* Shared amenity spaces inspired by the reference plan: a cafe lounge, glass focus rooms and a sculptural stair. */
+const cafeWood=mat("cafe solid oak"," #b88d60".trim(),.58,.01);
+const cafeFabric=mat("cafe warm woven upholstery","#b7a58b",.9,.0);
+const cafeStone=mat("cafe pale stone tabletop","#d8d0c2",.46,.02);
+for(const [x,z] of [[-3,-22],[3,-22],[0,-17]]){
+ cylinder("cafe round table pedestal",.22,1.35,x,.68,z,blackFrame,16);
+ cylinder("cafe round oak tabletop",1.65,.16,x,1.38,z,cafeWood,28);
+ for(let n=0;n<3;n++){const a=n*Math.PI*2/3;const sx=x+Math.cos(a)*1.55,sz=z+Math.sin(a)*1.55;box("cafe stool seat",.72,.18,.72,sx,.78,sz,cafeFabric);cylinder("cafe stool base",.12,.62,sx,.42,sz,blackFrame,12);}
+}
+box("cafe service counter",5.8,1.05,1.25,0,.56,-26,cafeWood);
+box("cafe stone counter top",6,.12,1.38,0,1.12,-26,cafeStone);
+box("cafe counter brass reveal",5.7,.035,.035,0,.96,-25.34,gold);
+for(const x of [-2,0,2]){const pendant=cylinder("cafe pendant shade",.48,.16,x,4.1,-22,gold,20);pendant.rotation.x=Math.PI/2;box("cafe pendant stem",.035,1.0,.035,x,4.65,-22,blackFrame);}
+function glassFocusPod(name,x,z,w=5,d=4){
+ box(name+" warm rug",w,.045,d,x,-.16,z,linen);
+ for(const dx of [-w/2,w/2])box(name+" glass side",.08,2.7,d,x+dx,1.35,z,glassPartition);
+ for(const dz of [-d/2,d/2])box(name+" glass end",w,2.7,.08,x,1.35,z+dz,glassPartition);
+ for(const dx of [-w/2,w/2])for(const dz of [-d/2,d/2])box(name+" black corner post",.10,2.85,.10,x+dx,1.42,z+dz,blackFrame);
+ box(name+" oak discussion table",2.8,.14,1.2,x,1.05,z,cafeWood);
+ for(const dx of [-1.65,1.65])for(const dz of [-.95,.95]){box(name+" lounge chair",.82,.18,.82,x+dx,.52,z+dz,cafeFabric);box(name+" lounge chair back",.82,.85,.14,x+dx,.94,z+dz+(dz<0?-.34:.34),cafeFabric);}
+}
+glassFocusPod("northwest focus pod",-8,-15,5,4);
+glassFocusPod("southwest focus pod",-8,15,5,4);
+/* A compact architectural stair: individually modelled oak treads, dark stringers and glass balustrades. */
+for(let step=0;step<12;step++){
+ const x=9.2+step*.42,y=.18+step*.19,z=4.8-step*.72;
+ const tread=box("atrium stair oak tread "+step,2.35,.18,.82,x,y,z,cafeWood);
+ tread.rotation.y=-.12;
+}
+box("stair lower stringer",.16,2.7,9.2,9.0,1.25,.7,blackFrame).rotation.x=-.20;
+box("stair upper stringer",.16,2.7,9.2,11.3,1.25,.7,blackFrame).rotation.x=-.20;
+box("stair glass balustrade",.07,2.0,8.8,11.55,2.15,.7,glassPartition);
+box("stair oak landing",3.4,.22,2.8,14.6,2.55,-3.0,cafeWood);
 /* The wing volumes physically meet the central HQ hub and corridor spine. */
 hqWing("2D CREATIVE WING",-23,-15,24,20,"#596d80",floor2D);
 hqWing("3D PRODUCTION WING",23,-15,24,20,"#526f7d",floor3D);
@@ -141,12 +174,14 @@ function addOfficeLight(name,x,y,z,color,intensity,range){
  light.intensity=mobile?intensity*.68:intensity;light.range=range;
  officeLights.push(light);return light;
 }
-addOfficeLight("executive warm ceiling light",-5,6.2,-3,"#ffe2b5",.72,28);
-addOfficeLight("executive fill ceiling light",7,6.2,5,"#d7eaff",.58,26);
-addOfficeLight("studio 2D ceiling light",-28,6.1,-20,"#e2efff",.72,28);
-addOfficeLight("studio 3D ceiling light",28,6.1,-20,"#d9f3ff",.72,28);
-addOfficeLight("engineering ceiling light",28,6.1,20,"#d8f4ee",.68,28);
-addOfficeLight("research ceiling light",-28,6.1,20,"#fff0d8",.68,28);
+addOfficeLight("executive warm ceiling light",-5,6.2,-3,"#ffe7cb",.78,28);
+addOfficeLight("executive fill ceiling light",7,6.2,5,"#f1eadc",.62,26);
+addOfficeLight("studio 2D ceiling light",-28,6.1,-20,"#fff0d8",.76,28);
+addOfficeLight("studio 3D ceiling light",28,6.1,-20,"#f5ead8",.76,28);
+addOfficeLight("engineering ceiling light",28,6.1,20,"#e8eee4",.72,28);
+addOfficeLight("research ceiling light",-28,6.1,20,"#fff0d8",.72,28);
+addOfficeLight("cafe pendant warm pool",0,4.6,-22,"#ffe1b5",.46,16);
+addOfficeLight("atrium skylight fill",0,7.2,0,"#fff3df",.38,34);
 /* Glass atrium opening above the existing executive office preserves its visibility. */
 box("atrium north glass canopy",30,.12,3,0,8.0,-13,windowMat);
 box("atrium south glass canopy",30,.12,3,0,8.0,13,windowMat);
