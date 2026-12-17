@@ -309,10 +309,13 @@ function employeeBehaviorFor(idx){
  const careful=/teliti|detail|presisi|sabar|quality|qa/.test(persona+" "+String(mind.current_goal||""));
  const status=task?.status||"available",focused=status==="in_progress"||status==="revision";
  const motivation=String(mind.motivation_state||"").toLowerCase(),initiative=String(mind.initiative||"").toLowerCase();
- const thinking=/think|berpikir|analisis|reflect|menimbang/.test(motivation+" "+initiative);
- const collaborating=/collab|diskusi|komunik|koordin/.test(motivation+" "+initiative);
- const waiting=status==="queued"||status==="submitted"||status==="failed"||/wait|menunggu|blocked/.test(motivation);
- return {trait:base.trait,pace:base.pace*(analytical?.94:expressive?1.04:1),focus:base.focus*(careful?1.18:1),gesture:base.gesture*(expressive?1.18:1),social:base.social*(expressive?1.12:1),status,focused:focused||thinking,thinking,collaborating,motivation,initiative,currentGoal:mind.current_goal||"",lastReflection:mind.last_reflection||"",taskTitle:task?.title||"",focusSeconds:Math.max(5,10*base.focus*(careful?1.22:1)),breakSeconds:Math.max(2,3.5/base.pace),waiting};
+ const currentGoal=String(mind.current_goal||"").toLowerCase(),lastReflection=String(mind.last_reflection||"").toLowerCase();
+ const intentText=[motivation,initiative,currentGoal,lastReflection,String(task?.title||"").toLowerCase()].join(" ");
+ const thinking=/think|berpikir|analisis|reflect|menimbang|evaluasi|mengkaji/.test(intentText);
+ const collaborating=/collab|diskusi|komunik|koordin|rekan|bantuan|masukan|review|sinkron|berbagi ide/.test(intentText);
+ const waiting=status==="queued"||status==="submitted"||status==="failed"||/wait|menunggu|blocked|menanti/.test(intentText);
+ const intentMode=waiting?"wait":collaborating?"collaborate":thinking?"think":focused?"focus":"explore";
+ return {trait:base.trait,pace:base.pace*(analytical?.94:expressive?1.04:1),focus:base.focus*(careful?1.18:1),gesture:base.gesture*(expressive?1.18:1),social:base.social*(expressive?1.12:1),status,focused:focused||thinking,thinking,collaborating,motivation,initiative,currentGoal:mind.current_goal||"",lastReflection:mind.last_reflection||"",intentMode,taskTitle:task?.title||"",focusSeconds:Math.max(5,10*base.focus*(careful?1.22:1)),breakSeconds:Math.max(2,3.5/base.pace),waiting};
 }
 const generatedWalkers=[];
 function worker(x,z,shirt,turn=0){
