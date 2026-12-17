@@ -365,9 +365,11 @@ let lastMovementTick=0;
 const EMPLOYEE_MOTION_STORAGE_KEY="zore.employee-motion.v2";
 const motionSessionSeed=Math.floor(Date.now()/1000);
 let lastEmployeeMotionSave=0;
+const restoredMotionEmployees=new Set();
+let persistedMotionCount=0,motionStorageStatus="menunggu";
 function restoreEmployeeMotionState(walker,idx,home){
  try{
-  const all=JSON.parse(localStorage.getItem(EMPLOYEE_MOTION_STORAGE_KEY)||"{}"),v=all[String(idx)];
+  const raw=localStorage.getItem(EMPLOYEE_MOTION_STORAGE_KEY),all=JSON.parse(raw||"{}"),v=all[String(idx)];
   if(!v||!Number.isFinite(v.x)||!Number.isFinite(v.z)||Math.hypot(v.x-home.x,v.z-home.z)>250)return;
   // Save and restore in the same local coordinate space used by advance() and route waypoints.
   walker.node.position.set(v.x,Number.isFinite(v.y)?v.y:home.y,v.z);
@@ -380,7 +382,8 @@ function restoreEmployeeMotionState(walker,idx,home){
   if(Number.isFinite(v.socialCooldownRemaining))walker.socialCooldownUntil=(performance.now()/1000)+Math.max(0,Math.min(v.socialCooldownRemaining,86400));
   if(Number.isFinite(v.roamDuration))walker.roamDuration=Math.max(1,Math.min(v.roamDuration,60));
   if(Number.isFinite(v.workDuration))walker.workDuration=Math.max(1,Math.min(v.workDuration,60));
- }catch(error){console.warn("ZORE: posisi karyawan tidak dapat dipulihkan",idx,error);}
+  restoredMotionEmployees.add(Number(idx));motionStorageStatus="data posisi ditemukan";
+ }catch(error){motionStorageStatus="gagal membaca penyimpanan";console.warn("ZORE: posisi karyawan tidak dapat dipulihkan",idx,error);}
 }
 function persistEmployeeMotionState(now){
  if(now-lastEmployeeMotionSave<2)return;lastEmployeeMotionSave=now;
@@ -395,7 +398,8 @@ function persistEmployeeMotionState(now){
    all[String(idx)]={x:p.x,y:p.y,z:p.z,rotationY:w.node.rotation.y,behaviorMode:w.behaviorMode,behaviorClock:w.behaviorClock,routeIndex:w.routeIndex,targetX:t?.x,targetZ:t?.z,roamDuration:w.roamDuration,workDuration:w.workDuration,socialCooldownRemaining:Math.max(0,(w.socialCooldownUntil||0)-now)};
   }
   localStorage.setItem(EMPLOYEE_MOTION_STORAGE_KEY,JSON.stringify(all));
- }catch(error){console.warn("ZORE: gagal menyimpan posisi karyawan",error);}
+  persistedMotionCount=Object.keys(all).length;motionStorageStatus="penyimpanan berhasil";
+ }catch(error){motionStorageStatus="penyimpanan gagal";console.warn("ZORE: gagal menyimpan posisi karyawan",error);}
 }
 // Flush motion immediately on tab close or backgrounding instead of waiting for autosave.
 const flushEmployeeMotionState=()=>{try{lastEmployeeMotionSave=-Infinity;persistEmployeeMotionState(performance.now()/1000);}catch(error){console.warn("ZORE: gagal menyimpan posisi saat kantor ditutup",error);}};
@@ -858,7 +862,7 @@ document.getElementById("zoomIn").addEventListener("click",()=>{camera.radius=Ma
 document.getElementById("zoomOut").addEventListener("click",()=>{camera.radius=Math.min(camera.upperRadiusLimit,camera.radius+4);});
 const resizeObserver=new ResizeObserver(()=>engine.resize());resizeObserver.observe(viewport);
 document.addEventListener("visibilitychange",()=>{if(document.hidden){engine.stopRenderLoop();}else if(!disposed)engine.runRenderLoop(render);});
-function render(){if(disposed||document.hidden)return;const bubbleNow=performance.now();for(const entry of officeSpeechBubbles.values()){if(entry.until&&bubbleNow>entry.until){entry.plane.setEnabled(false);entry.until=0;}}updateImportedCharacterMovement(performance.now()/1000);scene.render();frames++;const now=performance.now();if(now-lastFrame>=1000){fps=Math.round(frames*1000/(now-lastFrame));frames=0;lastFrame=now;stats.textContent=fps+" FPS · "+(mobile?"Android/mobile":"desktop")+" · "+quality+" · "+engine.getRenderWidth()+"×"+engine.getRenderHeight();}}
+function render(){if(disposed||document.hidden)return;const bubbleNow=performance.now();for(const entry of officeSpeechBubbles.values()){if(entry.until&&bubbleNow>entry.until){entry.plane.setEnabled(false);entry.until=0;}}updateImportedCharacterMovement(performance.now()/1000);scene.render();frames++;const now=performance.now();if(now-lastFrame>=1000){fps=Math.round(frames*1000/(now-lastFrame));frames=0;lastFrame=now;stats.textContent=fps+" FPS · "+(mobile?"Android/mobile":"desktop")+" · "+quality+" · "+engine.getRenderWidth()+"×"+engine.getRenderHeight()+" · posisi pulih "+restoredMotionEmployees.size+"/12 · tersimpan "+persistedMotionCount+"/12";}}
 engine.runRenderLoop(render);
 
 
