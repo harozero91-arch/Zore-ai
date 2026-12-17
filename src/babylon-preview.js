@@ -92,8 +92,9 @@ const oakTexture=makeArchitecturalTexture("procedural natural oak grain","oak");
 const stoneTexture=makeArchitecturalTexture("procedural warm limestone slabs","stone");
 const plasterTexture=makeArchitecturalTexture("procedural warm plaster grain","plaster");
 wood.albedoTexture=oakTexture;wood.albedoColor=Color3.White();wood.roughness=.76;
-oakFloor.albedoTexture=oakTexture;oakFloor.albedoColor=Color3.White();oakFloor.roughness=.82;oakFloor.uScale=2.4;oakFloor.vScale=2.4;
-floorMain.albedoTexture=stoneTexture;floorMain.albedoColor=Color3.White();floorMain.roughness=.9;floorMain.uScale=2;floorMain.vScale=2;
+oakTexture.uScale=2.4;oakTexture.vScale=2.4;stoneTexture.uScale=2;stoneTexture.vScale=2;
+oakFloor.albedoTexture=oakTexture;oakFloor.albedoColor=Color3.White();oakFloor.roughness=.82;
+floorMain.albedoTexture=stoneTexture;floorMain.albedoColor=Color3.White();floorMain.roughness=.9;
 floorExecutive.albedoTexture=stoneTexture;floorExecutive.albedoColor=Color3.White();floorExecutive.roughness=.88;
 wall.albedoTexture=plasterTexture;wall.albedoColor=Color3.White();
 const cutawayRoofMeshes=[],cutawayWallMeshes=[];
@@ -1024,6 +1025,7 @@ let shadows=null;
  shadows.blurKernel=mobile?8:18;
  shadows.setDarkness(.18);
  for(const mesh of scene.meshes){
+  if(!/glass|glazing|screen|monitor/i.test(mesh.name))mesh.receiveShadows=true;
   if(/employee|desk|chair|plant|planter|stair|shelf|divider|wall|tree|workstation|table|partition|mullion|plinth/i.test(mesh.name)&&!(/glass|glazing|screen|monitor/i.test(mesh.name))){
    shadows.addShadowCaster(mesh);
   }
