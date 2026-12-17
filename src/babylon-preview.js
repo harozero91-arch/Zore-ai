@@ -377,7 +377,12 @@ function persistEmployeeMotionState(now){
  if(now-lastEmployeeMotionSave<2)return;lastEmployeeMotionSave=now;
  try{const all={};for(const w of generatedWalkers.concat(importedWalkers)){const idx=Number.isInteger(w.idx)?w.idx:generatedWalkers.indexOf(w);if(idx<0||idx>11)continue;const p=typeof w.node.getAbsolutePosition==="function"?w.node.getAbsolutePosition():w.node.position,t=w.target;all[String(idx)]={x:p.x,y:p.y,z:p.z,rotationY:w.node.rotation.y,behaviorMode:w.behaviorMode,behaviorClock:w.behaviorClock,routeIndex:w.routeIndex,officeRouteIndex:w.officeRouteIndex,targetX:t?.x,targetZ:t?.z,roamDuration:w.roamDuration,workDuration:w.workDuration,socialCooldownUntil:w.socialCooldownUntil,socialPartnerIdx:w.socialPartnerIdx};}localStorage.setItem(EMPLOYEE_MOTION_STORAGE_KEY,JSON.stringify(all));}catch(error){console.warn("ZORE: gagal menyimpan posisi karyawan",error);}
 }
-const characterNodePattern=/(employee|karyawan|character|char|staff|agent|worker|person|npc)[_\s-]*\d{1,2}$/i;
+// Flush motion immediately on tab close or backgrounding instead of waiting for autosave.
+const flushEmployeeMotionState=()=>{try{lastEmployeeMotionSave=-Infinity;persistEmployeeMotionState(performance.now()/1000);}catch(error){console.warn("ZORE: gagal menyimpan posisi saat kantor ditutup",error);}};
+window.addEventListener("pagehide",flushEmployeeMotionState);
+window.addEventListener("beforeunload",flushEmployeeMotionState);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushEmployeeMotionState();});
+const characterNodePattern=/(employee|karyawan|character|char|staff|agent|worker|person|npc)[_\\s-]*\\d{1,2}$/i;
 function setupImportedCharacterMovement(result,boundsMin,boundsMax){
  importedWalkers=[];importedWalkClip=null;importedWorkClip=null;importedIdleClips=[];importedCharacterClips=[];
  const nodes=[...(result.transformNodes||[]),...(result.meshes||[])];
