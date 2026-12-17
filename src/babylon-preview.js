@@ -24,7 +24,7 @@ const status=document.getElementById("engineStatus");
 const qualitySelect=document.getElementById("quality");
 const mobile=matchMedia("(max-width:760px)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 let quality="auto",disposed=false,lastFrame=performance.now(),frames=0,fps=0;
-const engine=new Engine(canvas,false,{preserveDrawingBuffer:false,stencil:false,antialias:true,powerPreference:"high-performance"},false);
+const engine=new Engine(canvas,false,{preserveDrawingBuffer:false,stencil:false,antialias:!mobile,powerPreference:"high-performance"},false);
 const scene=new Scene(engine);
 scene.clearColor=new Color4(0,0,0,0);
 scene.ambientColor=new Color3(.18,.20,.23);
@@ -824,7 +824,7 @@ let shadows=null;
 if(!mobile){shadows=new ShadowGenerator(1024,sun);shadows.useBlurExponentialShadowMap=true;shadows.blurKernel=16;for(const mesh of scene.meshes){if(mesh.name.includes("employee")||mesh.name.includes("desk")||mesh.name.includes("chair"))shadows.addShadowCaster(mesh);}}
 function applyQuality(next){
  quality=next;
- const level=next==="high"?1:next==="low"?(mobile?1.5:1.35):(mobile?1.1:1.05);
+ const level=next==="high"?1:next==="low"?(mobile?1.5:1.35):(mobile?1.35:1.05);
  engine.setHardwareScalingLevel(level);
  if(shadows)shadows.getShadowMap().refreshRate=next==="low"?2:1;
 }
@@ -1057,6 +1057,7 @@ async function refreshGameData(){
  const {data:{session},error:se}=await supabase.auth.getSession();
  if(se||!session?.user){hudRoster.innerHTML="<p>Sesi tidak ditemukan. Masuk melalui dashboard ZORE terlebih dahulu.</p>";hudBalance.textContent="Belum terhubung";return;}
  gameUser=session.user;
+ startAutonomousEmployeeMind();
  startOfficeCommunicationRealtime();
  startEmployeeBehaviorRealtime();
  const [er,tr,lr,pr,mr]=await Promise.all([
@@ -1200,9 +1201,10 @@ async function showNaturalChatHistory(){
   if(!latest.error&&!latest.data?.error)renderNaturalChatMessages(latest.data.messages||[]);
  }).subscribe();
 }
-let naturalChatTimer=null,employeeMindTimer=null;
+let naturalChatTimer=null,employeeMindTimer=null,employeeMindStarted=false;
 function startAutonomousEmployeeMind(){
- if(employeeMindTimer)clearInterval(employeeMindTimer);
+ if(!gameUser||employeeMindStarted)return;
+ employeeMindStarted=true;
  const runMindCycle=async()=>{
   if(document.visibilityState!=="visible"||!gameUser)return;
   const {data,error}=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"autonomous_mind_tick"}});
