@@ -431,6 +431,13 @@ function showEmployeeSpeechBubble(idx,message){
  entry.texture.update();
  entry.plane.setEnabled(true);entry.until=performance.now()+6500;
 }
+function showConversationSpeechBubbles(messages,fallbackIndices=[]){
+ (messages||[]).forEach((message,index)=>{
+  const raw=message.employee_idx;
+  const idx=raw!==undefined&&raw!==null?Number(raw):Number(fallbackIndices[index%Math.max(1,fallbackIndices.length)]);
+  if(Number.isInteger(idx)&&idx>=0&&idx<12&&message.content)showEmployeeSpeechBubble(idx,message.content);
+ });
+}
 function startOfficeCommunicationRealtime(){
  if(!supabase||!gameUser)return;
  if(window.zoreOfficeCommunicationChannel){supabase.removeChannel(window.zoreOfficeCommunicationChannel);window.zoreOfficeCommunicationChannel=null;}
@@ -857,6 +864,7 @@ async function startNaturalEmployeeChat(){
   const {data,error}=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"start_natural_chat",speaker_idx:speaker,recipient_idx:recipient,reason:"Menyapa rekan kerja dan menanyakan kabar secara alami"}});
   if(error||data?.error)throw new Error(data?.message||data?.error||error?.message||"Obrolan gagal.");
   out.innerHTML=data.messages.map(m=>'<div class="ai-natural-message"><b>'+safeText(m.name)+' · '+safeText(m.role)+'</b><br>'+safeText(m.content)+'</div>').join("");
+  showConversationSpeechBubbles(data.messages,[speaker,recipient]);
   await loadNaturalChatList();
  }catch(e){out.textContent="Obrolan gagal: "+String(e.message||e);}
  finally{button.disabled=false;}
@@ -874,6 +882,7 @@ async function startNaturalGroupChat(){
   const {data,error}=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"start_group_chat",speaker_idx:speaker,recipient_idx:unique.find(i=>i!==speaker),participant_indices:unique,reason:"Obrolan santai antar rekan kerja"}});
   if(error||data?.error)throw new Error(data?.message||data?.error||error?.message||"Obrolan grup gagal.");
   out.innerHTML=data.messages.map(m=>'<div class="ai-natural-message"><b>'+safeText(m.name)+' · '+safeText(m.role)+'</b><br>'+safeText(m.content)+'</div>').join("");
+  showConversationSpeechBubbles(data.messages,unique);
   await loadNaturalChatList();
  }catch(e){out.textContent="Obrolan grup gagal: "+String(e.message||e);}
  finally{button.disabled=false;}
@@ -909,19 +918,22 @@ function setNaturalChatMode(enabled){
  if(naturalChatTimer)clearInterval(naturalChatTimer);naturalChatTimer=null;
  localStorage.setItem("zoreNaturalChatEnabled",enabled?"1":"0");
  if(button)button.textContent=enabled?"Matikan interaksi spontan":"Aktifkan interaksi spontan saat kantor terbuka";
- if(status)status.textContent=enabled?"Interaksi spontan aktif saat halaman kantor terbuka. Batas sistem: maksimal satu percakapan global per 30 menit dan jeda per karyawan 4 jam.":"Interaksi spontan nonaktif.";
+ if(status)status.textContent=enabled?"Interaksi spontan aktif. Sistem memeriksa giliran setiap 60 detik; batas backend tetap maksimal satu percakapan global per 30 menit dan jeda per karyawan 4 jam.":"Interaksi spontan nonaktif.";
  if(enabled){
-  naturalChatTimer=setInterval(async()=>{
+  const runTick=async()=>{
    if(document.visibilityState!=="visible"||!gameUser)return;
    const {data,error}=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"autonomous_chat_tick"}});
    if(error||data?.error){if(status)status.textContent="Interaksi otomatis tertunda: "+(data?.message||error?.message||"provider belum tersedia");return;}
    if(data?.success&&!data.skipped){
     const out=document.getElementById("aiNaturalChatResult");
     if(out)out.innerHTML=data.messages.map(m=>'<div class="ai-natural-message"><b>'+safeText(m.name)+' · '+safeText(m.role)+'</b><br>'+safeText(m.content)+'</div>').join("");
+    showConversationSpeechBubbles(data.messages,[]);
     await loadNaturalChatList();
     if(status)status.textContent="Percakapan spontan AI tersimpan · "+new Date().toLocaleTimeString("id-ID");
-   }
-  },15*60*1000);
+   }else if(data?.skipped&&status){status.textContent="Menunggu giliran komunikasi berikutnya · "+(data.reason||"batas frekuensi backend");}
+  };
+  void runTick();
+  naturalChatTimer=setInterval(runTick,60*1000);
  }
 }
 document.getElementById("aiStartNaturalChat")?.addEventListener("click",startNaturalEmployeeChat);
