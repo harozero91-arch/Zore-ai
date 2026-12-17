@@ -1117,7 +1117,9 @@ function setNaturalChatMode(enabled){
 document.getElementById("aiStartNaturalChat")?.addEventListener("click",startNaturalEmployeeChat);
 document.getElementById("aiLoadChatHistory")?.addEventListener("click",showNaturalChatHistory);
 document.getElementById("aiAutoChatToggle")?.addEventListener("click",()=>setNaturalChatMode(localStorage.getItem("zoreNaturalChatEnabled")!=="1"));
-// Default to live employee-to-employee conversation whenever the virtual office is opened.\n// Users may explicitly disable it; that preference is preserved across visits.\nif(localStorage.getItem("zoreNaturalChatEnabled")!=="0")setNaturalChatMode(true);
+// Default to live employee-to-employee conversation whenever the virtual office is opened.
+// Users may explicitly disable it; that preference is preserved across visits.
+if(localStorage.getItem("zoreNaturalChatEnabled")!=="0")setNaturalChatMode(true);
 
 async function gameAssignTask(idx){
  const e=gameEmployees.find(x=>Number(x.idx)===Number(idx));if(!e)return;
