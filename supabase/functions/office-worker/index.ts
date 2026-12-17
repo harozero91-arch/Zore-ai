@@ -730,7 +730,12 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
     const suppliedType = String(file.content_type || '').split(';')[0].trim().toLowerCase();
     const canonicalType = allowedTypes[extension];
     const contentType = String(canonicalType || suppliedType || 'application/octet-stream').slice(0,120);
-    if (suppliedType && canonicalType && suppliedType !== canonicalType && !(extension === 'py' && ['text/x-python','application/x-python'].includes(suppliedType))) {
+    // Gemini may label JavaScript source as application/javascript. Accept that
+    // standards-compatible alias, but always store .js/.mjs with canonical text/javascript.
+    const compatibleMime =
+      (['js','mjs'].includes(extension) && suppliedType === 'application/javascript') ||
+      (extension === 'py' && ['text/x-python','application/x-python'].includes(suppliedType));
+    if (suppliedType && canonicalType && suppliedType !== canonicalType && !compatibleMime) {
       throw new Error('MIME file tidak cocok dengan ekstensi .' + extension + ': ' + suppliedType + '. Gunakan ' + canonicalType + '.');
     }
     const path = t.owner_id + '/' + t.id + '/v' + version + '/files/' + relative;
