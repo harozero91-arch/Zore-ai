@@ -386,7 +386,7 @@ function restoreEmployeeMotionState(walker,idx,home){
   // Save and restore in the same local coordinate space used by advance() and route waypoints.
   walker.node.position.set(v.x,Number.isFinite(v.y)?v.y:home.y,v.z);
   if(Number.isFinite(v.rotationY))walker.node.rotation.y=v.rotationY;
-  if(["roam","return","work","travel","social","respond"].includes(v.behaviorMode))walker.behaviorMode=v.behaviorMode;
+  if(["roam","return","work","travel","social","respond"].includes(v.behaviorMode))walker.behaviorMode=v.behaviorMode==="return"?"travel":v.behaviorMode;
   if(Number.isFinite(v.behaviorClock))walker.behaviorClock=Math.max(0,Math.min(v.behaviorClock,120));
   if(Number.isFinite(v.routeIndex)&&walker.route?.length)walker.routeIndex=((v.routeIndex%walker.route.length)+walker.route.length)%walker.route.length;
   else if(Number.isFinite(v.officeRouteIndex)&&walker.route?.length)walker.routeIndex=((v.officeRouteIndex%walker.route.length)+walker.route.length)%walker.route.length;
@@ -394,6 +394,7 @@ function restoreEmployeeMotionState(walker,idx,home){
   if(Number.isFinite(v.socialCooldownRemaining))walker.socialCooldownUntil=(performance.now()/1000)+Math.max(0,Math.min(v.socialCooldownRemaining,86400));
   if(Number.isFinite(v.roamDuration))walker.roamDuration=Math.max(1,Math.min(v.roamDuration,60));
   if(typeof v.destinationZone==="string"&&["creative","studio3d","engineering","research","executive"].includes(v.destinationZone))walker.destinationZone=v.destinationZone;
+  if(typeof v.lastVisitedZone==="string"&&["creative","studio3d","engineering","research","executive"].includes(v.lastVisitedZone))walker.lastVisitedZone=v.lastVisitedZone;
   if(Number.isFinite(v.workDuration))walker.workDuration=Math.max(1,Math.min(v.workDuration,60));
   restoredMotionEmployees.add(Number(idx));motionStorageStatus="data posisi ditemukan";
  }catch(error){motionStorageStatus="gagal membaca penyimpanan";console.warn("ZORE: posisi karyawan tidak dapat dipulihkan",idx,error);}
@@ -408,7 +409,7 @@ function persistEmployeeMotionState(now){
   for(const [idx,w] of byIdx){
    if(idx<0||idx>11||!w.node?.position)continue;
    const p=w.node.position,t=w.target;
-   all[String(idx)]={x:p.x,y:p.y,z:p.z,rotationY:w.node.rotation.y,behaviorMode:w.behaviorMode,behaviorClock:w.behaviorClock,routeIndex:w.routeIndex,targetX:t?.x,targetZ:t?.z,destinationZone:w.destinationZone,roamDuration:w.roamDuration,workDuration:w.workDuration,socialCooldownRemaining:Math.max(0,(w.socialCooldownUntil||0)-now)};
+   all[String(idx)]={x:p.x,y:p.y,z:p.z,rotationY:w.node.rotation.y,behaviorMode:w.behaviorMode,behaviorClock:w.behaviorClock,routeIndex:w.routeIndex,targetX:t?.x,targetZ:t?.z,destinationZone:w.destinationZone,lastVisitedZone:w.lastVisitedZone,roamDuration:w.roamDuration,workDuration:w.workDuration,socialCooldownRemaining:Math.max(0,(w.socialCooldownUntil||0)-now)};
   }
   localStorage.setItem(EMPLOYEE_MOTION_STORAGE_KEY,JSON.stringify(all));
   persistedMotionCount=Object.keys(all).length;motionStorageStatus="penyimpanan berhasil";
