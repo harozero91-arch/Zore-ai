@@ -1058,6 +1058,10 @@ async function refreshGameData(){
  if(se||!session?.user){hudRoster.innerHTML="<p>Sesi tidak ditemukan. Masuk melalui dashboard ZORE terlebih dahulu.</p>";hudBalance.textContent="Belum terhubung";return;}
  gameUser=session.user;
  startAutonomousEmployeeMind();
+ if(!naturalChatStartedForUser&&localStorage.getItem("zoreNaturalChatEnabled")!=="0"){
+  naturalChatStartedForUser=true;
+  setNaturalChatMode(true);
+ }
  startOfficeCommunicationRealtime();
  startEmployeeBehaviorRealtime();
  const [er,tr,lr,pr,mr]=await Promise.all([
@@ -1201,7 +1205,7 @@ async function showNaturalChatHistory(){
   if(!latest.error&&!latest.data?.error)renderNaturalChatMessages(latest.data.messages||[]);
  }).subscribe();
 }
-let naturalChatTimer=null,employeeMindTimer=null,employeeMindStarted=false;
+let naturalChatTimer=null,employeeMindTimer=null,employeeMindStarted=false,naturalChatStartedForUser=false;
 function startAutonomousEmployeeMind(){
  if(!gameUser||employeeMindStarted)return;
  employeeMindStarted=true;
