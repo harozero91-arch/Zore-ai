@@ -1133,7 +1133,7 @@ function setNaturalChatMode(enabled){
  if(naturalChatTimer)clearInterval(naturalChatTimer);naturalChatTimer=null;
  localStorage.setItem("zoreNaturalChatEnabled",enabled?"1":"0");
  if(button)button.textContent=enabled?"Matikan interaksi spontan":"Aktifkan interaksi spontan saat kantor terbuka";
- if(status)status.textContent=enabled?"Interaksi spontan aktif. Sistem memeriksa giliran setiap 60 detik; batas backend tetap maksimal satu percakapan global per 30 menit dan jeda per karyawan 4 jam.":"Interaksi spontan nonaktif.";
+ if(status)status.textContent=enabled?"Percakapan harian aktif. Sistem memeriksa giliran setiap 5 menit; maksimal 1 sesi global per jam, 3 sesi per karyawan per hari, dengan jeda minimal 2 jam.":"Percakapan harian nonaktif.";
  if(enabled){
   const runTick=async()=>{
    if(document.visibilityState!=="visible"||!gameUser)return;
@@ -1148,7 +1148,7 @@ function setNaturalChatMode(enabled){
    }else if(data?.skipped&&status){status.textContent="Menunggu giliran komunikasi berikutnya · "+(data.reason||"batas frekuensi backend");}
   };
   void runTick();
-  naturalChatTimer=setInterval(runTick,60*1000);
+  naturalChatTimer=setInterval(runTick,5*60*1000);
  }
 }
 document.getElementById("aiStartNaturalChat")?.addEventListener("click",startNaturalEmployeeChat);
