@@ -24,7 +24,17 @@ const status=document.getElementById("engineStatus");
 const qualitySelect=document.getElementById("quality");
 const mobile=matchMedia("(max-width:760px)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 let quality="auto",disposed=false,lastFrame=performance.now(),frames=0,fps=0;
-const engine=new Engine(canvas,false,{preserveDrawingBuffer:false,stencil:false,antialias:!mobile,powerPreference:"high-performance"},false);
+const engine=new Engine(canvas,false,{preserveDrawingBuffer:false,stencil:true,antialias:!mobile,powerPreference:"high-performance",failIfMajorPerformanceCaveat:false},false);
+window.__zoreOfficeDiagnostics={...(window.__zoreOfficeDiagnostics||{}),engineCreated:true,webglVersion:engine.webGLVersion||null};
+canvas.addEventListener("webglcontextlost",event=>{
+ event.preventDefault();
+ window.__zoreOfficeDiagnostics={...(window.__zoreOfficeDiagnostics||{}),contextLost:true,at:new Date().toISOString()};
+ if(stats)stats.textContent="WebGL terputus. Menunggu pemulihan grafis…";
+});
+canvas.addEventListener("webglcontextrestored",()=>{
+ window.__zoreOfficeDiagnostics={...(window.__zoreOfficeDiagnostics||{}),contextLost:false,contextRestoredAt:new Date().toISOString()};
+ requestAnimationFrame(()=>{if(!disposed){engine.resize();engine.runRenderLoop(render);}});
+});
 const scene=new Scene(engine);
 scene.clearColor=new Color4(0,0,0,0);
 scene.ambientColor=new Color3(.18,.20,.23);
@@ -860,9 +870,20 @@ applyQuality("auto");
 document.getElementById("reset").addEventListener("click",()=>{camera.alpha=-Math.PI/4;camera.beta=1.02;camera.radius=38;camera.target.set(0,2,0);});
 document.getElementById("zoomIn").addEventListener("click",()=>{camera.radius=Math.max(camera.lowerRadiusLimit,camera.radius-4);});
 document.getElementById("zoomOut").addEventListener("click",()=>{camera.radius=Math.min(camera.upperRadiusLimit,camera.radius+4);});
-const resizeObserver=new ResizeObserver(()=>engine.resize());
+const resizeObserver=new ResizeObserver(()=>{
+ if(viewport.clientWidth>0&&viewport.clientHeight>0)engine.resize();
+});
 resizeObserver.observe(viewport);
-// Explicit first resize avoids a zero/stale drawing buffer on mobile browsers after layout settles.
+// Android browsers can report the first flex layout one frame late. Resize again
+// after layout and on orientation changes so Babylon never keeps a zero-sized buffer.
+const resizeOfficeCanvas=()=>{
+ if(disposed||!viewport.clientWidth||!viewport.clientHeight)return;
+ engine.resize();
+ window.__zoreOfficeDiagnostics={...(window.__zoreOfficeDiagnostics||{}),canvasCssWidth:viewport.clientWidth,canvasCssHeight:viewport.clientHeight,bufferWidth:canvas.width,bufferHeight:canvas.height};
+};
+requestAnimationFrame(()=>{resizeOfficeCanvas();requestAnimationFrame(resizeOfficeCanvas);});
+window.addEventListener("resize",resizeOfficeCanvas,{passive:true});
+window.addEventListener("orientationchange",()=>setTimeout(resizeOfficeCanvas,180),{passive:true});
 engine.resize();
 document.addEventListener("visibilitychange",()=>{if(document.hidden){engine.stopRenderLoop();}else if(!disposed){engine.resize();engine.runRenderLoop(render);}});
 let lastMovementErrorMessage="",lastMovementErrorLog=0,renderErrorCount=0;
