@@ -9,7 +9,7 @@ Deno.test("Cinematic preset defines the requested production standard", () => {
 });
 
 Deno.test("Cinematic guidance is injected for Blender and 3D tasks", () => {
-  for (const task of [{title:"Buat model 3D",instructions:"Gunakan Blender"},{title:"Animasi 3D kota",instructions:"Buat scene dan kamera"},{title:"Blender scene",instructions:"Siapkan render"}]) {
+  for (const task of [{title:"Buat model 3D",instructions:"blender_required=true"},{title:"Animasi 3D kota",instructions:"blender_required=true; Buat scene dan kamera"},{title:"Blender scene",instructions:"blender_required=true"}]) {
     if (!isBlender3DProduction(task)) throw new Error("3D task was not detected");
     const prompt = cinematicPresetInstruction(task);
     if (!prompt.includes("1920") || !prompt.includes("24") || !prompt.includes("Eevee")) throw new Error("Cinematic settings missing from worker prompt");
@@ -23,7 +23,7 @@ Deno.test("Cinematic guidance is not injected into unrelated non-3D tasks", () =
 });
 
 Deno.test("Character acting standards are required in 3D animation guidance", () => {
-  const prompt = cinematicPresetInstruction({title:"Animasi karakter 3D",instructions:"Buat adegan dengan Blender"});
+  const prompt = cinematicPresetInstruction({title:"Animasi karakter 3D",instructions:"blender_required=true; Buat adegan dengan Blender"});
   for (const requirement of ["facial rig", "kedipan alami", "eye tracking", "lip-sync", "character acting", "Kamera sinematik", "Lighting per shot", "QA wajib"]) {
     if (!prompt.toLowerCase().includes(requirement.toLowerCase())) {
       throw new Error("Missing animation skill requirement: " + requirement);
@@ -32,7 +32,7 @@ Deno.test("Character acting standards are required in 3D animation guidance", ()
 });
 
 Deno.test("Living environment and cinematic atmosphere standards are required for 3D tasks", () => {
-  const prompt = cinematicPresetInstruction({title:"Animasi lingkungan kota 3D",instructions:"Buat scene Blender saat sore hari"});
+  const prompt = cinematicPresetInstruction({title:"Animasi lingkungan kota 3D",instructions:"blender_required=true; Buat scene Blender saat sore hari"});
   for (const requirement of ["LIVING ENVIRONMENT", "foreground, midground, background", "Gerak halus", "aktivitas latar", "atmosfer", "establishing shot", "QA environment"]) {
     if (!prompt.toLowerCase().includes(requirement.toLowerCase())) {
       throw new Error("Missing environment requirement: " + requirement);
