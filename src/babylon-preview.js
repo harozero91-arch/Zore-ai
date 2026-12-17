@@ -8,6 +8,8 @@ import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight";
 import { PointLight } from "@babylonjs/core/Lights/pointLight";
 import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder";
 import { PBRMaterial } from "@babylonjs/core/Materials/PBR/pbrMaterial";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial";
+import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTexture";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
@@ -397,6 +399,48 @@ function updateImportedCharacterMovement(now){
   else if(!moving&&active){importedWalkClip.stop();const resting=importedWorkClip||importedIdleClips[0];if(resting&&!resting.isPlaying)resting.start(true);}
  }
 }
+
+/* REAL-TIME EMPLOYEE SPEECH BUBBLES — one lightweight billboard per active speaker. */
+const officeSpeechBubbles=new Map();
+function employeeSceneRoot(idx){
+ const imported=importedWalkers.find(w=>Number(w.idx)===Number(idx));
+ if(imported?.node)return imported.node;
+ return generatedWalkers[Number(idx)]?.node||null;
+}
+function showEmployeeSpeechBubble(idx,message){
+ const root=employeeSceneRoot(idx);if(!root||!message)return;
+ let entry=officeSpeechBubbles.get(Number(idx));
+ if(!entry){
+  const texture=new DynamicTexture("employee-speech-texture-"+idx,{width:512,height:192},scene,false);
+  texture.hasAlpha=true;
+  const material=new StandardMaterial("employee-speech-material-"+idx,scene);
+  material.diffuseTexture=texture;material.opacityTexture=texture;material.emissiveColor=new Color3(.92,.97,1);material.disableLighting=true;material.backFaceCulling=false;
+  const plane=MeshBuilder.CreatePlane("employee-speech-bubble-"+idx,{width:2.8,height:1.05},scene);
+  plane.material=material;plane.billboardMode=MeshBuilder.BILLBOARDMODE_ALL;plane.parent=root;plane.position.set(0,3.35,0);plane.isPickable=false;
+  entry={plane,texture,material,until:0};officeSpeechBubbles.set(Number(idx),entry);
+ }
+ const ctx=entry.texture.getContext();
+ ctx.clearRect(0,0,512,192);
+ ctx.fillStyle="rgba(8,22,34,0.94)";ctx.strokeStyle="#35d8e8";ctx.lineWidth=7;
+ ctx.beginPath();ctx.roundRect(10,10,492,150,28);ctx.fill();ctx.stroke();
+ ctx.fillStyle="#ffffff";ctx.font="bold 25px Arial";ctx.textAlign="center";ctx.textBaseline="middle";
+ const words=String(message).replace(/\s+/g," ").trim().slice(0,105).split(" ");
+ let lines=[""],line=0;
+ for(const word of words){const next=(lines[line]+" "+word).trim();if(next.length>30&&line<2){lines.push(word);line++;}else lines[line]=next;}
+ lines.slice(0,3).forEach((value,i)=>ctx.fillText(value,256,54+i*42,450));
+ entry.texture.update();
+ entry.plane.setEnabled(true);entry.until=performance.now()+6500;
+}
+function startOfficeCommunicationRealtime(){
+ if(!supabase||!gameUser)return;
+ if(window.zoreOfficeCommunicationChannel){supabase.removeChannel(window.zoreOfficeCommunicationChannel);window.zoreOfficeCommunicationChannel=null;}
+ window.zoreOfficeCommunicationChannel=supabase.channel("zore-office-live-communication-"+gameUser.id)
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"office_ai_chat_messages",filter:"owner_id=eq."+gameUser.id},payload=>{
+   const row=payload.new||{},idx=Number(row.employee_idx);
+   if(Number.isInteger(idx)&&idx>=0&&idx<12&&row.content)showEmployeeSpeechBubble(idx,row.content);
+  }).subscribe();
+}
+
 let activeChatEmployee=null,activeChatConversation=null,activeChatChannel=null;
 const chatPanel=document.getElementById("employeeChat"),chatMessages=document.getElementById("employeeChatMessages"),chatInput=document.getElementById("employeeChatInput"),chatStatus=document.getElementById("employeeChatStatus"),chatName=document.getElementById("employeeChatName"),chatRole=document.getElementById("employeeChatRole");
 const chatHistoryByEmployee=new Map();
@@ -519,7 +563,7 @@ document.getElementById("zoomIn").addEventListener("click",()=>{camera.radius=Ma
 document.getElementById("zoomOut").addEventListener("click",()=>{camera.radius=Math.min(camera.upperRadiusLimit,camera.radius+4);});
 const resizeObserver=new ResizeObserver(()=>engine.resize());resizeObserver.observe(viewport);
 document.addEventListener("visibilitychange",()=>{if(document.hidden){engine.stopRenderLoop();}else if(!disposed)engine.runRenderLoop(render);});
-function render(){if(disposed||document.hidden)return;updateImportedCharacterMovement(performance.now()/1000);scene.render();frames++;const now=performance.now();if(now-lastFrame>=1000){fps=Math.round(frames*1000/(now-lastFrame));frames=0;lastFrame=now;stats.textContent=fps+" FPS · "+(mobile?"Android/mobile":"desktop")+" · "+quality+" · "+engine.getRenderWidth()+"×"+engine.getRenderHeight();}}
+function render(){if(disposed||document.hidden)return;const bubbleNow=performance.now();for(const entry of officeSpeechBubbles.values()){if(entry.until&&bubbleNow>entry.until){entry.plane.setEnabled(false);entry.until=0;}}updateImportedCharacterMovement(performance.now()/1000);scene.render();frames++;const now=performance.now();if(now-lastFrame>=1000){fps=Math.round(frames*1000/(now-lastFrame));frames=0;lastFrame=now;stats.textContent=fps+" FPS · "+(mobile?"Android/mobile":"desktop")+" · "+quality+" · "+engine.getRenderWidth()+"×"+engine.getRenderHeight();}}
 engine.runRenderLoop(render);
 
 
@@ -721,6 +765,7 @@ async function refreshGameData(){
  const {data:{session},error:se}=await supabase.auth.getSession();
  if(se||!session?.user){hudRoster.innerHTML="<p>Sesi tidak ditemukan. Masuk melalui dashboard ZORE terlebih dahulu.</p>";hudBalance.textContent="Belum terhubung";return;}
  gameUser=session.user;
+ startOfficeCommunicationRealtime();
  const [er,tr,lr,pr,mr]=await Promise.all([
   supabase.from("office_employees").select("idx,name,role,persona").eq("owner_id",gameUser.id).order("idx"),
   supabase.from("office_tasks").select("id,employee_idx,title,status,progress,created_at,approved_at").eq("owner_id",gameUser.id).order("created_at",{ascending:false}).limit(100),
