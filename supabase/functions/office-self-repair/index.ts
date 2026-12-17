@@ -4,13 +4,14 @@ const url = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const db = createClient(url, serviceKey, { auth: { persistSession: false } });
 const corsHeaders = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, apikey, content-type, x-client-info", "access-control-allow-methods": "POST, OPTIONS", "content-type": "application/json", "cache-control": "no-store" };
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: corsHeaders });
+const json = (body: unknown, status = 200, extraHeaders:Record<string,string>={}) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, ...extraHeaders } });
 const clamp = (s: unknown, n = 12000) => String(s ?? "").slice(0, n);
 const retryableStatus = (status:number) => [408,429,500,502,503,504].includes(status);
 const wait = (ms:number) => new Promise(resolve=>setTimeout(resolve,ms));
 async function askHermes(ownerId:string,taskId:string,system:string,prompt:string,trace:any[]=[]){
   const geminiKey=Deno.env.get("GEMINI_API_KEY")||"";
   let lastError="Gemini dan Hermes Gateway tidak mengembalikan jawaban.";
+  let providerRetryAfterSeconds=30;
   if(geminiKey){
     for(let attempt=0;attempt<2;attempt++){
       const started=Date.now();let status=0;
@@ -28,11 +29,23 @@ async function askHermes(ownerId:string,taskId:string,system:string,prompt:strin
           trace.push({provider:"gemini",model:"gemini-3.8-flash",attempt:attempt+1,http_status:status,duration_ms:Date.now()-started,outcome:"success"});
           return text;
         }
+        if(status===429){
+          const headerSeconds=Number(response.headers.get("retry-after")||0);
+          const detail=(body?.error?.details||[]).find((item:any)=>item?.retryDelay||item?.retry_delay);
+          const retryText=String(detail?.retryDelay||detail?.retry_delay||"");
+          const parsed=retryText.match(/([0-9]+(?:\\.[0-9]+)?)s/i);
+          providerRetryAfterSeconds=Math.max(5,Math.min(120,headerSeconds||(parsed?Number(parsed[1]):30)));
+        }
         lastError="Gemini HTTP "+status+": "+clamp(body?.error?.message||"respons kosong",500);
       }catch(error){lastError=error instanceof Error?error.message:String(error);}
       trace.push({provider:"gemini",model:"gemini-3.8-flash",attempt:attempt+1,http_status:status||null,duration_ms:Date.now()-started,outcome:"failed",error:clamp(lastError,500)});
-      if(status&&!retryableStatus(status)) break;
+      if(status===429|| (status&&!retryableStatus(status))) break;
       if(attempt<1) await wait(700*Math.pow(2,attempt));
+    }
+    // The direct Gemini call and Hermes Gateway share the same project API key.
+    // A project quota 429 will affect both paths, so do not immediately duplicate it.
+    if(trace.some((entry:any)=>entry.provider==="gemini"&&entry.http_status===429)) {
+      throw new Error(lastError+" · Permintaan dihentikan sementara; coba lagi setelah "+providerRetryAfterSeconds+" detik.");
     }
   }else trace.push({provider:"gemini",model:"gemini-3.8-flash",outcome:"skipped",error:"GEMINI_API_KEY tidak tersedia"});
   // Mint a fresh one-request token on every retry; never reuse a consumed task token.
@@ -63,7 +76,7 @@ async function askHermes(ownerId:string,taskId:string,system:string,prompt:strin
     }catch(error){lastError=error instanceof Error?error.message:String(error);}
     finally{await db.from("hermes_task_tokens").update({revoked_at:new Date().toISOString()}).eq("token_hash",hash);}
     trace.push({provider:"hermes-gateway",model:"gemini-3.8-flash",attempt:attempt+1,http_status:status||null,duration_ms:Date.now()-started,outcome:"failed",error:clamp(lastError,500)});
-    if(status&&!retryableStatus(status)) break;
+    if(status===429||(status&&!retryableStatus(status))) break;
     if(attempt<1) await wait(900*Math.pow(2,attempt));
   }
   throw new Error("Gemini primary dan Hermes Gateway fallback gagal setelah retry terbatas: "+lastError);
@@ -244,7 +257,8 @@ Deno.serve(async (req: Request) => {
   } catch(e) {
     console.error("office-self-repair",e);
     const reason=clamp(e instanceof Error?e.message:e,1200);
+    const rateLimited=/HTTP 429|quota|rate.?limit|coba lagi setelah/i.test(reason);
     if(activeRunId) await db.from("office_task_repair_runs").update({status:"failed",blocked_reason:reason,test_report:{provider_trace:providerTrace},updated_at:new Date().toISOString()}).eq("id",activeRunId);
-    return json({error:reason,run_id:activeRunId},500);
+    return json({error:reason,run_id:activeRunId,retryable:rateLimited,retry_after_seconds:rateLimited?providerRetryAfterSeconds:undefined},rateLimited?429:500,rateLimited?{"retry-after":String(providerRetryAfterSeconds)}:{});
   }
 });
