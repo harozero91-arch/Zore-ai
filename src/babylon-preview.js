@@ -181,6 +181,71 @@ for(const dept of departmentLayouts){
   }
  }
 }
+
+/* PREMIUM STUDIO DRESSING — lightweight real 3D props, kept around room edges. */
+const decorMat=mat("studio decor matte","#263746",.58,.18);
+const decorCyan=mat("studio decor cyan","#28c9d8",.32,.48);
+const decorWarm=mat("studio decor warm brass","#c7a56a",.4,.5);
+const decorLeaf=mat("studio decor foliage","#397653",.88,.02);
+const decorPot=mat("studio decor ceramic","#394b55",.5,.12);
+function decorPlant(name,x,z,scale=1){
+ cylinder(name+" planter",.78*scale,.72*scale,x,.36*scale,z,decorPot,16);
+ cylinder(name+" soil",.62*scale,.06*scale,x,.75*scale,z,dark,16);
+ cylinder(name+" stem",.12*scale,1.05*scale,x,1.22*scale,z,wood,10);
+ for(let i=0;i<5;i++){
+  const a=i*Math.PI*2/5;
+  const leaf=sphere(name+" leaf "+i,.62*scale,x+Math.cos(a)*.36*scale,1.55*scale,z+Math.sin(a)*.36*scale,decorLeaf);
+  leaf.scaling.set(.72,1.45,.48);leaf.rotation.z=Math.cos(a)*.42;leaf.rotation.x=Math.sin(a)*.42;
+ }
+}
+function decorWallPanel(name,x,y,z,w,h,accent){
+ box(name+" backing",w,h,.14,x,y,z,decorMat);
+ box(name+" accent",w*.82,.055,.045,x,y-h*.34,z-.09,accent);
+ box(name+" top light",w*.72,.035,.035,x,y+h*.39,z-.10,decorCyan);
+}
+function decorShelf(name,x,z,accent){
+ box(name+" shelf back",2.5,2.25,.18,x,1.18,z,decorMat);
+ for(const y of [.48,1.18,1.88])box(name+" shelf board",2.55,.10,.62,x,y,z-.28,decorWarm);
+ for(const dx of [-1.12,1.12])box(name+" shelf side",.10,2.2,.62,x+dx,1.18,z-.28,decorCyan);
+ for(let i=0;i<3;i++){
+  const book=box(name+" display item "+i,.28,.42,.32,x-.72+i*.7,.76,z-.30,i===1?decorCyan:decorWarm);
+  book.rotation.z=(i-1)*.08;
+ }
+}
+function decorStudio(name,cx,cz,accent,kind){
+ // Potted greenery softens corners; all props sit outside the workstation row.
+ decorPlant(name+" plant A",cx-9.2,cz+6.7,.9);
+ decorPlant(name+" plant B",cx+9.2,cz+6.7,.9);
+ decorWallPanel(name+" feature display",cx,3.35,cz-9.78,6.8,2.15,accent);
+ decorShelf(name+" equipment shelf",cx+8.6,cz-5.8,accent);
+ // Small ceiling/edge glow markers identify each production zone.
+ box(name+" cyan floor marker",3.2,.035,.16,cx, -.19,cz+8.1,decorCyan);
+ if(kind==="creative"){
+  decorWallPanel(name+" inspiration board",cx-8.4,3.1,cz-7.2,3.1,2.0,decorWarm);
+  for(let i=0;i<3;i++)box(name+" art canvas "+i,.72,.92,.08,cx-8.8+i*.95,2.75,cz-7.08,i===1?decorWarm:decorCyan);
+ }else if(kind==="3d"){
+  for(let i=0;i<3;i++){const orb=sphere(name+" model sculpture "+i,.62,cx-1.2+i*1.2,1.15,cz+7.0,i===1?decorWarm:decorCyan);orb.scaling.y=1.25;}
+ }else if(kind==="engineering"){
+  decorWallPanel(name+" circuit panel",cx-8.4,3.1,cz-7.2,3.1,2.0,decorCyan);
+  for(let i=0;i<4;i++)box(name+" circuit trace "+i,.07,.07,1.2,cx-9.35+i*.62,2.7,cz-7.05,decorCyan);
+ }else if(kind==="research"){
+  decorWallPanel(name+" analytics board",cx-8.4,3.1,cz-7.2,3.1,2.0,decorWarm);
+  for(let i=0;i<4;i++)box(name+" chart bar "+i,.28,.22+i*.16,.08,cx-9.25+i*.58,2.25+i*.08,cz-7.05,decorCyan);
+ }
+}
+decorStudio("2D CREATIVE", -23,-15,decorWarm,"creative");
+decorStudio("3D PRODUCTION",23,-15,decorCyan,"3d");
+decorStudio("ENGINEERING LAB",23,15,decorCyan,"engineering");
+decorStudio("RESEARCH QA", -23,15,decorWarm,"research");
+// Executive reception details: logo feature wall, plants and award/display plinth.
+decorWallPanel("ZORE executive brand wall",0,5.15,-10.05,7.8,2.5,gold);
+decorPlant("Executive indoor plant left",-9.1,-5.7,1.05);
+decorPlant("Executive indoor plant right",9.1,-5.7,1.05);
+box("Executive award plinth",1.45,.9,.95,-8.5,.45,5.4,decorMat);
+box("Executive award top",1.52,.10,1.02,-8.5,.95,5.4,decorWarm);
+const executiveAward=sphere("Executive award sculpture",.55,-8.5,1.35,5.4,decorWarm);
+executiveAward.scaling.y=1.45;
+
 // Sembunyikan furnitur demo lama agar tidak menumpuk dengan 12 workstation baru.
 for(const mesh of scene.meshes){if(/^(executive desk top|desk gold edge|desk pedestal|desk blotter|monitor body|monitor screen|monitor stand|chair base|chair post|chair seat|chair back|meeting table|meeting gold rim|meeting table support|meeting chair seat|meeting chair back|meeting chair stem|meeting divider|divider cap)$/i.test(mesh.name))mesh.setEnabled(false);}
 const generatedWalkers=[];
