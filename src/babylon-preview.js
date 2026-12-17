@@ -258,13 +258,15 @@ function worker(x,z,shirt,turn=0){
  const body=MeshBuilder.CreateCapsule("employee body "+(slot+1),{height:1.18,radius:.30},scene);body.position.set(0,1.42,0);body.material=shirt;body.parent=root;
  const head=MeshBuilder.CreateSphere("employee head "+(slot+1),{diameter:.54,segments:16},scene);head.position.set(0,2.22,-.05);head.material=skin;head.parent=root;
  const hair=MeshBuilder.CreateSphere("employee hair "+(slot+1),{diameter:.56,segments:12,slice:.48},scene);hair.position.set(0,2.39,-.05);hair.material=dark;hair.parent=root;
+ const legs=[],arms=[];
  for(const side of [-1,1]){
-  part("employee upper arm",.20,.52,.22,side*.39,1.55,.48,shirt).rotation.x=-.35;
-  part("employee forearm",.17,.48,.18,side*.39,1.33,.98,skin).rotation.x=-.55;
-  part("employee thigh",.22,.58,.24,side*.17,.88,.18,dark).rotation.x=Math.PI/2;
-  part("employee lower leg",.18,.48,.20,side*.17,.49,.46,dark);
+  const upper=part("employee upper arm",.20,.52,.22,side*.39,1.55,.48,shirt);upper.rotation.x=-.35;arms.push(upper);
+  const fore=part("employee forearm",.17,.48,.18,side*.39,1.33,.98,skin);fore.rotation.x=-.55;arms.push(fore);
+  const thigh=part("employee thigh",.22,.58,.24,side*.17,.88,.18,dark);thigh.rotation.x=Math.PI/2;legs.push(thigh);
+  const shin=part("employee lower leg",.18,.48,.20,side*.17,.49,.46,dark);legs.push(shin);
  }
- generatedWalkers.push({node:root,legs:[],route:[],working:true,phase:0});
+ const route=[new Vector3(anchor.x+1.15,0,anchor.seatZ),new Vector3(anchor.x+1.15,0,anchor.seatZ+1.45),new Vector3(anchor.x-1.15,0,anchor.seatZ+1.45),new Vector3(anchor.x-1.15,0,anchor.seatZ)];
+ generatedWalkers.push({node:root,legs,arms,route,routeIndex:0,target:route[0],working:false,wait:2+(slot%4),speed:.42+(slot%3)*.06,phase:0,home:new Vector3(anchor.x,0,anchor.seatZ)});
  return root;
 }
 for(let i=0;i<12;i++){const a=workstationAnchors[i];worker(a.x,a.z,i%2?suit:green,Math.PI);}
@@ -327,7 +329,7 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
   if(anchor){
    try{node.setAbsolutePosition(new Vector3(anchor.x,0,anchor.seatZ));node.rotation.y=anchor.face;}catch{}
   }
-  importedWalkers.push({node,origin,target:route[0],route,routeIndex:0,speed:.65+(idx%4)*.12,wait:idx*.35,idx,working:true});
+  importedWalkers.push({node,origin,target:route[0],route,routeIndex:0,speed:.48+(idx%4)*.08,wait:1+idx*.35,idx,working:false});
  }
  importedAnimationGroups=result.animationGroups||[];
  for(const group of importedAnimationGroups){try{group.stop();}catch{}}
@@ -367,12 +369,12 @@ function applyWorkstationIntegration(result){
 function updateImportedCharacterMovement(now){
  const dt=Math.min(.05,Math.max(0,now-lastMovementTick));lastMovementTick=now;
  for(const walker of generatedWalkers){
-  if(walker.working)continue;
   if(walker.wait>0){walker.wait=Math.max(0,walker.wait-dt);continue;}
   const delta=walker.target.subtract(walker.node.position);delta.y=0;const distance=delta.length();
-  if(distance<.12){walker.routeIndex=(walker.routeIndex+1)%walker.route.length;walker.target=walker.route[walker.routeIndex];walker.wait=.5;continue;}
-  const direction=delta.scale(1/Math.max(distance,.0001));walker.node.position.addInPlace(direction.scale(Math.min(distance,walker.speed*dt)));walker.node.rotation.y=Math.atan2(direction.x,direction.z);walker.phase+=dt*8;
-  walker.legs[0].rotation.x=Math.sin(walker.phase)*.42;walker.legs[1].rotation.x=-Math.sin(walker.phase)*.42;
+  if(distance<.12){walker.routeIndex=(walker.routeIndex+1)%walker.route.length;walker.target=walker.route[walker.routeIndex];walker.wait=2.5+(walker.routeIndex%2)*1.5;continue;}
+  const direction=delta.scale(1/Math.max(distance,.0001));walker.node.position.addInPlace(direction.scale(Math.min(distance,walker.speed*dt)));walker.node.rotation.y=Math.atan2(direction.x,direction.z);walker.phase+=dt*7;
+  if(walker.legs.length>=4){walker.legs[0].rotation.x=Math.sin(walker.phase)*.38;walker.legs[1].rotation.x=-Math.sin(walker.phase)*.38;walker.legs[2].rotation.x=-Math.sin(walker.phase)*.48;walker.legs[3].rotation.x=Math.sin(walker.phase)*.48;}
+  if(walker.arms?.length>=4){walker.arms[0].rotation.x=-.35+Math.sin(walker.phase+Math.PI)*.18;walker.arms[1].rotation.x=-.55+Math.sin(walker.phase)*.15;walker.arms[2].rotation.x=-.35-Math.sin(walker.phase+Math.PI)*.18;walker.arms[3].rotation.x=-.55-Math.sin(walker.phase)*.15;}
  }
  if(!importedWalkers.length)return;
  let moving=false;
