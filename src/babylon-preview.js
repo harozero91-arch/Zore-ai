@@ -37,35 +37,88 @@ canvas.addEventListener("webglcontextrestored",()=>{
 });
 const scene=new Scene(engine);
 scene.clearColor=new Color4(0,0,0,0);
-scene.ambientColor=new Color3(.18,.20,.23);
+scene.ambientColor=new Color3(.72,.69,.62);
+scene.imageProcessingConfiguration.toneMappingEnabled=true;
+scene.imageProcessingConfiguration.exposure=1.08;
+scene.imageProcessingConfiguration.contrast=1.12;
 const camera=new ArcRotateCamera("zoreCamera",-Math.PI/4,1.02,35,new Vector3(0,2,0),scene);
 camera.lowerRadiusLimit=22;camera.upperRadiusLimit=110;
 camera.lowerBetaLimit=.72;camera.upperBetaLimit=1.38;
 camera.lowerAlphaLimit=-Math.PI*.82;camera.upperAlphaLimit=Math.PI*.32;
 camera.panningSensibility=95;camera.wheelPrecision=45;camera.pinchPrecision=90;camera.radius=82;camera.setTarget(new Vector3(0,0,0));
 camera.attachControl(canvas,true);
-const hemi=new HemisphericLight("softAmbient",new Vector3(0,1,0),scene);hemi.intensity=.72;hemi.diffuse=new Color3(.78,.84,.92);hemi.groundColor=new Color3(.24,.29,.34);
-const sun=new DirectionalLight("warmKey",new Vector3(-.45,-1,.35),scene);sun.position=new Vector3(-22,32,-18);sun.intensity=mobile?.78:.95;sun.diffuse=new Color3(1,.91,.78);sun.specular=new Color3(.45,.52,.62);
+const hemi=new HemisphericLight("softAmbient",new Vector3(0,1,0),scene);hemi.intensity=mobile?.88:1.02;hemi.diffuse=new Color3(.96,.94,.88);hemi.groundColor=new Color3(.48,.45,.39);
+const sun=new DirectionalLight("warmKey",new Vector3(-.45,-1,.35),scene);sun.position=new Vector3(-22,32,-18);sun.intensity=mobile?.92:1.18;sun.diffuse=new Color3(1,.94,.84);sun.specular=new Color3(.72,.68,.58);
+const fillSun=new DirectionalLight("softWindowFill",new Vector3(.55,-.65,-.4),scene);fillSun.position=new Vector3(24,20,18);fillSun.intensity=mobile?.24:.34;fillSun.diffuse=new Color3(.82,.9,1);fillSun.specular=new Color3(.3,.34,.4);
 function mat(name,color,rough=.7,metal=0){
  const m=new PBRMaterial(name,scene);m.albedoColor=Color3.FromHexString(color);m.roughness=rough;m.metallic=metal;return m;
 }
-const marble=mat("premium graphite concrete","#778591",.72,.04),wood=mat("mahogany","#4b2c20",.52,.04),gold=mat("champagne gold","#c7a56a",.38,.55),wall=mat("warm plaster","#aeb9c2",.9),green=mat("emerald upholstery","#1f5b48",.8),dark=mat("dark details","#17232e",.62),skin=mat("skin","#c58d68",.8),suit=mat("navy suit","#263544",.78),glass=mat("glass","#81949a",.24,.12);
-const floorMain=mat("HQ satin stone floor","#87939e",.76,.035),floorExecutive=mat("executive charcoal floor","#46535f",.7,.06),floor2D=mat("2D studio floor","#687987",.78,.025),floor3D=mat("3D studio floor","#657b86",.76,.035),floorEngineering=mat("engineering floor","#536b70",.76,.04),floorResearch=mat("research floor","#777d78",.8,.02),floorLine=mat("floor inlay satin metal","#a9bac4",.42,.38);
+const marble=mat("warm limestone","#d8d4ca",.88,.015),wood=mat("natural oak furniture","#b58a5c",.72,.015),gold=mat("brushed champagne brass","#b58a55",.42,.48),wall=mat("warm ivory plaster","#e8e2d7",.94),green=mat("sage green upholstery","#657d68",.88),dark=mat("charcoal bronze details","#30332f",.62,.24),skin=mat("skin","#c58d68",.8),suit=mat("navy suit","#263544",.78),glass=mat("architectural clear glass","#c7dedb",.16,.08);
+glass.alpha=.22;glass.transparencyMode=2;glass.backFaceCulling=false;glass.separateCullingPass=true;
+const frameMat=mat("dark bronze glazing frames","#353a35",.48,.58);
+const floorMain=mat("warm limestone slab floor","#e3ded3",.9,.015),floorExecutive=mat("executive light stone floor","#ddd7cb",.88,.02),oakFloor=mat("natural oak plank floor","#b88f62",.78,.01),floor2D=oakFloor,floor3D=oakFloor,floorEngineering=oakFloor,floorResearch=oakFloor,floorLine=mat("brushed brass floor inlay","#b99a69",.45,.38);
+function makeArchitecturalTexture(name,kind){
+ const texture=new DynamicTexture(name,{width:512,height:512},scene,false);
+ const ctx=texture.getContext();
+ if(kind==="oak"){
+  ctx.fillStyle="#b98f63";ctx.fillRect(0,0,512,512);
+  const plankH=64;
+  for(let row=0;row<8;row++){
+   const offset=row%2?34:0;
+   ctx.fillStyle=row%3===0?"#c29a6d":row%3===1?"#b58a5d":"#bd9467";
+   ctx.fillRect(0,row*plankH,512,plankH-3);
+   ctx.strokeStyle="#8d6846";ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,row*plankH+plankH-2);ctx.lineTo(512,row*plankH+plankH-2);ctx.stroke();
+   for(let x=-80+offset;x<560;x+=128){
+    ctx.strokeStyle="rgba(91,60,35,.16)";ctx.lineWidth=1;
+    for(let g=0;g<5;g++){const y=row*plankH+10+g*10;ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+28,y-5,x+68,y+5,x+112,y-2);ctx.stroke();}
+    if((row+Math.floor(x/128))%4===0){ctx.strokeStyle="rgba(89,58,34,.22)";ctx.beginPath();ctx.ellipse(x+62,row*plankH+32,9,4,.1,0,Math.PI*2);ctx.stroke();}
+   }
+  }
+ }else if(kind==="stone"){
+  ctx.fillStyle="#e4dfd5";ctx.fillRect(0,0,512,512);
+  for(let y=0;y<512;y+=128)for(let x=0;x<512;x+=128){
+   const tone=((x/128+y/128)%3===0)?"#e9e4da":((x/128+y/128)%3===1)?"#ded9ce":"#e2ddd2";
+   ctx.fillStyle=tone;ctx.fillRect(x+2,y+2,124,124);
+   ctx.strokeStyle="rgba(132,123,108,.24)";ctx.lineWidth=2;ctx.strokeRect(x+2,y+2,124,124);
+  }
+  for(let i=0;i<1300;i++){const x=(i*73)%512,y=(i*137)%512;ctx.fillStyle=i%2?"rgba(130,122,109,.045)":"rgba(255,255,255,.11)";ctx.fillRect(x,y,2,2);}
+ }else{
+  ctx.fillStyle="#e8e3d9";ctx.fillRect(0,0,512,512);
+  for(let i=0;i<2200;i++){const x=(i*37)%512,y=(i*91)%512;ctx.fillStyle=i%2?"rgba(130,122,110,.035)":"rgba(255,255,255,.09)";ctx.fillRect(x,y,2,2);}
+ }
+ texture.update();texture.wrapU=1;texture.wrapV=1;return texture;
+}
+const oakTexture=makeArchitecturalTexture("procedural natural oak grain","oak");
+const stoneTexture=makeArchitecturalTexture("procedural warm limestone slabs","stone");
+const plasterTexture=makeArchitecturalTexture("procedural warm plaster grain","plaster");
+wood.albedoTexture=oakTexture;wood.albedoColor=Color3.White();wood.roughness=.76;
+oakTexture.uScale=2.4;oakTexture.vScale=2.4;stoneTexture.uScale=2;stoneTexture.vScale=2;
+oakFloor.albedoTexture=oakTexture;oakFloor.albedoColor=Color3.White();oakFloor.roughness=.82;
+floorMain.albedoTexture=stoneTexture;floorMain.albedoColor=Color3.White();floorMain.roughness=.9;
+floorExecutive.albedoTexture=stoneTexture;floorExecutive.albedoColor=Color3.White();floorExecutive.roughness=.88;
+wall.albedoTexture=plasterTexture;wall.albedoColor=Color3.White();
 const cutawayRoofMeshes=[],cutawayWallMeshes=[];
 function box(name,w,h,d,x,y,z,material,opts={}){const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d,...opts},scene);m.position.set(x,y,z);m.material=material;if(/roof|canopy|ceiling/i.test(name))cutawayRoofMeshes.push(m);if(/exterior wall|.*interior wall|.*front .*wall|left .*wall|right .*wall/i.test(name))cutawayWallMeshes.push(m);return m;}
 function cylinder(name,diam,height,x,y,z,material,tess=20){const m=MeshBuilder.CreateCylinder(name,{diameter:diam,height,tessellation:tess},scene);m.position.set(x,y,z);m.material=material;return m;}
 function sphere(name,diam,x,y,z,material){const m=MeshBuilder.CreateSphere(name,{diameter:diam,segments:12},scene);m.position.set(x,y,z);m.material=material;return m;}
 
 /* ZORE AI INTEGRATED CORPORATE HQ — one continuous building, six connected work zones. */
-const campusMat=mat("integrated HQ ground","#c6d0c9",.92),roadMat=mat("HQ approach paving","#35424a",.95),lawnMat=mat("HQ landscape","#496b50",.98),windowMat=mat("HQ blue glass","#397a88",.22,.28),trimMat=mat("HQ cyan trim","#38c8d4",.3,.55);
-const hqFacade=mat("HQ unified facade","#526776",.72,.12),hqLight=mat("HQ light facade","#9aabb0",.7,.08),hqRoof=mat("HQ graphite roof","#263b4a",.48,.25);
+const campusMat=mat("integrated HQ ground","#eee9df",.96),roadMat=mat("HQ approach paving","#c7c1b6",.96),lawnMat=mat("HQ landscape","#66835f",.98),windowMat=mat("warm clear architectural glass","#c6dfdc",.14,.08),trimMat=mat("brushed champagne metal trim","#b18b59",.34,.55);
+windowMat.alpha=.2;windowMat.transparencyMode=2;windowMat.backFaceCulling=false;windowMat.separateCullingPass=true;
+const hqFacade=mat("warm ivory exterior stone","#d7d0c4",.82,.02),hqLight=mat("light limestone partition","#e6e0d5",.9,.01),hqRoof=mat("warm charcoal roof edge","#45443e",.55,.18);
 box("single integrated HQ foundation",78,.55,60,0,-.62,0,campusMat);
 box("continuous HQ main floor",74,.16,56,0,-.27,0,floorMain);
-/* Continuous outer perimeter: no detached satellite buildings. */
-box("HQ north exterior wall",76,9,.8,0,4.25,-27.6,hqFacade);
-box("HQ south exterior wall",76,9,.8,0,4.25,27.6,hqFacade);
-box("HQ west exterior wall",.8,9,56,-37.6,4.25,0,hqFacade);
-box("HQ east exterior wall",.8,9,56,37.6,4.25,0,hqFacade);
+/* Panoramic glass perimeter with a low stone plinth, matching the reference office. */
+box("HQ north exterior wall",76,1.35,.8,0,.64,-27.6,hqFacade);
+box("HQ south exterior wall",76,1.35,.8,0,.64,27.6,hqFacade);
+box("HQ west exterior wall",.8,1.35,56,-37.6,.64,0,hqFacade);
+box("HQ east exterior wall",.8,1.35,56,37.6,.64,0,hqFacade);
+box("HQ north exterior wall panoramic glazing",75,6.55,.16,0,4.55,-27.6,windowMat);
+box("HQ south exterior wall panoramic glazing",75,6.55,.16,0,4.55,27.6,windowMat);
+box("HQ west exterior wall panoramic glazing",.16,6.55,55,-37.6,4.55,0,windowMat);
+box("HQ east exterior wall panoramic glazing",.16,6.55,55,37.6,4.55,0,windowMat);
+for(let x=-34;x<=34;x+=6.8){box("north facade bronze mullion",.10,6.55,.24,x,4.55,-27.6,frameMat);box("south facade bronze mullion",.10,6.55,.24,x,4.55,27.6,frameMat);}
+for(let z=-25;z<=25;z+=6.8){box("west facade bronze mullion",.24,6.55,.10,-37.6,4.55,z,frameMat);box("east facade bronze mullion",.24,6.55,.10,37.6,4.55,z,frameMat);}
 /* Four connected department wings share the same foundation and enclosed corridors. */
 function hqWing(name,x,z,w,d,accent,floorMaterial){
  const wingMat=mat(name+" low partition",accent,.68,.12);
@@ -73,12 +126,25 @@ function hqWing(name,x,z,w,d,accent,floorMaterial){
  box(name+" studio floor",w,.24,d,x,-.08,z,floorMaterial);
  box(name+" studio perimeter inlay",w-1,.045,.18,x,-.205,z+d/2-1,floorLine);
  box(name+" studio center runner",2.4,.035,d-3,x,-.19,z,floorLine);
- /* Waist-high partitions define departments without hiding their work areas. */
- box(name+" rear low divider",w-1,1.25,.28,x,.64,z-d/2,wingMat);
- box(name+" left low divider",.28,1.25,d-1,x-w/2,.64,z,wingMat);
- box(name+" right low divider",.28,1.25,d-1,x+w/2,.64,z,wingMat);
- box(name+" front left low divider",w*.20,1.25,.28,x-w*.40,.64,z+d/2,wingMat);
- box(name+" front right low divider",w*.20,1.25,.28,x+w*.40,.64,z+d/2,wingMat);
+ /* Ivory stone half-walls with full-height clear glass above; front openings remain walkable. */
+ box(name+" rear low divider",w-1,1.25,.28,x,.64,z-d/2,wall);
+ box(name+" left low divider",.28,1.25,d-1,x-w/2,.64,z,wall);
+ box(name+" right low divider",.28,1.25,d-1,x+w/2,.64,z,wall);
+ box(name+" front left low divider",w*.20,1.25,.28,x-w*.40,.64,z+d/2,wall);
+ box(name+" front right low divider",w*.20,1.25,.28,x+w*.40,.64,z+d/2,wall);
+ const glassY=2.34,glassH=2.12;
+ box(name+" rear glass partition",w-1,glassH,.09,x,glassY,z-d/2,glass);
+ box(name+" left glass partition",.09,glassH,d-1,x-w/2,glassY,z,glass);
+ box(name+" right glass partition",.09,glassH,d-1,x+w/2,glassY,z,glass);
+ box(name+" front left glass partition",w*.20,glassH,.09,x-w*.40,glassY,z+d/2,glass);
+ box(name+" front right glass partition",w*.20,glassH,.09,x+w*.40,glassY,z+d/2,glass);
+ box(name+" rear glass top rail",w-1,.09,.14,x,3.45,z-d/2,frameMat);
+ box(name+" left glass top rail",.14,.09,d-1,x-w/2,3.45,z,frameMat);
+ box(name+" right glass top rail",.14,.09,d-1,x+w/2,3.45,z,frameMat);
+ for(let gx=-w/2+4;gx<w/2;gx+=4)box(name+" rear glass mullion",.055,glassH,.12,x+gx,glassY,z-d/2,frameMat);
+ for(let gz=-d/2+4;gz<d/2;gz+=4){box(name+" left glass mullion",.12,glassH,.055,x-w/2,glassY,z+gz,frameMat);box(name+" right glass mullion",.12,glassH,.055,x+w/2,glassY,z+gz,frameMat);}
+ box(name+" front glass top rail left",w*.20,.09,.14,x-w*.40,3.45,z+d/2,frameMat);
+ box(name+" front glass top rail right",w*.20,.09,.14,x+w*.40,3.45,z+d/2,frameMat);
  /* Distinctive illuminated studio identity marker, kept at human scale. */
  box(name+" studio identity plinth",7.2,.28,.5,x,1.55,z-d/2+.7,dark);
  box(name+" studio identity light",6.8,.12,.16,x,1.76,z-d/2+.7,trimMat);
@@ -95,7 +161,7 @@ box("southwest enclosed connector",4,5.8,6,-11,-3,8,hqLight);
 box("southeast enclosed connector",4,5.8,6,11,-3,8,hqLight);
 box("central executive hub roof frame",24,.18,18,0,4.6,0,hqRoof);
 box("executive hub cyan roof rim",24.5,.12,18.5,0,4.82,0,trimMat);
-/* Soft architectural lighting: warm work zones, neutral circulation, restrained cyan accents. */
+/* Soft architectural lighting: warm daylight, neutral circulation, restrained brass accents. */
 const officeLights=[];
 function addOfficeLight(name,x,y,z,color,intensity,range){
  const light=new PointLight(name,new Vector3(x,y,z),scene);
@@ -114,6 +180,17 @@ box("atrium north glass canopy",30,.12,3,0,8.0,-13,windowMat);
 box("atrium south glass canopy",30,.12,3,0,8.0,13,windowMat);
 box("atrium east glass canopy",3,.12,22,16,8.0,0,windowMat);
 box("atrium west glass canopy",3,.12,22,-16,8.0,0,windowMat);
+/* A compact spiral stair becomes the visual centerpiece of the shared atrium. */
+cylinder("atrium stair central bronze column",.42,3.8,10,1.9,0,frameMat,20);
+for(let i=0;i<13;i++){
+ const angle=-Math.PI*.72+i*.34,rad=2.45,y=.18+i*.235;
+ const step=box("atrium spiral oak stair "+i,2.55,.20,1.02,10+Math.cos(angle)*rad,y,Math.sin(angle)*rad,oakFloor);
+ step.rotation.y=-angle;
+ const nosing=box("atrium spiral stair brass nosing "+i,2.56,.045,.055,10+Math.cos(angle)*rad,y+.12,Math.sin(angle)*rad,trimMat);
+ nosing.rotation.y=-angle;
+}
+const stairLanding=box("atrium upper stair landing",4.2,.22,3.4,7.4,3.25,3.5,oakFloor);
+box("atrium stair landing glass guard",4.2,1.05,.08,7.4,3.88,5.18,glass);
 for(let x=-32;x<=32;x+=8){
  box("HQ facade window band north",3,2,.12,x,4.2,-27.98,windowMat);
  box("HQ facade window band south",3,2,.12,x,4.2,27.98,windowMat);
@@ -941,7 +1018,19 @@ restoreButton.addEventListener("click",()=>{
  restoreButton.hidden=true;status.textContent="Kantor prosedural Babylon.js dipulihkan";
 });
 let shadows=null;
-if(!mobile){shadows=new ShadowGenerator(1024,sun);shadows.useBlurExponentialShadowMap=true;shadows.blurKernel=16;for(const mesh of scene.meshes){if(mesh.name.includes("employee")||mesh.name.includes("desk")||mesh.name.includes("chair"))shadows.addShadowCaster(mesh);}}
+{
+ const shadowSize=mobile?512:1536;
+ shadows=new ShadowGenerator(shadowSize,sun);
+ shadows.useBlurExponentialShadowMap=true;
+ shadows.blurKernel=mobile?8:18;
+ shadows.setDarkness(.18);
+ for(const mesh of scene.meshes){
+  if(!/glass|glazing|screen|monitor/i.test(mesh.name))mesh.receiveShadows=true;
+  if(/employee|desk|chair|plant|planter|stair|shelf|divider|wall|tree|workstation|table|partition|mullion|plinth/i.test(mesh.name)&&!(/glass|glazing|screen|monitor/i.test(mesh.name))){
+   shadows.addShadowCaster(mesh);
+  }
+ }
+}
 function applyQuality(next){
  quality=next;
  const level=next==="high"?1:next==="low"?(mobile?1.5:1.35):(mobile?1.35:1.05);
