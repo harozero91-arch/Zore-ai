@@ -328,6 +328,13 @@ function employeeBehaviorFor(idx){
  return {trait:base.trait,pace:base.pace*(analytical?.94:expressive?1.04:1),focus:base.focus*(careful?1.18:1),gesture:base.gesture*(expressive?1.18:1),social:base.social*(expressive?1.12:1),status,focused:focused||thinking,thinking,collaborating,motivation,initiative,currentGoal:mind.current_goal||"",lastReflection:mind.last_reflection||"",intentMode,taskTitle:task?.title||"",focusSeconds:Math.max(5,10*base.focus*(careful?1.22:1)),breakSeconds:Math.max(2,3.5/base.pace),waiting};
 }
 const generatedWalkers=[];
+// Initialize persistence bindings before worker() creates characters and restores saved positions.
+const EMPLOYEE_MOTION_STORAGE_KEY="zore.employee-motion.v2";
+const motionSessionSeed=Math.floor(Date.now()/1000);
+let lastEmployeeMotionSave=0;
+const restoredMotionEmployees=new Set();
+let persistedMotionCount=0,motionStorageStatus="menunggu";
+
 function worker(x,z,shirt,turn=0){
  const slot=generatedWalkers.length,anchor=workstationAnchors[slot]||{x,z,seatZ:z+1.4,face:Math.PI},motion=employeeMotionProfiles[slot]||employeeMotionProfiles[0];
  const root=new TransformNode("employee "+(slot+1),scene);root.position.set(anchor.x,0,anchor.seatZ);root.rotation.y=anchor.face;
@@ -372,11 +379,6 @@ let importedWorkClip=null;
 let importedIdleClips=[];
 let importedCharacterClips=[];
 let lastMovementTick=0;
-const EMPLOYEE_MOTION_STORAGE_KEY="zore.employee-motion.v2";
-const motionSessionSeed=Math.floor(Date.now()/1000);
-let lastEmployeeMotionSave=0;
-const restoredMotionEmployees=new Set();
-let persistedMotionCount=0,motionStorageStatus="menunggu";
 function restoreEmployeeMotionState(walker,idx,home){
  try{
   const raw=localStorage.getItem(EMPLOYEE_MOTION_STORAGE_KEY),all=JSON.parse(raw||"{}"),v=all[String(idx)];
