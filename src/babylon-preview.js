@@ -498,8 +498,22 @@ function updateImportedCharacterMovement(now){
   pool.sort((a,b)=>Vector3.DistanceSquared(a.node.position,walker.node.position)-Vector3.DistanceSquared(b.node.position,walker.node.position));
   return pool[0]||null;
  };
+ const officeRoamWaypoints=[
+  new Vector3(0,0,0),new Vector3(-11,0,-8),new Vector3(-23,0,-15),
+  new Vector3(0,0,0),new Vector3(11,0,-8),new Vector3(23,0,-15),
+  new Vector3(0,0,0),new Vector3(11,0,8),new Vector3(23,0,15),
+  new Vector3(0,0,0),new Vector3(-11,0,8),new Vector3(-23,0,15),
+  new Vector3(0,0,5)
+ ];
+ const nextOfficeWaypoint=(walker)=>{
+  walker.officeRouteIndex=((Number.isInteger(walker.officeRouteIndex)?walker.officeRouteIndex:idxSeed(walker))+1)%officeRoamWaypoints.length;
+  const point=officeRoamWaypoints[walker.officeRouteIndex];
+  return new Vector3(point.x,walker.node.position.y,point.z);
+ };
+ const idxSeed=walker=>Math.abs(Number(walker.idx)||0)*3;
  const advance=(walker,idx,behavior,home)=>{
   walker.behaviorClock=(walker.behaviorClock||0)+dt;
+  if(!walker.officeRouteReady){walker.officeRouteIndex=(idxSeed(walker)+Math.floor(Math.random()*officeRoamWaypoints.length))%officeRoamWaypoints.length;walker.officeRouteReady=true;}
   if(!walker.behaviorMode||walker.behaviorMode==="focus"||walker.behaviorMode==="waiting")walker.behaviorMode="roam";
   // Convert a collaboration intention in the live employee mind into an actual colleague visit.
   if(behavior.collaborating&&!["social","respond"].includes(walker.behaviorMode)&&now>=(walker.socialCooldownUntil||0)&&!behavior.waiting){
@@ -527,7 +541,7 @@ function updateImportedCharacterMovement(now){
    }
   }
   if(walker.behaviorMode==="roam"){
-   if(!walker.roamDuration)walker.roamDuration=randomFor(idx,9,13);
+   if(!walker.roamDuration)walker.roamDuration=randomFor(idx,22,34);
    if(walker.behaviorClock>=walker.roamDuration){
     walker.behaviorMode="return";walker.behaviorClock=0;walker.workDuration=0;
     walker.target=home.clone();
@@ -541,17 +555,15 @@ function updateImportedCharacterMovement(now){
     walker.workDuration=randomFor(idx,4,8)*taskBias;
    }
   }else if(walker.behaviorMode==="work"&&walker.behaviorClock>=walker.workDuration){
-   walker.behaviorMode="roam";walker.behaviorClock=0;walker.roamDuration=randomFor(idx,8,14);
-   walker.routeIndex=(walker.routeIndex+1)%walker.route.length;
-   walker.target=walker.route[walker.routeIndex];
+   walker.behaviorMode="roam";walker.behaviorClock=0;walker.roamDuration=randomFor(idx,22,34);
+   walker.target=nextOfficeWaypoint(walker);
   }
   const moving=walker.behaviorMode==="roam"||walker.behaviorMode==="return"||walker.behaviorMode==="social"||walker.behaviorMode==="respond";
   if(moving){
    const delta=walker.target.subtract(walker.node.position);delta.y=0;
    const distance=delta.length();
-   if(distance<.14&&walker.behaviorMode==="roam"){
-    walker.routeIndex=(walker.routeIndex+1)%walker.route.length;
-    walker.target=walker.route[walker.routeIndex];
+   if(distance<.65&&walker.behaviorMode==="roam"){
+    walker.target=nextOfficeWaypoint(walker);
    }else if(distance>=.14){
     const direction=delta.scale(1/Math.max(distance,.0001));
     walker.node.position.addInPlace(direction.scale(Math.min(distance,walker.speed*dt)));
