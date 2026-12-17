@@ -464,6 +464,9 @@ box("meeting divider",.18,2.4,9,-10,1.2,1,wood);box("divider cap",.28,.12,9,-10,
 for(const x of [-10,0,10]){cylinder("gold column",.16,7,x,3.5,-8,gold,16);cylinder("column base",.42,.16,x,.12,-8,wood,20);}
 for(const x of [-8,0,8]){const fixture=box("ceiling light",3,.08,.55,x,7.5,-2,gold);const diffuser=box("light diffuser",2.7,.04,.42,x,7.43,-2,floorLine);diffuser.material.emissiveColor=new Color3(.24,.29,.34);fixture.material.emissiveColor=new Color3(.12,.09,.04);}
 const generatedOfficeMeshes=new Set(scene.meshes);
+const officeSeatAnchors=scene.meshes.filter(mesh=>/^(workstation chair seat|meeting chair seat|cafe stool seat|.* lounge chair)$/i.test(mesh.name)).map((mesh,index)=>{const p=mesh.getAbsolutePosition();return {id:"office-seat-"+index,x:p.x,z:p.z,face:Math.PI,zone:nearestCampusZone(new Vector3(p.x,0,p.z)),mesh,reservedBy:null};});
+function releaseOfficeSeat(walker){const seat=walker?.seatAnchor;if(seat&&seat.reservedBy===walker.idx)seat.reservedBy=null;if(walker)walker.seatAnchor=null;}
+function reserveOfficeSeat(walker){releaseOfficeSeat(walker);const here=walker.node.position,zone=walker.destinationZone||nearestCampusZone(here);const candidates=officeSeatAnchors.filter(seat=>!seat.reservedBy);candidates.sort((a,b)=>(a.zone===zone?0:1)-(b.zone===zone?0:1)||Math.hypot(a.x-here.x,a.z-here.z)-Math.hypot(b.x-here.x,b.z-here.z));const seat=candidates[0];if(!seat)return null;seat.reservedBy=walker.idx;walker.seatAnchor=seat;return seat;}
 let importedOfficeRoot=null;
 let importedAnimationGroups=[];
 let importedWalkers=[];
@@ -728,6 +731,7 @@ function updateImportedCharacterMovement(now){
   if(socialInitiativeDue&&!["social","respond"].includes(walker.behaviorMode)&&now>=(walker.socialCooldownUntil||0)&&!behavior.waiting){
    const partner=findSocialPartner(walker,idx,behavior);
    if(partner){
+    releaseOfficeSeat(walker);releaseOfficeSeat(partner);
     walker.socialPartnerIdx=partner.idx;walker.socialModeStarted=now;walker.socialArrivedAt=0;walker.behaviorMode="social";walker.behaviorClock=0;
     walker.socialReservedUntil=now+35;partner.socialPartnerIdx=idx;partner.socialModeStarted=now;partner.socialArrivedAt=0;partner.behaviorMode="respond";partner.behaviorClock=0;partner.socialReservedUntil=now+35;
     const toward=partner.node.position.subtract(walker.node.position);toward.y=0;const distance=Math.max(.001,toward.length());
@@ -770,6 +774,7 @@ function updateImportedCharacterMovement(now){
     walker.workDuration=randomFor(idx,4,8)*taskBias;
    }
   }else if(walker.behaviorMode==="work"&&walker.behaviorClock>=walker.workDuration){
+   releaseOfficeSeat(walker);
    // Setelah satu siklus kerja, otak memilih lokasi berikutnya. Tidak ada perintah
    // otomatis kembali ke studio asal; karyawan bebas berpindah antarzona kantor.
    const currentZone=nearestCampusZone(walker.node.position);
@@ -786,7 +791,7 @@ function updateImportedCharacterMovement(now){
    walker.behaviorMode="travel";walker.behaviorClock=0;
    walker.target=(walker.campusRoute[0]||campusTravelNodes[destination].target).clone();
   }
-  const moving=walker.behaviorMode==="roam"||walker.behaviorMode==="return"||walker.behaviorMode==="travel"||walker.behaviorMode==="social"||walker.behaviorMode==="respond";
+  const moving=walker.behaviorMode==="roam"||walker.behaviorMode==="return"||walker.behaviorMode==="travel"||walker.behaviorMode==="seatTravel"||walker.behaviorMode==="social"||walker.behaviorMode==="respond";
   if(moving){
    const delta=walker.target.subtract(walker.node.position);delta.y=0;
    const distance=delta.length();
@@ -798,15 +803,13 @@ function updateImportedCharacterMovement(now){
     smoothEmployeeTurn(walker.node,Math.atan2(direction.x,direction.z),dt);
    }else if(walker.behaviorMode==="travel"){
     const route=walker.campusRoute||[];
-    if(walker.campusRouteIndex<route.length-1){
-     walker.campusRouteIndex++;
-     walker.target=route[walker.campusRouteIndex].clone();
-    }else{
-     walker.behaviorMode="work";walker.behaviorClock=0;
-     walker.lastVisitedZone=walker.destinationZone||nearestCampusZone(walker.node.position);
-     walker.workDuration=randomFor(idx,7,13)*(behavior.focused?1.3:1);
-     walker.target=walker.node.position.clone();
-    }
+    if(walker.campusRouteIndex<route.length-1){walker.campusRouteIndex++;walker.target=route[walker.campusRouteIndex].clone();}
+    else{const seat=reserveOfficeSeat(walker);walker.lastVisitedZone=walker.destinationZone||nearestCampusZone(walker.node.position);if(seat){walker.behaviorMode="seatTravel";walker.behaviorClock=0;walker.target=new Vector3(seat.x,0,seat.z);}else{walker.behaviorMode="work";walker.behaviorClock=0;walker.workDuration=randomFor(idx,7,13)*(behavior.focused?1.3:1);walker.target=walker.node.position.clone();}}
+   }else if(walker.behaviorMode==="seatTravel"){
+    const seat=walker.seatAnchor;
+    if(!seat||seat.reservedBy!==walker.idx){walker.behaviorMode="roam";walker.behaviorClock=0;walker.target=nextOfficeWaypoint(walker);}
+    else{walker.node.position.x=seat.x;walker.node.position.z=seat.z;walker.node.rotation.y=seat.face;walker.behaviorMode="work";walker.behaviorClock=0;walker.workDuration=randomFor(idx,7,13)*(behavior.focused?1.3:1);walker.target=walker.node.position.clone();}
+   }
    }
   }
   return walker.behaviorMode==="work";
@@ -842,9 +845,9 @@ function updateImportedCharacterMovement(now){
   const behavior=employeeBehaviorFor(walker.idx),home=walker.origin;
   const reachedWork=advance(walker,walker.idx,behavior,home);
   const anchor=workstationAnchors[Number(walker.idx)];
-  const atRealWorkstation=!!anchor&&Math.hypot(walker.node.position.x-anchor.x,walker.node.position.z-anchor.seatZ)<2.15;
-  // A character may sit/type only beside its assigned desk and chair, never in a corridor.
-  const seated=reachedWork&&atRealWorkstation;
+  const seat=walker.seatAnchor;
+  const atAnyRealChair=!!seat&&seat.reservedBy===walker.idx&&Math.hypot(walker.node.position.x-seat.x,walker.node.position.z-seat.z)<.45;
+  const seated=reachedWork&&atAnyRealChair;
   const walk=walker.walkClip||null;
   const work=walker.workClip||walker.idleClips?.[0]||null;
   if(seated){
