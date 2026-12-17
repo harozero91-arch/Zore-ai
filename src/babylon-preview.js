@@ -337,7 +337,7 @@ function worker(x,z,shirt,turn=0){
  // Patrol the usable studio floor, not just the immediate desk perimeter.
  const route=employeeRouteOffsets(slot,5.4*motion.route,5.8*motion.route).map(([ox,oz])=>new Vector3(anchor.x+ox,0,anchor.seatZ+oz));
  const routeIndex=slot%route.length;
- generatedWalkers.push({node:root,legs,knees,arms,feet,route,routeIndex,target:route[routeIndex],working:false,wait:.45+((slot*1.17)%3.1),speed:motion.speed,cadence:motion.cadence,strideAmount:motion.stride,armAmount:motion.arm,kneeAmount:motion.knee,routeScale:motion.route,style:motion.style,phase:slot*1.37,home:new Vector3(anchor.x,0,anchor.seatZ),behaviorMode:"roam",behaviorClock:((slot*1.73)%7),turnRate:(slot%4)*.28});
+ const walker={idx:slot,node:root,legs,knees,arms,feet,route,routeIndex,target:route[routeIndex],working:false,wait:.45+((slot*1.17)%3.1),speed:motion.speed,cadence:motion.cadence,strideAmount:motion.stride,armAmount:motion.arm,kneeAmount:motion.knee,routeScale:motion.route,style:motion.style,phase:slot*1.37,home:new Vector3(anchor.x,0,anchor.seatZ),behaviorMode:"roam",behaviorClock:((slot*1.73)%7),turnRate:(slot%4)*.28};generatedWalkers.push(walker);restoreEmployeeMotionState(walker,slot,walker.home);
  return root;
 }
 for(let i=0;i<12;i++){const a=workstationAnchors[i];worker(a.x,a.z,i%2?suit:green,Math.PI);}
@@ -359,6 +359,21 @@ let importedWorkClip=null;
 let importedIdleClips=[];
 let importedCharacterClips=[];
 let lastMovementTick=0;
+const EMPLOYEE_MOTION_STORAGE_KEY="zore.employee-motion.v1";
+let lastEmployeeMotionSave=0;
+function restoreEmployeeMotionState(walker,idx,home){
+ try{const all=JSON.parse(localStorage.getItem(EMPLOYEE_MOTION_STORAGE_KEY)||"{}"),v=all[String(idx)];if(!v||!Number.isFinite(v.x)||!Number.isFinite(v.z)||Math.hypot(v.x-home.x,v.z-home.z)>80)return;
+ walker.node.position.x=v.x;walker.node.position.z=v.z;if(Number.isFinite(v.y))walker.node.position.y=v.y;if(Number.isFinite(v.rotationY))walker.node.rotation.y=v.rotationY;
+ if(["roam","return","work"].includes(v.behaviorMode))walker.behaviorMode=v.behaviorMode;if(Number.isFinite(v.behaviorClock))walker.behaviorClock=Math.max(0,Math.min(v.behaviorClock,120));
+ if(Number.isFinite(v.routeIndex)&&walker.route?.length)walker.routeIndex=((v.routeIndex%walker.route.length)+walker.route.length)%walker.route.length;
+ if(Number.isFinite(v.targetX)&&Number.isFinite(v.targetZ))walker.target=new Vector3(v.targetX,home.y,v.targetZ);
+ if(Number.isFinite(v.roamDuration))walker.roamDuration=Math.max(1,Math.min(v.roamDuration,60));if(Number.isFinite(v.workDuration))walker.workDuration=Math.max(1,Math.min(v.workDuration,60));
+ }catch(error){console.warn("ZORE: posisi karyawan tidak dapat dipulihkan",idx,error);}
+}
+function persistEmployeeMotionState(now){
+ if(now-lastEmployeeMotionSave<2)return;lastEmployeeMotionSave=now;
+ try{const all={};for(const w of generatedWalkers.concat(importedWalkers)){const idx=Number.isInteger(w.idx)?w.idx:generatedWalkers.indexOf(w);if(idx<0||idx>11)continue;const p=w.node.position,t=w.target;all[String(idx)]={x:p.x,y:p.y,z:p.z,rotationY:w.node.rotation.y,behaviorMode:w.behaviorMode,behaviorClock:w.behaviorClock,routeIndex:w.routeIndex,targetX:t?.x,targetZ:t?.z,roamDuration:w.roamDuration,workDuration:w.workDuration};}localStorage.setItem(EMPLOYEE_MOTION_STORAGE_KEY,JSON.stringify(all));}catch(error){console.warn("ZORE: gagal menyimpan posisi karyawan",error);}
+}
 const characterNodePattern=/(employee|karyawan|character|char|staff|agent|worker|person|npc)[_\s-]*\d{1,2}$/i;
 function setupImportedCharacterMovement(result,boundsMin,boundsMax){
  importedWalkers=[];importedWalkClip=null;importedWorkClip=null;importedIdleClips=[];importedCharacterClips=[];
@@ -403,7 +418,7 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
   const points=employeeRouteOffsets(idx,dx,dz);
   const route=points.map(([x,z])=>new Vector3(clamp(origin.x+x,minX,maxX),origin.y,clamp(origin.z+z,minZ,maxZ)));
   const routeIndex=(idx*2)%route.length;
-  importedWalkers.push({node,origin,target:route[routeIndex],route,routeIndex,speed:(employeeMotionProfiles[idx]?.speed||.68)*(.68+(idx%4)*.085),wait:.55+((idx*1.31)%3.6),idx,style:employeeMotionProfiles[idx]?.style||"general",working:false,turnRate:(idx%4)*.35,behaviorMode:"roam",behaviorClock:((idx*1.91)%8)});
+  const walker={node,origin,target:route[routeIndex],route,routeIndex,speed:(employeeMotionProfiles[idx]?.speed||.68)*(.68+(idx%4)*.085),wait:.55+((idx*1.31)%3.6),idx,style:employeeMotionProfiles[idx]?.style||"general",working:false,turnRate:(idx%4)*.35,behaviorMode:"roam",behaviorClock:((idx*1.91)%8)};importedWalkers.push(walker);restoreEmployeeMotionState(walker,idx,origin);
  }
  importedAnimationGroups=result.animationGroups||[];
  for(const group of importedAnimationGroups){try{group.stop();}catch{}}
@@ -561,6 +576,7 @@ function updateImportedCharacterMovement(now){
    walker.node.rotation.z=Math.sin(walker.phase)*.009*(walker.lean||1);
   }else walker.node.rotation.z*=.9;
  }
+ persistEmployeeMotionState(now);
 }
 
 /* REAL-TIME EMPLOYEE SPEECH BUBBLES — one lightweight billboard per active speaker. */
