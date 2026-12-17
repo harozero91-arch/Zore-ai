@@ -362,7 +362,7 @@ let importedWorkClip=null;
 let importedIdleClips=[];
 let importedCharacterClips=[];
 let lastMovementTick=0;
-const EMPLOYEE_MOTION_STORAGE_KEY="zore.employee-motion.v1";
+const EMPLOYEE_MOTION_STORAGE_KEY="zore.employee-motion.v2";
 const motionSessionSeed=Math.floor(Date.now()/1000);
 let lastEmployeeMotionSave=0;
 function restoreEmployeeMotionState(walker,idx,home){
