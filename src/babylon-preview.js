@@ -482,7 +482,8 @@ function updateImportedCharacterMovement(now){
    if(walker.wait<=0){walker.behaviorMode="roam";walker.behaviorClock=0;walker.routeIndex=(walker.routeIndex+1)%walker.route.length;walker.target=walker.route[walker.routeIndex];}
    continue;
   }
-  if(behavior.waiting){walker.behaviorMode="waiting";walker.wait=Math.max(walker.wait||0,1.1);const sway=Math.sin(now*.8+walker.phase)*.035*behavior.social;if(walker.arms?.length>=2){walker.arms[0].rotation.x=sway;walker.arms[1].rotation.x=-sway;}walker.wait=Math.max(0,walker.wait-dt);continue;}
+  // Waiting for an assigned task must never freeze an employee in place.
+  // Keep patrol/ambient movement active; only suppress focused-work gestures.
   if(walker.behaviorMode==="waiting"){walker.behaviorMode="roam";walker.behaviorClock=0;}
   if(walker.wait>0){walker.wait=Math.max(0,walker.wait-dt);continue;}
   const delta=walker.target.subtract(walker.node.position);delta.y=0;const distance=delta.length();
@@ -500,8 +501,10 @@ function updateImportedCharacterMovement(now){
  for(const walker of importedWalkers){
   const behavior=employeeBehaviorFor(walker.idx);
   walker.behaviorClock=(walker.behaviorClock||0)+dt;
-  if(behavior.waiting){walker.behaviorMode="waiting";walker.wait=Math.max(walker.wait||0,1.1);continue;}
-  if(behavior.focused&&walker.behaviorMode!=="focus"&&walker.behaviorClock>=behavior.breakSeconds){walker.behaviorMode="focus";walker.behaviorClock=0;walker.wait=behavior.focusSeconds;}
+  // Queued/submitted/failed task states are informational, not an animation lock.
+  // Employees still walk between studio stations while waiting for the next action.
+  if(behavior.waiting){walker.behaviorMode="roam";walker.wait=Math.min(walker.wait||0,.25);}
+  if(behavior.focused&&!behavior.waiting&&walker.behaviorMode!=="focus"&&walker.behaviorClock>=behavior.breakSeconds){walker.behaviorMode="focus";walker.behaviorClock=0;walker.wait=behavior.focusSeconds;}
   if(behavior.focused&&walker.behaviorMode==="focus"){walker.wait=Math.max(0,walker.wait-dt);if(walker.wait<=0){walker.behaviorMode="roam";walker.behaviorClock=0;walker.routeIndex=(walker.routeIndex+1)%walker.route.length;walker.target=walker.route[walker.routeIndex];}continue;}
   if(walker.behaviorMode==="waiting"){walker.behaviorMode="roam";walker.behaviorClock=0;}
   if(walker.working)continue;
