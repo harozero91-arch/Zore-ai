@@ -1223,7 +1223,7 @@ function setNaturalChatMode(enabled){
  if(naturalChatTimer)clearInterval(naturalChatTimer);naturalChatTimer=null;
  localStorage.setItem("zoreNaturalChatEnabled",enabled?"1":"0");
  if(button)button.textContent=enabled?"Matikan interaksi spontan":"Aktifkan interaksi spontan saat kantor terbuka";
- if(status)status.textContent=enabled?"Percakapan harian aktif. Sistem memeriksa giliran setiap 5 menit; maksimal 1 sesi global per jam, 3 sesi per karyawan per hari, dengan jeda minimal 2 jam.":"Percakapan harian nonaktif.";
+ if(status)status.textContent=enabled?"Percakapan harian aktif. Pemeriksaan setiap 5 menit; jeda global minimal 10 menit, jeda tiap karyawan minimal 30 menit, maksimal 8 sesi spontan per karyawan per hari.":"Percakapan harian nonaktif.";
  if(enabled){
   const runTick=async()=>{
    if(document.visibilityState!=="visible"||!gameUser)return;
@@ -1244,9 +1244,8 @@ function setNaturalChatMode(enabled){
 document.getElementById("aiStartNaturalChat")?.addEventListener("click",startNaturalEmployeeChat);
 document.getElementById("aiLoadChatHistory")?.addEventListener("click",showNaturalChatHistory);
 document.getElementById("aiAutoChatToggle")?.addEventListener("click",()=>setNaturalChatMode(localStorage.getItem("zoreNaturalChatEnabled")!=="1"));
-// Default to live employee-to-employee conversation whenever the virtual office is opened.
-// Users may explicitly disable it; that preference is preserved across visits.
-if(localStorage.getItem("zoreNaturalChatEnabled")!=="0")setNaturalChatMode(true);
+// Autonomous schedulers are started after refreshGameData confirms an authenticated session.
+// Users may explicitly disable spontaneous chat; that preference is preserved across visits.
 startAutonomousEmployeeMind();
 
 async function gameAssignTask(idx){
