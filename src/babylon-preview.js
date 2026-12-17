@@ -538,7 +538,8 @@ function updateImportedCharacterMovement(now){
   if(!walker.officeRouteReady){walker.officeRouteIndex=(idxSeed(walker)+Math.floor(Math.random()*officeRoamWaypoints.length))%officeRoamWaypoints.length;walker.officeRouteReady=true;}
   if(!walker.behaviorMode||walker.behaviorMode==="focus"||walker.behaviorMode==="waiting")walker.behaviorMode="roam";
   // Convert a collaboration intention in the live employee mind into an actual colleague visit.
-  if(behavior.collaborating&&!["social","respond"].includes(walker.behaviorMode)&&now>=(walker.socialCooldownUntil||0)&&!behavior.waiting){
+  const socialInitiativeDue=behavior.collaborating||((behavior.social||0)>=1.08&&walker.behaviorMode==="work"&&walker.behaviorClock>randomFor(idx,5,9));
+  if(socialInitiativeDue&&!["social","respond"].includes(walker.behaviorMode)&&now>=(walker.socialCooldownUntil||0)&&!behavior.waiting){
    const partner=findSocialPartner(walker,idx,behavior);
    if(partner){
     walker.socialPartnerIdx=partner.idx;walker.socialModeStarted=now;walker.socialArrivedAt=0;walker.behaviorMode="social";walker.behaviorClock=0;
@@ -1238,7 +1239,7 @@ function setNaturalChatMode(enabled){
    }else if(data?.skipped&&status){status.textContent="Menunggu giliran komunikasi berikutnya · "+(data.reason||"batas frekuensi backend");}
   };
   void runTick();
-  naturalChatTimer=setInterval(runTick,5*60*1000);
+  naturalChatTimer=setInterval(runTick,2*60*1000);
  }
 }
 document.getElementById("aiStartNaturalChat")?.addEventListener("click",startNaturalEmployeeChat);
