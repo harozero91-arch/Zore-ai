@@ -254,19 +254,24 @@ const generatedWalkers=[];
 function worker(x,z,shirt,turn=0){
  const slot=generatedWalkers.length,anchor=workstationAnchors[slot]||{x,z,seatZ:z+1.4,face:Math.PI};
  const root=new TransformNode("employee "+(slot+1),scene);root.position.set(anchor.x,0,anchor.seatZ);root.rotation.y=anchor.face;
- const part=(name,w,h,d,px,py,pz,material)=>{const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.position.set(px,py,pz);m.material=material;m.parent=root;return m;};
- const body=MeshBuilder.CreateCapsule("employee body "+(slot+1),{height:1.18,radius:.30},scene);body.position.set(0,1.42,0);body.material=shirt;body.parent=root;
- const head=MeshBuilder.CreateSphere("employee head "+(slot+1),{diameter:.54,segments:16},scene);head.position.set(0,2.22,-.05);head.material=skin;head.parent=root;
- const hair=MeshBuilder.CreateSphere("employee hair "+(slot+1),{diameter:.56,segments:12,slice:.48},scene);hair.position.set(0,2.39,-.05);hair.material=dark;hair.parent=root;
- const legs=[],arms=[];
+ const part=(name,w,h,d,px,py,pz,material,parent=root)=>{const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.position.set(px,py,pz);m.material=material;m.parent=parent;return m;};
+ const body=MeshBuilder.CreateCapsule("employee body "+(slot+1),{height:1.28,radius:.30},scene);body.position.set(0,1.55,0);body.material=shirt;body.parent=root;
+ const head=MeshBuilder.CreateSphere("employee head "+(slot+1),{diameter:.54,segments:16},scene);head.position.set(0,2.48,-.04);head.material=skin;head.parent=root;
+ const hair=MeshBuilder.CreateSphere("employee hair "+(slot+1),{diameter:.56,segments:12,slice:.48},scene);hair.position.set(0,2.64,-.04);hair.material=dark;hair.parent=root;
+ const legs=[],arms=[],feet=[];
  for(const side of [-1,1]){
-  const upper=part("employee upper arm",.20,.52,.22,side*.39,1.55,.48,shirt);upper.rotation.x=-.35;arms.push(upper);
-  const fore=part("employee forearm",.17,.48,.18,side*.39,1.33,.98,skin);fore.rotation.x=-.55;arms.push(fore);
-  const thigh=part("employee thigh",.22,.58,.24,side*.17,.88,.18,dark);thigh.rotation.x=Math.PI/2;legs.push(thigh);
-  const shin=part("employee lower leg",.18,.48,.20,side*.17,.49,.46,dark);legs.push(shin);
+  const hip=new TransformNode("employee hip joint "+slot+" "+side,scene);hip.parent=root;hip.position.set(side*.17,1.02,0);legs.push(hip);
+  const thigh=MeshBuilder.CreateCapsule("employee thigh "+slot+" "+side,{height:.72,radius:.12},scene);thigh.parent=hip;thigh.position.y=-.36;thigh.material=dark;
+  const knee=new TransformNode("employee knee joint "+slot+" "+side,scene);knee.parent=hip;knee.position.y=-.70;
+  const shin=MeshBuilder.CreateCapsule("employee shin "+slot+" "+side,{height:.66,radius:.095},scene);shin.parent=knee;shin.position.y=-.32;shin.material=dark;
+  const foot=part("employee shoe",.22,.13,.38,0,-.68,.12,dark,knee);feet.push(foot);
+  const shoulder=new TransformNode("employee shoulder joint "+slot+" "+side,scene);shoulder.parent=root;shoulder.position.set(side*.38,1.98,.02);arms.push(shoulder);
+  const upper=MeshBuilder.CreateCapsule("employee upper arm "+slot+" "+side,{height:.62,radius:.10},scene);upper.parent=shoulder;upper.position.y=-.31;upper.material=shirt;
+  const elbow=new TransformNode("employee elbow joint "+slot+" "+side,scene);elbow.parent=shoulder;elbow.position.y=-.60;
+  const fore=MeshBuilder.CreateCapsule("employee forearm "+slot+" "+side,{height:.56,radius:.085},scene);fore.parent=elbow;fore.position.y=-.28;fore.material=skin;
  }
  const route=[new Vector3(anchor.x+1.15,0,anchor.seatZ),new Vector3(anchor.x+1.15,0,anchor.seatZ+1.45),new Vector3(anchor.x-1.15,0,anchor.seatZ+1.45),new Vector3(anchor.x-1.15,0,anchor.seatZ)];
- generatedWalkers.push({node:root,legs,arms,route,routeIndex:0,target:route[0],working:false,wait:2+(slot%4),speed:.42+(slot%3)*.06,phase:0,home:new Vector3(anchor.x,0,anchor.seatZ)});
+ generatedWalkers.push({node:root,legs,arms,feet,route,routeIndex:0,target:route[0],working:false,wait:1.2+(slot%4)*.7,speed:.72+(slot%3)*.09,phase:slot*.7,home:new Vector3(anchor.x,0,anchor.seatZ)});
  return root;
 }
 for(let i=0;i<12;i++){const a=workstationAnchors[i];worker(a.x,a.z,i%2?suit:green,Math.PI);}
@@ -373,8 +378,11 @@ function updateImportedCharacterMovement(now){
   const delta=walker.target.subtract(walker.node.position);delta.y=0;const distance=delta.length();
   if(distance<.12){walker.routeIndex=(walker.routeIndex+1)%walker.route.length;walker.target=walker.route[walker.routeIndex];walker.wait=2.5+(walker.routeIndex%2)*1.5;continue;}
   const direction=delta.scale(1/Math.max(distance,.0001));walker.node.position.addInPlace(direction.scale(Math.min(distance,walker.speed*dt)));walker.node.rotation.y=Math.atan2(direction.x,direction.z);walker.phase+=dt*7;
-  if(walker.legs.length>=4){walker.legs[0].rotation.x=Math.sin(walker.phase)*.38;walker.legs[1].rotation.x=-Math.sin(walker.phase)*.38;walker.legs[2].rotation.x=-Math.sin(walker.phase)*.48;walker.legs[3].rotation.x=Math.sin(walker.phase)*.48;}
-  if(walker.arms?.length>=4){walker.arms[0].rotation.x=-.35+Math.sin(walker.phase+Math.PI)*.18;walker.arms[1].rotation.x=-.55+Math.sin(walker.phase)*.15;walker.arms[2].rotation.x=-.35-Math.sin(walker.phase+Math.PI)*.18;walker.arms[3].rotation.x=-.55-Math.sin(walker.phase)*.15;}
+  const stride=Math.sin(walker.phase)*.48;
+  if(walker.legs.length>=2){walker.legs[0].rotation.x=stride;walker.legs[1].rotation.x=-stride;}
+  if(walker.arms?.length>=2){walker.arms[0].rotation.x=-stride*.62;walker.arms[1].rotation.x=stride*.62;}
+  walker.node.position.y=Math.abs(Math.sin(walker.phase*2))*.045;
+  walker.node.rotation.z=Math.sin(walker.phase)*.018;
  }
  if(!importedWalkers.length)return;
  let moving=false;
