@@ -644,6 +644,8 @@ function updateImportedCharacterMovement(now){
   }}).then(({data,error})=>{
    if(error||data?.error){console.warn("ZORE social conversation:",data?.message||error?.message);initiator.socialChatStarted=false;partner.socialChatStarted=false;return;}
    if(data?.success&&Array.isArray(data.messages)){
+    // Allow these two employees to initiate another genuine exchange later.
+    setTimeout(()=>{initiator.socialChatStarted=false;partner.socialChatStarted=false;},60000);
     const panel=document.getElementById("aiNaturalChatResult");
     if(panel)panel.innerHTML=data.messages.map(m=>'<div class="ai-natural-message"><b>'+safeText(m.name)+' · '+safeText(m.role)+'</b><br>'+safeText(m.content)+'</div>').join("");
     showConversationSpeechBubbles(data.messages,[]);
@@ -733,7 +735,7 @@ function updateImportedCharacterMovement(now){
    if(partner){
     releaseOfficeSeat(walker);releaseOfficeSeat(partner);
     walker.socialPartnerIdx=partner.idx;walker.socialModeStarted=now;walker.socialArrivedAt=0;walker.behaviorMode="social";walker.behaviorClock=0;
-    walker.socialReservedUntil=now+35;partner.socialPartnerIdx=idx;partner.socialModeStarted=now;partner.socialArrivedAt=0;partner.behaviorMode="respond";partner.behaviorClock=0;partner.socialReservedUntil=now+35;
+    walker.socialReservedUntil=now+45;partner.socialPartnerIdx=idx;partner.socialModeStarted=now;partner.socialArrivedAt=0;partner.behaviorMode="respond";partner.behaviorClock=0;partner.socialReservedUntil=now+45;
     const toward=partner.node.position.subtract(walker.node.position);toward.y=0;const distance=Math.max(.001,toward.length());
     walker.target=partner.node.position.subtract(toward.scale(1.35/distance));walker.target.y=home.y;
     const reply=walker.node.position.subtract(partner.node.position);reply.y=0;const replyDistance=Math.max(.001,reply.length());
@@ -742,8 +744,8 @@ function updateImportedCharacterMovement(now){
   }
   if(["social","respond"].includes(walker.behaviorMode)){
    const partner=allWalkers.find(other=>other!==walker&&Number(other.idx)===Number(walker.socialPartnerIdx));
-   if(!partner||now-(walker.socialModeStarted||now)>35){
-    walker.behaviorMode="travel";walker.behaviorClock=0;walker.destinationZone=walker.destinationZone||zoneForIntent(walker,behavior);walker.campusRoute=buildCampusTravelRoute(walker,walker.destinationZone);walker.campusRouteIndex=0;walker.target=(walker.campusRoute[0]||campusTravelNodes[walker.destinationZone].target).clone();walker.socialCooldownUntil=now+480;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;
+   if(!partner||now-(walker.socialModeStarted||now)>42){
+    walker.behaviorMode="travel";walker.behaviorClock=0;walker.destinationZone=walker.destinationZone||zoneForIntent(walker,behavior);walker.campusRoute=buildCampusTravelRoute(walker,walker.destinationZone);walker.campusRouteIndex=0;walker.target=(walker.campusRoute[0]||campusTravelNodes[walker.destinationZone].target).clone();walker.socialCooldownUntil=now+150;if(partner){partner.socialCooldownUntil=now+150;partner.socialChatStarted=false;}walker.socialPartnerIdx=null;walker.socialReservedUntil=0;
    }else{
     const delta=partner.node.position.subtract(walker.node.position);delta.y=0;
     if(delta.length()<1.7){
@@ -751,7 +753,7 @@ function updateImportedCharacterMovement(now){
      partner.node.rotation.y=Math.atan2(-delta.x,-delta.z);
      if(!walker.socialArrivedAt)walker.socialArrivedAt=now;
      if(!walker.socialChatStarted&&!partner.socialChatStarted)triggerSynchronizedConversation(walker,partner);
-     if(now-walker.socialArrivedAt>28){walker.behaviorMode="travel";walker.behaviorClock=0;walker.destinationZone=walker.destinationZone||zoneForIntent(walker,behavior);walker.campusRoute=buildCampusTravelRoute(walker,walker.destinationZone);walker.campusRouteIndex=0;walker.target=(walker.campusRoute[0]||campusTravelNodes[walker.destinationZone].target).clone();walker.socialCooldownUntil=now+480;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;walker.socialArrivedAt=0;}
+     if(now-walker.socialArrivedAt>38){walker.behaviorMode="travel";walker.behaviorClock=0;walker.destinationZone=walker.destinationZone||zoneForIntent(walker,behavior);walker.campusRoute=buildCampusTravelRoute(walker,walker.destinationZone);walker.campusRouteIndex=0;walker.target=(walker.campusRoute[0]||campusTravelNodes[walker.destinationZone].target).clone();walker.socialCooldownUntil=now+480;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;walker.socialArrivedAt=0;}
     }
    }
   }
@@ -1501,14 +1503,14 @@ function startAutonomousEmployeeMind(){
   if(data?.success&&data.results?.length)console.info("ZORE employee intentions refreshed",data.results);
  };
  void runMindCycle();
- employeeMindTimer=setInterval(runMindCycle,5*60*1000);
+ employeeMindTimer=setInterval(runMindCycle,3*60*1000);
 }
 function setNaturalChatMode(enabled){
  const button=document.getElementById("aiAutoChatToggle"),status=document.getElementById("aiNaturalChatStatus");
  if(naturalChatTimer)clearInterval(naturalChatTimer);naturalChatTimer=null;
  localStorage.setItem("zoreNaturalChatEnabled",enabled?"1":"0");
  if(button)button.textContent=enabled?"Matikan interaksi spontan":"Aktifkan interaksi spontan saat kantor terbuka";
- if(status)status.textContent=enabled?"Percakapan harian aktif. Pemeriksaan setiap 5 menit; jeda global minimal 10 menit, jeda tiap karyawan minimal 30 menit, maksimal 8 sesi spontan per karyawan per hari.":"Percakapan harian nonaktif.";
+ if(status)status.textContent=enabled?"Interaksi spontan aktif. Niat sosial diperbarui setiap 3 menit; karyawan dapat memulai obrolan saat ada kesempatan. Batas frekuensi AI tetap mengikuti aturan server.":"Percakapan harian nonaktif.";
  if(enabled){
   const runTick=async()=>{
    if(document.visibilityState!=="visible"||!gameUser)return;
