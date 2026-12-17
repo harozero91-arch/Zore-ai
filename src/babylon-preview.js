@@ -366,17 +366,36 @@ const EMPLOYEE_MOTION_STORAGE_KEY="zore.employee-motion.v1";
 const motionSessionSeed=Math.floor(Date.now()/1000);
 let lastEmployeeMotionSave=0;
 function restoreEmployeeMotionState(walker,idx,home){
- try{const all=JSON.parse(localStorage.getItem(EMPLOYEE_MOTION_STORAGE_KEY)||"{}"),v=all[String(idx)];if(!v||!Number.isFinite(v.x)||!Number.isFinite(v.z)||Math.hypot(v.x-home.x,v.z-home.z)>80)return;
- if(typeof walker.node.setAbsolutePosition==="function")walker.node.setAbsolutePosition(new Vector3(v.x,Number.isFinite(v.y)?v.y:home.y,v.z));else{walker.node.position.x=v.x;walker.node.position.z=v.z;if(Number.isFinite(v.y))walker.node.position.y=v.y;}if(Number.isFinite(v.rotationY))walker.node.rotation.y=v.rotationY;
- if(["roam","return","work"].includes(v.behaviorMode))walker.behaviorMode=v.behaviorMode;if(Number.isFinite(v.behaviorClock))walker.behaviorClock=Math.max(0,Math.min(v.behaviorClock,120));if(Number.isFinite(v.officeRouteIndex)&&!Number.isFinite(v.routeIndex)){const n=walker.route?.length||1;walker.routeIndex=((v.officeRouteIndex%n)+n)%n;}if(Number.isFinite(v.socialCooldownRemaining))walker.socialCooldownUntil=(performance.now()/1000)+Math.max(0,Math.min(v.socialCooldownRemaining,86400));else if(Number.isFinite(v.socialCooldownUntil))walker.socialCooldownUntil=(performance.now()/1000)+Math.max(0,Math.min(v.socialCooldownUntil,86400));if(Number.isFinite(v.socialPartnerIdx))walker.socialPartnerIdx=v.socialPartnerIdx;
- if(Number.isFinite(v.routeIndex)&&walker.route?.length)walker.routeIndex=((v.routeIndex%walker.route.length)+walker.route.length)%walker.route.length;
- if(Number.isFinite(v.targetX)&&Number.isFinite(v.targetZ))walker.target=new Vector3(v.targetX,home.y,v.targetZ);
- if(Number.isFinite(v.roamDuration))walker.roamDuration=Math.max(1,Math.min(v.roamDuration,60));if(Number.isFinite(v.workDuration))walker.workDuration=Math.max(1,Math.min(v.workDuration,60));
+ try{
+  const all=JSON.parse(localStorage.getItem(EMPLOYEE_MOTION_STORAGE_KEY)||"{}"),v=all[String(idx)];
+  if(!v||!Number.isFinite(v.x)||!Number.isFinite(v.z)||Math.hypot(v.x-home.x,v.z-home.z)>250)return;
+  // Save and restore in the same local coordinate space used by advance() and route waypoints.
+  walker.node.position.set(v.x,Number.isFinite(v.y)?v.y:home.y,v.z);
+  if(Number.isFinite(v.rotationY))walker.node.rotation.y=v.rotationY;
+  if(["roam","return","work","social","respond"].includes(v.behaviorMode))walker.behaviorMode=v.behaviorMode;
+  if(Number.isFinite(v.behaviorClock))walker.behaviorClock=Math.max(0,Math.min(v.behaviorClock,120));
+  if(Number.isFinite(v.routeIndex)&&walker.route?.length)walker.routeIndex=((v.routeIndex%walker.route.length)+walker.route.length)%walker.route.length;
+  else if(Number.isFinite(v.officeRouteIndex)&&walker.route?.length)walker.routeIndex=((v.officeRouteIndex%walker.route.length)+walker.route.length)%walker.route.length;
+  if(Number.isFinite(v.targetX)&&Number.isFinite(v.targetZ))walker.target=new Vector3(v.targetX,home.y,v.targetZ);
+  if(Number.isFinite(v.socialCooldownRemaining))walker.socialCooldownUntil=(performance.now()/1000)+Math.max(0,Math.min(v.socialCooldownRemaining,86400));
+  if(Number.isFinite(v.roamDuration))walker.roamDuration=Math.max(1,Math.min(v.roamDuration,60));
+  if(Number.isFinite(v.workDuration))walker.workDuration=Math.max(1,Math.min(v.workDuration,60));
  }catch(error){console.warn("ZORE: posisi karyawan tidak dapat dipulihkan",idx,error);}
 }
 function persistEmployeeMotionState(now){
  if(now-lastEmployeeMotionSave<2)return;lastEmployeeMotionSave=now;
- try{const all={};for(const w of generatedWalkers.concat(importedWalkers)){const idx=Number.isInteger(w.idx)?w.idx:generatedWalkers.indexOf(w);if(idx<0||idx>11)continue;const p=typeof w.node.getAbsolutePosition==="function"?w.node.getAbsolutePosition():w.node.position,t=w.target;all[String(idx)]={x:p.x,y:p.y,z:p.z,rotationY:w.node.rotation.y,behaviorMode:w.behaviorMode,behaviorClock:w.behaviorClock,routeIndex:w.routeIndex,targetX:t?.x,targetZ:t?.z,roamDuration:w.roamDuration,workDuration:w.workDuration,socialCooldownRemaining:Math.max(0,(w.socialCooldownUntil||0)-now),socialPartnerIdx:w.socialPartnerIdx};}localStorage.setItem(EMPLOYEE_MOTION_STORAGE_KEY,JSON.stringify(all));}catch(error){console.warn("ZORE: gagal menyimpan posisi karyawan",error);}
+ try{
+  const all={},byIdx=new Map();
+  for(const w of generatedWalkers)if(Number.isInteger(w.idx))byIdx.set(w.idx,w);
+  // Prefer the visible GLB character over its hidden procedural fallback.
+  for(const w of importedWalkers)if(Number.isInteger(w.idx))byIdx.set(w.idx,w);
+  for(const [idx,w] of byIdx){
+   if(idx<0||idx>11||!w.node?.position)continue;
+   const p=w.node.position,t=w.target;
+   all[String(idx)]={x:p.x,y:p.y,z:p.z,rotationY:w.node.rotation.y,behaviorMode:w.behaviorMode,behaviorClock:w.behaviorClock,routeIndex:w.routeIndex,targetX:t?.x,targetZ:t?.z,roamDuration:w.roamDuration,workDuration:w.workDuration,socialCooldownRemaining:Math.max(0,(w.socialCooldownUntil||0)-now)};
+  }
+  localStorage.setItem(EMPLOYEE_MOTION_STORAGE_KEY,JSON.stringify(all));
+ }catch(error){console.warn("ZORE: gagal menyimpan posisi karyawan",error);}
 }
 // Flush motion immediately on tab close or backgrounding instead of waiting for autosave.
 const flushEmployeeMotionState=()=>{try{lastEmployeeMotionSave=-Infinity;persistEmployeeMotionState(performance.now()/1000);}catch(error){console.warn("ZORE: gagal menyimpan posisi saat kantor ditutup",error);}};
