@@ -497,7 +497,7 @@ function applyWorkstationIntegration(result){
 }
 function updateImportedCharacterMovement(now){
  const dt=Math.min(.05,Math.max(0,now-lastMovementTick));lastMovementTick=now;
- const motionSessionSeed=Math.floor(Date.now()/1000);const randomFor=(idx,base,spread)=>base+((idx*37+motionSessionSeed*17)%100)/100*spread;
+ const randomFor=(idx,base,spread)=>base+((idx*37+motionSessionSeed*17)%100)/100*spread;
  const allWalkers=generatedWalkers.concat(importedWalkers);
  const triggerSynchronizedConversation=(initiator,partner)=>{
   if(!gameUser||!supabase||initiator.socialChatStarted||partner.socialChatStarted)return;
@@ -538,7 +538,7 @@ function updateImportedCharacterMovement(now){
  };
  const advance=(walker,idx,behavior,home)=>{
   walker.behaviorClock=(walker.behaviorClock||0)+dt;
-  if(!walker.officeRouteReady){walker.officeRouteIndex=(idxSeed(walker)+Math.floor(Math.random()*officeRoamWaypoints.length))%officeRoamWaypoints.length;walker.officeRouteReady=true;}
+  if(!Number.isInteger(walker.routeIndex))walker.routeIndex=Math.abs(Number(idx)||0)%(walker.route?.length||1);
   if(!walker.behaviorMode||walker.behaviorMode==="focus"||walker.behaviorMode==="waiting")walker.behaviorMode="roam";
   // Convert a collaboration intention in the live employee mind into an actual colleague visit.
   const socialInitiativeDue=behavior.collaborating||((behavior.social||0)>=1.08&&walker.behaviorMode==="work"&&walker.behaviorClock>randomFor(idx,5,9));
