@@ -462,6 +462,9 @@ body.zore-debug-on #viewport .stats{display:block}
  #campusNav .campus-nav-label{font-size:9px}
 }
 
+#renderDiagnostics{display:none;position:fixed;z-index:9999;left:10px;right:10px;top:58px;padding:10px 12px;border:1px solid #ffb45c;border-radius:10px;background:#24180fee;color:#fff1dc;font:12px/1.45 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 8px 26px #0009}
+#renderDiagnostics.visible{display:block}
+@media(max-width:760px){#renderDiagnostics{top:58px;left:8px;right:8px;font-size:11px}}
 </style>
 </head>
 <body><div id="app">
@@ -537,4 +540,32 @@ body.zore-debug-on #viewport .stats{display:block}
   <div class="employee-chat-actions"><button id="employeeChatMic" type="button" title="Dikte suara">🎙</button><input id="employeeChatInput" type="text" maxlength="12000" placeholder="Tulis instruksi atau pertanyaan…" autocomplete="off"><button id="employeeChatSend" type="button">Kirim</button></div>
   <div class="employee-chat-foot"><label><input id="employeeChatSpeak" type="checkbox" checked> Bacakan jawaban</label><button id="employeeChatAssign" type="button">＋ Beri tugas</button><span id="employeeChatStatus">Percakapan tersimpan otomatis</span></div>
 </section><footer class="foot"><span>BABYLON.JS · IMPOR MODEL BLENDER GLB</span><span class="status" id="engineStatus">Memuat Babylon.js</span></footer>
-</div><script>if(new URLSearchParams(location.search).has("compact"))document.body.classList.add("compact");</script><script type="module" src="/src/babylon-preview.js"></script></body></html>
+</div>
+<div id="renderDiagnostics" role="status" aria-live="polite"></div>
+<script>
+(function(){
+ const panel=document.getElementById("renderDiagnostics");
+ const show=(label,detail)=>{
+  if(!panel)return;
+  panel.textContent="Diagnostik Virtual Office: "+label+(detail?"\\n"+String(detail):"");
+  panel.classList.add("visible");
+ };
+ window.addEventListener("error",event=>{
+  const detail=[event.message,event.filename,event.lineno?"baris "+event.lineno:""].filter(Boolean).join(" · ");
+  show("JavaScript gagal dimuat/dijalankan",detail||"Periksa koneksi dan dukungan browser.");
+ });
+ window.addEventListener("unhandledrejection",event=>{
+  const reason=event.reason?.message||event.reason||"Promise gagal";
+  show("Proses kantor gagal",reason);
+ });
+ setTimeout(()=>{
+  const d=window.__zoreOfficeDiagnostics||{};
+  const canvas=document.getElementById("renderCanvas");
+  if(!d.engineCreated)show("Mesin Babylon belum berhasil dibuat","Periksa dukungan WebGL/browser. Muat ulang setelah browser diperbarui.");
+  else if(!d.fps&&!d.renderError)show("Mesin 3D belum mengirim frame","Ukuran kanvas: "+(canvas?.width||0)+" × "+(canvas?.height||0)+". Periksa WebGL atau orientasi layar.");
+  else if(d.renderError)show("Render 3D mengalami error",d.renderError.message);
+ },9000);
+})();
+if(new URLSearchParams(location.search).has("compact"))document.body.classList.add("compact");
+</script>
+<script type="module" src="/src/babylon-preview.js"></script></body></html>
