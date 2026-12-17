@@ -513,7 +513,7 @@ function updateImportedCharacterMovement(now){
  const findSocialPartner=(walker,idx)=>{
   const candidates=allWalkers.filter(other=>other!==walker&&other.node?.isEnabled()!==false&&Number.isInteger(other.idx)&&Number(other.idx)!==Number(idx)&&!["social","respond"].includes(other.behaviorMode)&&!(other.socialReservedUntil>now));
   if(!candidates.length)return null;
-  const requestedName=String(behavior.initiative||"").match(/(?:diskusi|mengajak)\\s+(?:dengan\\s+)?([^.,;]+)/i)?.[1]?.trim().toLowerCase()||"";
+  const requestedName=String(behavior.initiative||"").match(/diskusi dengan\s+([^.,;]+)/i)?.[1]?.trim().toLowerCase()||"";
   const preferred=candidates.filter(other=>{const peer=employeeBehaviorFor(other.idx);return behavior.collaborating||peer.collaborating||peer.waiting;});
   const named= requestedName ? candidates.filter(other=>String(gameEmployees.find(e=>Number(e.idx)===Number(other.idx))?.name||"").toLowerCase()===requestedName) : [];
   const pool=named.length?named:(preferred.length?preferred:candidates);
