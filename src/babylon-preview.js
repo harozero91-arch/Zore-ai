@@ -250,9 +250,24 @@ executiveAward.scaling.y=1.45;
 
 // Sembunyikan furnitur demo lama agar tidak menumpuk dengan 12 workstation baru.
 for(const mesh of scene.meshes){if(/^(executive desk top|desk gold edge|desk pedestal|desk blotter|monitor body|monitor screen|monitor stand|chair base|chair post|chair seat|chair back|meeting table|meeting gold rim|meeting table support|meeting chair seat|meeting chair back|meeting chair stem|meeting divider|divider cap)$/i.test(mesh.name))mesh.setEnabled(false);}
+// Individual locomotion profiles: role-based differences without duplicating the movement system.
+const employeeMotionProfiles=[
+ {style:"executive",speed:.62,cadence:5.3,stride:.34,arm:.42,knee:.48,pause:4.2,route:1.25},
+ {style:"coordinator",speed:.78,cadence:6.1,stride:.40,arm:.62,knee:.58,pause:2.8,route:1.10},
+ {style:"scripter",speed:.70,cadence:5.7,stride:.36,arm:.48,knee:.52,pause:3.8,route:.88},
+ {style:"storyboard",speed:.66,cadence:5.4,stride:.34,arm:.55,knee:.46,pause:4.0,route:.92},
+ {style:"character-artist",speed:.68,cadence:5.5,stride:.35,arm:.58,knee:.50,pause:3.9,route:.90},
+ {style:"environment-artist",speed:.72,cadence:5.8,stride:.38,arm:.60,knee:.54,pause:3.5,route:1.15},
+ {style:"creative-coder",speed:.74,cadence:6.0,stride:.39,arm:.46,knee:.56,pause:3.4,route:.95},
+ {style:"qa-inspector",speed:.58,cadence:5.0,stride:.29,arm:.38,knee:.42,pause:5.0,route:.78},
+ {style:"researcher",speed:.61,cadence:5.2,stride:.31,arm:.44,knee:.44,pause:4.8,route:.86},
+ {style:"asset-artist",speed:.69,cadence:5.6,stride:.36,arm:.57,knee:.51,pause:3.8,route:.92},
+ {style:"animator",speed:.82,cadence:6.5,stride:.43,arm:.68,knee:.64,pause:2.9,route:1.05},
+ {style:"engineer",speed:.76,cadence:6.0,stride:.39,arm:.50,knee:.57,pause:3.6,route:1.0}
+];
 const generatedWalkers=[];
 function worker(x,z,shirt,turn=0){
- const slot=generatedWalkers.length,anchor=workstationAnchors[slot]||{x,z,seatZ:z+1.4,face:Math.PI};
+ const slot=generatedWalkers.length,anchor=workstationAnchors[slot]||{x,z,seatZ:z+1.4,face:Math.PI},motion=employeeMotionProfiles[slot]||employeeMotionProfiles[0];
  const root=new TransformNode("employee "+(slot+1),scene);root.position.set(anchor.x,0,anchor.seatZ);root.rotation.y=anchor.face;
  const part=(name,w,h,d,px,py,pz,material,parent=root)=>{const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.position.set(px,py,pz);m.material=material;m.parent=parent;return m;};
  const body=MeshBuilder.CreateCapsule("employee body "+(slot+1),{height:1.28,radius:.30},scene);body.position.set(0,1.55,0);body.material=shirt;body.parent=root;
@@ -271,7 +286,7 @@ function worker(x,z,shirt,turn=0){
   const fore=MeshBuilder.CreateCapsule("employee forearm "+slot+" "+side,{height:.56,radius:.085},scene);fore.parent=elbow;fore.position.y=-.28;fore.material=skin;
  }
  const route=[new Vector3(anchor.x+1.15,0,anchor.seatZ),new Vector3(anchor.x+1.15,0,anchor.seatZ+1.45),new Vector3(anchor.x-1.15,0,anchor.seatZ+1.45),new Vector3(anchor.x-1.15,0,anchor.seatZ)];
- generatedWalkers.push({node:root,legs,knees,arms,feet,route,routeIndex:0,target:route[0],working:false,wait:1.2+(slot%4)*.7,speed:.72+(slot%3)*.09,phase:slot*.7,home:new Vector3(anchor.x,0,anchor.seatZ)});
+ generatedWalkers.push({node:root,legs,knees,arms,feet,route,routeIndex:0,target:route[0],working:false,wait:motion.pause+(slot%3)*.55,speed:motion.speed,cadence:motion.cadence,strideAmount:motion.stride,armAmount:motion.arm,kneeAmount:motion.knee,routeScale:motion.route,style:motion.style,phase:slot*.7,home:new Vector3(anchor.x,0,anchor.seatZ)});
  return root;
 }
 for(let i=0;i<12;i++){const a=workstationAnchors[i];worker(a.x,a.z,i%2?suit:green,Math.PI);}
@@ -334,7 +349,7 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
   if(anchor){
    try{node.setAbsolutePosition(new Vector3(anchor.x,0,anchor.seatZ));node.rotation.y=anchor.face;}catch{}
   }
-  importedWalkers.push({node,origin,target:route[0],route,routeIndex:0,speed:.48+(idx%4)*.08,wait:1+idx*.35,idx,working:false});
+  importedWalkers.push({node,origin,target:route[0],route,routeIndex:0,speed:(employeeMotionProfiles[idx]?.speed||.68)*.78,wait:(employeeMotionProfiles[idx]?.pause||3.5)*.7+(idx%3)*.35,idx,style:employeeMotionProfiles[idx]?.style||"general",working:false});
  }
  importedAnimationGroups=result.animationGroups||[];
  for(const group of importedAnimationGroups){try{group.stop();}catch{}}
@@ -380,8 +395,8 @@ function updateImportedCharacterMovement(now){
   const direction=delta.scale(1/Math.max(distance,.0001));walker.node.position.addInPlace(direction.scale(Math.min(distance,walker.speed*dt)));walker.node.rotation.y=Math.atan2(direction.x,direction.z);walker.phase+=dt*7;
   const stride=Math.sin(walker.phase)*.48;
   if(walker.legs.length>=2){walker.legs[0].rotation.x=stride;walker.legs[1].rotation.x=-stride;}
-  if(walker.knees?.length>=2){walker.knees[0].rotation.x=Math.max(0,-Math.sin(walker.phase))*.62;walker.knees[1].rotation.x=Math.max(0,Math.sin(walker.phase))*.62;}
-  if(walker.arms?.length>=2){walker.arms[0].rotation.x=-stride*.72;walker.arms[1].rotation.x=stride*.72;}
+  if(walker.knees?.length>=2){walker.knees[0].rotation.x=Math.max(0,-Math.sin(walker.phase))*(walker.kneeAmount||.52);walker.knees[1].rotation.x=Math.max(0,Math.sin(walker.phase))*(walker.kneeAmount||.52);}
+  if(walker.arms?.length>=2){walker.arms[0].rotation.x=-stride*(walker.armAmount||.5);walker.arms[1].rotation.x=stride*(walker.armAmount||.5);}
   walker.node.position.y=Math.abs(Math.sin(walker.phase*2))*.035;
   walker.node.rotation.z=Math.sin(walker.phase)*.012;
  }
