@@ -334,7 +334,8 @@ function worker(x,z,shirt,turn=0){
   const elbow=new TransformNode("employee elbow joint "+slot+" "+side,scene);elbow.parent=shoulder;elbow.position.y=-.60;
   const fore=MeshBuilder.CreateCapsule("employee forearm "+slot+" "+side,{height:.56,radius:.085},scene);fore.parent=elbow;fore.position.y=-.28;fore.material=skin;
  }
- const route=employeeRouteOffsets(slot,1.05*motion.route,1.28*motion.route).map(([ox,oz])=>new Vector3(anchor.x+ox,0,anchor.seatZ+oz));
+ // Patrol the usable studio floor, not just the immediate desk perimeter.
+ const route=employeeRouteOffsets(slot,5.4*motion.route,5.8*motion.route).map(([ox,oz])=>new Vector3(anchor.x+ox,0,anchor.seatZ+oz));
  const routeIndex=slot%route.length;
  generatedWalkers.push({node:root,legs,knees,arms,feet,route,routeIndex,target:route[routeIndex],working:false,wait:.45+((slot*1.17)%3.1),speed:motion.speed,cadence:motion.cadence,strideAmount:motion.stride,armAmount:motion.arm,kneeAmount:motion.knee,routeScale:motion.route,style:motion.style,phase:slot*1.37,home:new Vector3(anchor.x,0,anchor.seatZ),behaviorMode:"roam",behaviorClock:((slot*1.73)%7),turnRate:(slot%4)*.28});
  return root;
@@ -389,17 +390,18 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
    continue;
   }
   used.add(idx);
-  const origin=node.position.clone();
-  const margin=Math.min(1.6,Math.max(.35,(boundsMax.x-boundsMin.x)*.08),(boundsMax.z-boundsMin.z)*.08);
-  const minX=boundsMin.x+margin,maxX=boundsMax.x-margin,minZ=boundsMin.z+margin,maxZ=boundsMax.z-margin;
-  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-  const dx=Math.min(2.2,Math.max(.5,(maxX-minX)*.16)),dz=Math.min(1.8,Math.max(.5,(maxZ-minZ)*.14));
-  const points=employeeRouteOffsets(idx,dx,dz);
-  const route=points.map(([x,z])=>new Vector3(clamp(origin.x+x,minX,maxX),origin.y,clamp(origin.z+z,minZ,maxZ)));
   const slot=idx,anchor=workstationAnchors[slot];
+  // Anchor the imported character first, then build a larger route around that real studio location.
   if(anchor){
    try{node.setAbsolutePosition(new Vector3(anchor.x,0,anchor.seatZ));node.rotation.y=anchor.face;}catch{}
   }
+  const origin=node.position.clone();
+  const margin=Math.min(1.6,Math.max(.35,(boundsMax.x-boundsMin.x)*.035),(boundsMax.z-boundsMin.z)*.035);
+  const minX=boundsMin.x+margin,maxX=boundsMax.x-margin,minZ=boundsMin.z+margin,maxZ=boundsMax.z-margin;
+  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const dx=Math.min(6.2,Math.max(3.8,(maxX-minX)*.12)),dz=Math.min(6.4,Math.max(3.8,(maxZ-minZ)*.12));
+  const points=employeeRouteOffsets(idx,dx,dz);
+  const route=points.map(([x,z])=>new Vector3(clamp(origin.x+x,minX,maxX),origin.y,clamp(origin.z+z,minZ,maxZ)));
   const routeIndex=(idx*2)%route.length;
   importedWalkers.push({node,origin,target:route[routeIndex],route,routeIndex,speed:(employeeMotionProfiles[idx]?.speed||.68)*(.68+(idx%4)*.085),wait:.55+((idx*1.31)%3.6),idx,style:employeeMotionProfiles[idx]?.style||"general",working:false,turnRate:(idx%4)*.35,behaviorMode:"roam",behaviorClock:((idx*1.91)%8)});
  }
