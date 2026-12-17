@@ -303,11 +303,16 @@ function employeeBehaviorFor(idx){
  const employee=gameEmployees.find(e=>Number(e.idx)===Number(idx));
  const task=gameTasks.find(t=>Number(t.employee_idx)===Number(idx)&&["in_progress","revision","submitted","queued","failed"].includes(t.status));
  const base=employeeTemperaments[idx]||employeeTemperaments[0],persona=String(employee?.persona||"").toLowerCase();
- const analytical=/analitis|analytical|logis|rasional|data|sistematis/.test(persona);
- const expressive=/kreatif|kreativ|imajin|ekspres|artistik|komunikatif/.test(persona);
- const careful=/teliti|detail|presisi|sabar|quality|qa/.test(persona);
+ const mind=gameMinds.find(m=>Number(m.employee_idx)===Number(idx))||{};
+ const analytical=/analitis|analytical|logis|rasional|data|sistematis/.test(persona+" "+String(mind.core_identity||""));
+ const expressive=/kreatif|kreativ|imajin|ekspres|artistik|komunikatif/.test(persona+" "+String(mind.initiative||""));
+ const careful=/teliti|detail|presisi|sabar|quality|qa/.test(persona+" "+String(mind.current_goal||""));
  const status=task?.status||"available",focused=status==="in_progress"||status==="revision";
- return {trait:base.trait,pace:base.pace*(analytical?.94:expressive?1.04:1),focus:base.focus*(careful?1.18:1),gesture:base.gesture*(expressive?1.18:1),social:base.social*(expressive?1.12:1),status,focused,taskTitle:task?.title||"",focusSeconds:Math.max(5,10*base.focus*(careful?1.22:1)),breakSeconds:Math.max(2,3.5/base.pace),waiting:status==="queued"||status==="submitted"||status==="failed"};
+ const motivation=String(mind.motivation_state||"").toLowerCase(),initiative=String(mind.initiative||"").toLowerCase();
+ const thinking=/think|berpikir|analisis|reflect|menimbang/.test(motivation+" "+initiative);
+ const collaborating=/collab|diskusi|komunik|koordin/.test(motivation+" "+initiative);
+ const waiting=status==="queued"||status==="submitted"||status==="failed"||/wait|menunggu|blocked/.test(motivation);
+ return {trait:base.trait,pace:base.pace*(analytical?.94:expressive?1.04:1),focus:base.focus*(careful?1.18:1),gesture:base.gesture*(expressive?1.18:1),social:base.social*(expressive?1.12:1),status,focused:focused||thinking,thinking,collaborating,motivation,initiative,currentGoal:mind.current_goal||"",lastReflection:mind.last_reflection||"",taskTitle:task?.title||"",focusSeconds:Math.max(5,10*base.focus*(careful?1.22:1)),breakSeconds:Math.max(2,3.5/base.pace),waiting};
 }
 const generatedWalkers=[];
 function worker(x,z,shirt,turn=0){
@@ -589,6 +594,19 @@ function startOfficeCommunicationRealtime(){
    const row=payload.new||{},idx=Number(row.employee_idx);
    if(Number.isInteger(idx)&&idx>=0&&idx<12&&row.content)showEmployeeSpeechBubble(idx,row.content);
   }).subscribe();
+}
+let behaviorRefreshTimer=null;
+function startEmployeeBehaviorRealtime(){
+ if(!supabase||!gameUser)return;
+ if(window.zoreEmployeeBehaviorChannel)supabase.removeChannel(window.zoreEmployeeBehaviorChannel);
+ const scheduleRefresh=()=>{
+  if(behaviorRefreshTimer)clearTimeout(behaviorRefreshTimer);
+  behaviorRefreshTimer=setTimeout(()=>{refreshGameData().catch(error=>console.warn("ZORE behavior refresh",error));},450);
+ };
+ window.zoreEmployeeBehaviorChannel=supabase.channel("zore-employee-behavior-"+gameUser.id)
+  .on("postgres_changes",{event:"*",schema:"public",table:"office_tasks",filter:"owner_id=eq."+gameUser.id},scheduleRefresh)
+  .on("postgres_changes",{event:"*",schema:"public",table:"office_employee_minds",filter:"owner_id=eq."+gameUser.id},scheduleRefresh)
+  .subscribe((state)=>{if(state==="SUBSCRIBED")console.info("ZORE employee behavior realtime connected");});
 }
 
 let activeChatEmployee=null,activeChatConversation=null,activeChatChannel=null;
@@ -916,16 +934,17 @@ async function refreshGameData(){
  if(se||!session?.user){hudRoster.innerHTML="<p>Sesi tidak ditemukan. Masuk melalui dashboard ZORE terlebih dahulu.</p>";hudBalance.textContent="Belum terhubung";return;}
  gameUser=session.user;
  startOfficeCommunicationRealtime();
+ startEmployeeBehaviorRealtime();
  const [er,tr,lr,pr,mr]=await Promise.all([
   supabase.from("office_employees").select("idx,name,role,persona").eq("owner_id",gameUser.id).order("idx"),
   supabase.from("office_tasks").select("id,employee_idx,title,status,progress,created_at,approved_at").eq("owner_id",gameUser.id).order("created_at",{ascending:false}).limit(100),
   supabase.from("zore_coin_ledger").select("employee_idx,entry_type,amount,task_id,created_at").eq("owner_id",gameUser.id).order("created_at",{ascending:false}).limit(500),
   supabase.from("office_employee_ai_profiles").select("employee_idx,enabled,provider,model").eq("owner_id",gameUser.id),
-  supabase.from("office_employee_minds").select("employee_idx").eq("owner_id",gameUser.id)
+  supabase.from("office_employee_minds").select("employee_idx,core_identity,ambition,long_term_goal,current_goal,motivation_state,initiative,last_reflection,growth_notes,updated_at").eq("owner_id",gameUser.id)
  ]);
  const err=er.error||tr.error||lr.error||pr.error||mr.error;if(err){hudRoster.innerHTML="<p>Gagal memuat data: "+safeText(err.message)+"</p>";return;}
  gameEmployees=er.data||[];gameTasks=tr.data||[];gameLedger=lr.data||[];gameProfiles=pr.data||[];gameMinds=mr.data||[];
- console.info("ZORE personality behavior profiles",gameEmployees.map(e=>({idx:e.idx,name:e.name,persona:!!e.persona,behavior:employeeBehaviorFor(e.idx).trait,status:employeeBehaviorFor(e.idx).status})));
+ console.info("ZORE live behavior sync",gameEmployees.map(e=>{const b=employeeBehaviorFor(e.idx);return {idx:e.idx,name:e.name,persona:!!e.persona,mind:!!gameMinds.find(m=>Number(m.employee_idx)===Number(e.idx)),goal:b.currentGoal,motivation:b.motivation,status:b.status};}));
  if(!selectedGameEmployee&&gameEmployees.length)selectedGameEmployee=gameEmployees.find(e=>Number(e.idx)===1)||gameEmployees[0];
  renderGameHud();
  renderAIWorkforce();
