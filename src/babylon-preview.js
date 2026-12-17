@@ -74,8 +74,9 @@ function applyTexture(material,texture){material.albedoTexture=texture;material.
 const stoneTexture=proceduralTexture("procedural ivory stone grain","stone","#d4cfc4",12);
 const oakTexture=proceduralTexture("procedural natural oak grain","oak","#b38b62",24);
 const plasterTexture=proceduralTexture("procedural limestone plaster","plaster","#e5ded1",36);
-for(const m of [floorMain,floorExecutive,floorEngineering,floorResearch,marble])applyTexture(m,stoneTexture);
-for(const m of [floor2D,floor3D,wood])applyTexture(m,oakTexture);
+// All walkable office zones use the same warm brown oak flooring; stone remains for small tabletops only.
+for(const m of [floorMain,floorExecutive,floor2D,floor3D,floorEngineering,floorResearch,wood])applyTexture(m,oakTexture);
+for(const m of [marble])applyTexture(m,stoneTexture);
 applyTexture(wall,plasterTexture);
 const cutawayRoofMeshes=[],cutawayWallMeshes=[];
 function box(name,w,h,d,x,y,z,material,opts={}){const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d,...opts},scene);m.position.set(x,y,z);m.material=material;if(/roof|canopy|ceiling/i.test(name))cutawayRoofMeshes.push(m);if(/exterior wall|.*interior wall|.*front .*wall|left .*wall|right .*wall/i.test(name))cutawayWallMeshes.push(m);return m;}
@@ -144,16 +145,28 @@ function glassFocusPod(name,x,z,w=5,d=4){
 }
 glassFocusPod("northwest focus pod",-8,-15,5,4);
 glassFocusPod("southwest focus pod",-8,15,5,4);
-/* A compact architectural stair: individually modelled oak treads, dark stringers and glass balustrades. */
-for(let step=0;step<12;step++){
- const x=9.2+step*.42,y=.18+step*.19,z=4.8-step*.72;
- const tread=box("atrium stair oak tread "+step,2.35,.18,.82,x,y,z,cafeWood);
- tread.rotation.y=-.12;
+/* Clean straight architectural stair with equal treads, aligned stringers and matching handrails.
+   One flight replaces the scattered diagonal steps so the navigation path reads clearly. */
+const stairX=13.2,stairStartZ=7.2,stairRun=.48,stairRise=.17,stairWidth=2.8,stairCount=12;
+for(let step=0;step<stairCount;step++){
+ const y=.12+step*stairRise,z=stairStartZ-step*stairRun;
+ box("atrium stair oak tread "+step,stairWidth,.16,.56,stairX,y,z,cafeWood);
+ box("atrium stair brass nosing "+step,stairWidth,.025,.045,stairX,y+.085,z-.245,gold);
 }
-box("stair lower stringer",.16,2.7,9.2,9.0,1.25,.7,blackFrame).rotation.x=-.20;
-box("stair upper stringer",.16,2.7,9.2,11.3,1.25,.7,blackFrame).rotation.x=-.20;
-box("stair glass balustrade",.07,2.0,8.8,11.55,2.15,.7,glassPartition);
-box("stair oak landing",3.4,.22,2.8,14.6,2.55,-3.0,cafeWood);
+const stairLength=stairCount*stairRun,stairAngle=-Math.atan2(stairRise,stairRun);
+for(const side of [-1,1]){
+ const railX=stairX+side*(stairWidth/2+.10);
+ const stringer=box("atrium stair aligned stringer",.16,.34,stairLength,railX,.16+(stairCount-1)*stairRise/2,stairStartZ-stairLength/2,blackFrame);
+ stringer.rotation.x=stairAngle;
+ for(let n=0;n<=4;n++){
+  const t=n/4,postY=.72+t*(stairCount*stairRise),postZ=stairStartZ-t*stairLength;
+  box("atrium stair glass baluster",.055,1.0,.055,railX,postY,postZ,glassPartition);
+ }
+ const handrail=box("atrium stair continuous oak handrail",.13,.13,stairLength+.2,railX,.88+(stairCount-1)*stairRise/2,stairStartZ-stairLength/2,wood);
+ handrail.rotation.x=stairAngle;
+}
+box("atrium stair upper landing",stairWidth+1,.18,2.4,stairX,stairCount*stairRise,stairStartZ-stairLength-1.0,cafeWood);
+box("atrium stair lower landing",stairWidth+1,.18,1.8,stairX,.08,stairStartZ+.95,cafeWood);
 /* The wing volumes physically meet the central HQ hub and corridor spine. */
 hqWing("2D CREATIVE WING",-23,-15,24,20,"#596d80",floor2D);
 hqWing("3D PRODUCTION WING",23,-15,24,20,"#526f7d",floor3D);
@@ -575,7 +588,9 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
   walker.workClip=scoped.find(item=>/sit|sitting|typing|working|computer|desk/i.test(item.source.name||""))?.clip||workSource;
   walker.idleClips=scoped.filter(item=>/idle|stand|rest/i.test(item.source.name||"")).map(item=>item.clip);
   if(!walker.idleClips.length)walker.idleClips=idleSources;
-  const initial=walker.workClip||walker.idleClips[0]||null;
+  // Never start a sitting/typing clip at an arbitrary campus position. Employees
+  // spawn standing; work animation is enabled only after reaching a real workstation.
+  const initial=walker.idleClips[0]||null;
   const profile=employeeMotionProfiles[walker.idx]||employeeMotionProfiles[0];
   if(walker.walkClip&&walker.walkClip!==walkSource)walker.walkClip.speedRatio=Math.max(.75,Math.min(1.3,(profile.cadence||5.8)/5.8));
   if(initial){try{initial.start(true);}catch(error){console.warn("Animasi karyawan gagal",walker.idx,error);}}
@@ -825,7 +840,11 @@ function updateImportedCharacterMovement(now){
  // Imported GLB employees: play the matching individual sit/work or walk clip.
  for(const walker of importedWalkers){
   const behavior=employeeBehaviorFor(walker.idx),home=walker.origin;
-  const seated=advance(walker,walker.idx,behavior,home);
+  const reachedWork=advance(walker,walker.idx,behavior,home);
+  const anchor=workstationAnchors[Number(walker.idx)];
+  const atRealWorkstation=!!anchor&&Math.hypot(walker.node.position.x-anchor.x,walker.node.position.z-anchor.seatZ)<2.15;
+  // A character may sit/type only beside its assigned desk and chair, never in a corridor.
+  const seated=reachedWork&&atRealWorkstation;
   const walk=walker.walkClip||null;
   const work=walker.workClip||walker.idleClips?.[0]||null;
   if(seated){
