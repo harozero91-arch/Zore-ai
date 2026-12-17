@@ -1,0 +1,8 @@
+#cloud-config
+package_update: true
+packages:
+  - curl
+  - ca-certificates
+runcmd:
+  - [ bash, -lc, "curl -fsSL https://raw.githubusercontent.com/harozero91-arch/Zore-ai/feat/openbot-local-model-architecture/cloud/local-model/bootstrap-ollama.sh -o /root/bootstrap-ollama.sh" ]
+  - [ bash, -lc, "chmod 700 /root/bootstrap-ollama.sh && /root/bootstrap-ollama.sh" ]
