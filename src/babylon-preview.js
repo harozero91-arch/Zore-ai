@@ -393,6 +393,7 @@ function restoreEmployeeMotionState(walker,idx,home){
   if(Number.isFinite(v.targetX)&&Number.isFinite(v.targetZ))walker.target=new Vector3(v.targetX,home.y,v.targetZ);
   if(Number.isFinite(v.socialCooldownRemaining))walker.socialCooldownUntil=(performance.now()/1000)+Math.max(0,Math.min(v.socialCooldownRemaining,86400));
   if(Number.isFinite(v.roamDuration))walker.roamDuration=Math.max(1,Math.min(v.roamDuration,60));
+  if(typeof v.destinationZone==="string"&&["creative","studio3d","engineering","research","executive"].includes(v.destinationZone))walker.destinationZone=v.destinationZone;
   if(Number.isFinite(v.workDuration))walker.workDuration=Math.max(1,Math.min(v.workDuration,60));
   restoredMotionEmployees.add(Number(idx));motionStorageStatus="data posisi ditemukan";
  }catch(error){motionStorageStatus="gagal membaca penyimpanan";console.warn("ZORE: posisi karyawan tidak dapat dipulihkan",idx,error);}
@@ -407,7 +408,7 @@ function persistEmployeeMotionState(now){
   for(const [idx,w] of byIdx){
    if(idx<0||idx>11||!w.node?.position)continue;
    const p=w.node.position,t=w.target;
-   all[String(idx)]={x:p.x,y:p.y,z:p.z,rotationY:w.node.rotation.y,behaviorMode:w.behaviorMode,behaviorClock:w.behaviorClock,routeIndex:w.routeIndex,targetX:t?.x,targetZ:t?.z,roamDuration:w.roamDuration,workDuration:w.workDuration,socialCooldownRemaining:Math.max(0,(w.socialCooldownUntil||0)-now)};
+   all[String(idx)]={x:p.x,y:p.y,z:p.z,rotationY:w.node.rotation.y,behaviorMode:w.behaviorMode,behaviorClock:w.behaviorClock,routeIndex:w.routeIndex,targetX:t?.x,targetZ:t?.z,destinationZone:w.destinationZone,roamDuration:w.roamDuration,workDuration:w.workDuration,socialCooldownRemaining:Math.max(0,(w.socialCooldownUntil||0)-now)};
   }
   localStorage.setItem(EMPLOYEE_MOTION_STORAGE_KEY,JSON.stringify(all));
   persistedMotionCount=Object.keys(all).length;motionStorageStatus="penyimpanan berhasil";
@@ -616,6 +617,10 @@ function updateImportedCharacterMovement(now){
   return new Vector3(point.x,walker.node.position.y,point.z);
  };
  const advance=(walker,idx,behavior,home)=>{
+  if(walker.behaviorMode==="travel"&&!Array.isArray(walker.campusRoute)){
+   walker.campusRoute=buildCampusTravelRoute(walker,walker.destinationZone||zoneForIntent(walker,behavior));
+   walker.campusRouteIndex=0;walker.target=(walker.campusRoute[0]||campusTravelNodes.executive.target).clone();
+  }
   walker.behaviorClock=(walker.behaviorClock||0)+dt;
   if(!Number.isInteger(walker.routeIndex))walker.routeIndex=Math.abs(Number(idx)||0)%(walker.route?.length||1);
   if(!walker.behaviorMode||walker.behaviorMode==="focus"||walker.behaviorMode==="waiting")walker.behaviorMode="roam";
