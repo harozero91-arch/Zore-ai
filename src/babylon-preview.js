@@ -491,7 +491,7 @@ function updateImportedCharacterMovement(now){
  const randomFor=(idx,base,spread)=>base+((idx*37+Math.floor(now*2)*17)%100)/100*spread;
  const allWalkers=generatedWalkers.concat(importedWalkers);
  const findSocialPartner=(walker,idx)=>{
-  const candidates=allWalkers.filter(other=>other!==walker&&other.node?.isEnabled()!==false&&Number.isInteger(other.idx)&&Number(other.idx)!==Number(idx));
+  const candidates=allWalkers.filter(other=>other!==walker&&other.node?.isEnabled()!==false&&Number.isInteger(other.idx)&&Number(other.idx)!==Number(idx)&&!["social","respond"].includes(other.behaviorMode)&&!(other.socialReservedUntil>now));
   if(!candidates.length)return null;
   const preferred=candidates.filter(other=>{const peer=employeeBehaviorFor(other.idx);return behavior.collaborating||peer.collaborating||peer.waiting;});
   const pool=preferred.length?preferred:candidates;
@@ -502,24 +502,27 @@ function updateImportedCharacterMovement(now){
   walker.behaviorClock=(walker.behaviorClock||0)+dt;
   if(!walker.behaviorMode||walker.behaviorMode==="focus"||walker.behaviorMode==="waiting")walker.behaviorMode="roam";
   // Convert a collaboration intention in the live employee mind into an actual colleague visit.
-  if(behavior.collaborating&&walker.behaviorMode!=="social"&&now>=(walker.socialCooldownUntil||0)&&!behavior.waiting){
+  if(behavior.collaborating&&!["social","respond"].includes(walker.behaviorMode)&&now>=(walker.socialCooldownUntil||0)&&!behavior.waiting){
    const partner=findSocialPartner(walker,idx);
    if(partner){
     walker.socialPartnerIdx=partner.idx;walker.socialModeStarted=now;walker.socialArrivedAt=0;walker.behaviorMode="social";walker.behaviorClock=0;
+    walker.socialReservedUntil=now+35;partner.socialPartnerIdx=idx;partner.socialModeStarted=now;partner.socialArrivedAt=0;partner.behaviorMode="respond";partner.behaviorClock=0;partner.socialReservedUntil=now+35;
     const toward=partner.node.position.subtract(walker.node.position);toward.y=0;const distance=Math.max(.001,toward.length());
     walker.target=partner.node.position.subtract(toward.scale(1.35/distance));walker.target.y=home.y;
+    const reply=walker.node.position.subtract(partner.node.position);reply.y=0;const replyDistance=Math.max(.001,reply.length());
+    partner.target=walker.node.position.subtract(reply.scale(1.35/replyDistance));partner.target.y=partner.home?.y??partner.origin?.y??home.y;
    }
   }
-  if(walker.behaviorMode==="social"){
+  if(["social","respond"].includes(walker.behaviorMode)){
    const partner=allWalkers.find(other=>other!==walker&&Number(other.idx)===Number(walker.socialPartnerIdx));
-   if(!partner||now-(walker.socialModeStarted||now)>24){
-    walker.behaviorMode="return";walker.behaviorClock=0;walker.target=home.clone();walker.socialCooldownUntil=now+900;walker.socialPartnerIdx=null;
+   if(!partner||now-(walker.socialModeStarted||now)>35){
+    walker.behaviorMode="return";walker.behaviorClock=0;walker.target=home.clone();walker.socialCooldownUntil=now+900;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;
    }else{
     const delta=partner.node.position.subtract(walker.node.position);delta.y=0;
-    if(delta.length()<1.55){
+    if(delta.length()<1.7){
      walker.node.rotation.y=Math.atan2(delta.x,delta.z);
      if(!walker.socialArrivedAt)walker.socialArrivedAt=now;
-     if(now-walker.socialArrivedAt>10){walker.behaviorMode="return";walker.behaviorClock=0;walker.target=home.clone();walker.socialCooldownUntil=now+900;walker.socialPartnerIdx=null;walker.socialArrivedAt=0;}
+     if(now-walker.socialArrivedAt>12){walker.behaviorMode="return";walker.behaviorClock=0;walker.target=home.clone();walker.socialCooldownUntil=now+900;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;walker.socialArrivedAt=0;}
     }
    }
   }
@@ -542,7 +545,7 @@ function updateImportedCharacterMovement(now){
    walker.routeIndex=(walker.routeIndex+1)%walker.route.length;
    walker.target=walker.route[walker.routeIndex];
   }
-  const moving=walker.behaviorMode==="roam"||walker.behaviorMode==="return"||walker.behaviorMode==="social";
+  const moving=walker.behaviorMode==="roam"||walker.behaviorMode==="return"||walker.behaviorMode==="social"||walker.behaviorMode==="respond";
   if(moving){
    const delta=walker.target.subtract(walker.node.position);delta.y=0;
    const distance=delta.length();
