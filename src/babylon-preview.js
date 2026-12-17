@@ -372,7 +372,7 @@ function restoreEmployeeMotionState(walker,idx,home){
 }
 function persistEmployeeMotionState(now){
  if(now-lastEmployeeMotionSave<2)return;lastEmployeeMotionSave=now;
- try{const all={};for(const w of generatedWalkers.concat(importedWalkers)){const idx=Number.isInteger(w.idx)?w.idx:generatedWalkers.indexOf(w);if(idx<0||idx>11)continue;const p=w.node.position,t=w.target;all[String(idx)]={x:p.x,y:p.y,z:p.z,rotationY:w.node.rotation.y,behaviorMode:w.behaviorMode,behaviorClock:w.behaviorClock,routeIndex:w.routeIndex,targetX:t?.x,targetZ:t?.z,roamDuration:w.roamDuration,workDuration:w.workDuration};}localStorage.setItem(EMPLOYEE_MOTION_STORAGE_KEY,JSON.stringify(all));}catch(error){console.warn("ZORE: gagal menyimpan posisi karyawan",error);}
+ try{const all={};for(const w of generatedWalkers.concat(importedWalkers)){const idx=Number.isInteger(w.idx)?w.idx:generatedWalkers.indexOf(w);if(idx<0||idx>11)continue;const p=w.node.position,t=w.target;all[String(idx)]={x:p.x,y:p.y,z:p.z,rotationY:w.node.rotation.y,behaviorMode:w.behaviorMode,behaviorClock:w.behaviorClock,routeIndex:w.routeIndex,targetX:t?.x,targetZ:t?.z,roamDuration:w.roamDuration,workDuration:w.workDuration,socialCooldownUntil:w.socialCooldownUntil,socialPartnerIdx:w.socialPartnerIdx};}localStorage.setItem(EMPLOYEE_MOTION_STORAGE_KEY,JSON.stringify(all));}catch(error){console.warn("ZORE: gagal menyimpan posisi karyawan",error);}
 }
 const characterNodePattern=/(employee|karyawan|character|char|staff|agent|worker|person|npc)[_\s-]*\d{1,2}$/i;
 function setupImportedCharacterMovement(result,boundsMin,boundsMax){
@@ -489,9 +489,40 @@ function applyWorkstationIntegration(result){
 function updateImportedCharacterMovement(now){
  const dt=Math.min(.05,Math.max(0,now-lastMovementTick));lastMovementTick=now;
  const randomFor=(idx,base,spread)=>base+((idx*37+Math.floor(now*2)*17)%100)/100*spread;
+ const allWalkers=generatedWalkers.concat(importedWalkers);
+ const findSocialPartner=(walker,idx)=>{
+  const candidates=allWalkers.filter(other=>other!==walker&&other.node?.isEnabled()!==false&&Number.isInteger(other.idx)&&Number(other.idx)!==Number(idx));
+  if(!candidates.length)return null;
+  const preferred=candidates.filter(other=>{const peer=employeeBehaviorFor(other.idx);return behavior.collaborating||peer.collaborating||peer.waiting;});
+  const pool=preferred.length?preferred:candidates;
+  pool.sort((a,b)=>Vector3.DistanceSquared(a.node.position,walker.node.position)-Vector3.DistanceSquared(b.node.position,walker.node.position));
+  return pool[0]||null;
+ };
  const advance=(walker,idx,behavior,home)=>{
   walker.behaviorClock=(walker.behaviorClock||0)+dt;
   if(!walker.behaviorMode||walker.behaviorMode==="focus"||walker.behaviorMode==="waiting")walker.behaviorMode="roam";
+  // Convert a collaboration intention in the live employee mind into an actual colleague visit.
+  if(behavior.collaborating&&walker.behaviorMode!=="social"&&now>=(walker.socialCooldownUntil||0)&&!behavior.waiting){
+   const partner=findSocialPartner(walker,idx);
+   if(partner){
+    walker.socialPartnerIdx=partner.idx;walker.socialModeStarted=now;walker.socialArrivedAt=0;walker.behaviorMode="social";walker.behaviorClock=0;
+    const toward=partner.node.position.subtract(walker.node.position);toward.y=0;const distance=Math.max(.001,toward.length());
+    walker.target=partner.node.position.subtract(toward.scale(1.35/distance));walker.target.y=home.y;
+   }
+  }
+  if(walker.behaviorMode==="social"){
+   const partner=allWalkers.find(other=>other!==walker&&Number(other.idx)===Number(walker.socialPartnerIdx));
+   if(!partner||now-(walker.socialModeStarted||now)>24){
+    walker.behaviorMode="return";walker.behaviorClock=0;walker.target=home.clone();walker.socialCooldownUntil=now+900;walker.socialPartnerIdx=null;
+   }else{
+    const delta=partner.node.position.subtract(walker.node.position);delta.y=0;
+    if(delta.length()<1.55){
+     walker.node.rotation.y=Math.atan2(delta.x,delta.z);
+     if(!walker.socialArrivedAt)walker.socialArrivedAt=now;
+     if(now-walker.socialArrivedAt>10){walker.behaviorMode="return";walker.behaviorClock=0;walker.target=home.clone();walker.socialCooldownUntil=now+900;walker.socialPartnerIdx=null;walker.socialArrivedAt=0;}
+    }
+   }
+  }
   if(walker.behaviorMode==="roam"){
    if(!walker.roamDuration)walker.roamDuration=randomFor(idx,9,13);
    if(walker.behaviorClock>=walker.roamDuration){
@@ -511,7 +542,7 @@ function updateImportedCharacterMovement(now){
    walker.routeIndex=(walker.routeIndex+1)%walker.route.length;
    walker.target=walker.route[walker.routeIndex];
   }
-  const moving=walker.behaviorMode==="roam"||walker.behaviorMode==="return";
+  const moving=walker.behaviorMode==="roam"||walker.behaviorMode==="return"||walker.behaviorMode==="social";
   if(moving){
    const delta=walker.target.subtract(walker.node.position);delta.y=0;
    const distance=delta.length();
