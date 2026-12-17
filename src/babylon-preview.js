@@ -860,9 +860,50 @@ applyQuality("auto");
 document.getElementById("reset").addEventListener("click",()=>{camera.alpha=-Math.PI/4;camera.beta=1.02;camera.radius=38;camera.target.set(0,2,0);});
 document.getElementById("zoomIn").addEventListener("click",()=>{camera.radius=Math.max(camera.lowerRadiusLimit,camera.radius-4);});
 document.getElementById("zoomOut").addEventListener("click",()=>{camera.radius=Math.min(camera.upperRadiusLimit,camera.radius+4);});
-const resizeObserver=new ResizeObserver(()=>engine.resize());resizeObserver.observe(viewport);
-document.addEventListener("visibilitychange",()=>{if(document.hidden){engine.stopRenderLoop();}else if(!disposed)engine.runRenderLoop(render);});
-function render(){if(disposed||document.hidden)return;const bubbleNow=performance.now();for(const entry of officeSpeechBubbles.values()){if(entry.until&&bubbleNow>entry.until){entry.plane.setEnabled(false);entry.until=0;}}updateImportedCharacterMovement(performance.now()/1000);scene.render();frames++;const now=performance.now();if(now-lastFrame>=1000){fps=Math.round(frames*1000/(now-lastFrame));frames=0;lastFrame=now;stats.textContent=fps+" FPS · "+(mobile?"Android/mobile":"desktop")+" · "+quality+" · "+engine.getRenderWidth()+"×"+engine.getRenderHeight()+" · posisi pulih "+restoredMotionEmployees.size+"/12 · tersimpan "+persistedMotionCount+"/12";}}
+const resizeObserver=new ResizeObserver(()=>engine.resize());
+resizeObserver.observe(viewport);
+// Explicit first resize avoids a zero/stale drawing buffer on mobile browsers after layout settles.
+engine.resize();
+document.addEventListener("visibilitychange",()=>{if(document.hidden){engine.stopRenderLoop();}else if(!disposed){engine.resize();engine.runRenderLoop(render);}});
+let lastMovementErrorMessage="",lastMovementErrorLog=0,renderErrorCount=0;
+window.__zoreOfficeDiagnostics=window.__zoreOfficeDiagnostics||{};
+function render(){
+ if(disposed||document.hidden)return;
+ const bubbleNow=performance.now();
+ for(const entry of officeSpeechBubbles.values()){
+  if(entry.until&&bubbleNow>entry.until){entry.plane.setEnabled(false);entry.until=0;}
+ }
+ // Render the 3D scene before optional AI movement logic. A bad employee behavior
+ // must never prevent the building, lighting, camera, and furniture from being drawn.
+ try{
+  scene.render();
+  frames++;
+ }catch(error){
+  renderErrorCount++;
+  window.__zoreOfficeDiagnostics.renderError={message:String(error?.message||error),at:new Date().toISOString(),count:renderErrorCount};
+  if(stats)stats.textContent="Render 3D gagal: "+String(error?.message||error);
+  if(renderErrorCount===1||renderErrorCount%30===0)console.error("ZORE Babylon scene render failed",error);
+  return;
+ }
+ try{
+  updateImportedCharacterMovement(performance.now()/1000);
+  lastMovementErrorMessage="";
+ }catch(error){
+  const message=String(error?.message||error);
+  window.__zoreOfficeDiagnostics.movementError={message,at:new Date().toISOString()};
+  if(message!==lastMovementErrorMessage||performance.now()-lastMovementErrorLog>5000){
+   console.error("ZORE employee movement update failed; 3D rendering continues",error);
+   lastMovementErrorMessage=message;lastMovementErrorLog=performance.now();
+  }
+ }
+ const now=performance.now();
+ if(now-lastFrame>=1000){
+  fps=Math.round(frames*1000/(now-lastFrame));frames=0;lastFrame=now;
+  const movementWarning=lastMovementErrorMessage?" · gerak AI tertunda": "";
+  stats.textContent=fps+" FPS · "+(mobile?"Android/mobile":"desktop")+" · "+quality+" · "+engine.getRenderWidth()+"×"+engine.getRenderHeight()+" · posisi pulih "+restoredMotionEmployees.size+"/12 · tersimpan "+persistedMotionCount+"/12"+movementWarning;
+  window.__zoreOfficeDiagnostics={...window.__zoreOfficeDiagnostics,fps,renderWidth:engine.getRenderWidth(),renderHeight:engine.getRenderHeight(),movementError:lastMovementErrorMessage||null};
+ }
+}
 engine.runRenderLoop(render);
 
 
