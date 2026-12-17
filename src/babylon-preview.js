@@ -464,7 +464,7 @@ box("meeting divider",.18,2.4,9,-10,1.2,1,wood);box("divider cap",.28,.12,9,-10,
 for(const x of [-10,0,10]){cylinder("gold column",.16,7,x,3.5,-8,gold,16);cylinder("column base",.42,.16,x,.12,-8,wood,20);}
 for(const x of [-8,0,8]){const fixture=box("ceiling light",3,.08,.55,x,7.5,-2,gold);const diffuser=box("light diffuser",2.7,.04,.42,x,7.43,-2,floorLine);diffuser.material.emissiveColor=new Color3(.24,.29,.34);fixture.material.emissiveColor=new Color3(.12,.09,.04);}
 const generatedOfficeMeshes=new Set(scene.meshes);
-const officeSeatAnchors=scene.meshes.filter(mesh=>/^(workstation chair seat|meeting chair seat|cafe stool seat|.* lounge chair)$/i.test(mesh.name)).map((mesh,index)=>{const p=mesh.getAbsolutePosition();return {id:"office-seat-"+index,x:p.x,z:p.z,face:Math.PI,zone:null,mesh,reservedBy:null};});
+const officeSeatAnchors=scene.meshes.filter(mesh=>/^(workstation chair seat|meeting chair seat|cafe stool seat|.* lounge chair)$/i.test(mesh.name)&&mesh.isEnabled()&&mesh.isVisible&&mesh.visibility>.9).map((mesh,index)=>{const p=mesh.getAbsolutePosition();return {id:"office-seat-"+index,x:p.x,z:p.z,seatY:p.y,face:Math.PI,zone:null,mesh,reservedBy:null};}).filter(seat=>Number.isFinite(seat.x)&&Number.isFinite(seat.z)&&seat.seatY>.45);
 function releaseOfficeSeat(walker){const seat=walker?.seatAnchor;if(seat&&seat.reservedBy===walker.idx)seat.reservedBy=null;if(walker)walker.seatAnchor=null;}
 function reserveOfficeSeat(walker){releaseOfficeSeat(walker);const here=walker.node.position,zone=walker.destinationZone||nearestCampusZone(here);const candidates=officeSeatAnchors.filter(seat=>!seat.reservedBy);candidates.sort((a,b)=>{const az=a.zone||(a.zone=nearestCampusZone(new Vector3(a.x,0,a.z))),bz=b.zone||(b.zone=nearestCampusZone(new Vector3(b.x,0,b.z)));return (az===zone?0:1)-(bz===zone?0:1)||Math.hypot(a.x-here.x,a.z-here.z)-Math.hypot(b.x-here.x,b.z-here.z);});const seat=candidates[0];if(!seat)return null;seat.reservedBy=walker.idx;walker.seatAnchor=seat;return seat;}
 let importedOfficeRoot=null;
@@ -482,7 +482,7 @@ function restoreEmployeeMotionState(walker,idx,home){
   // Save and restore in the same local coordinate space used by advance() and route waypoints.
   walker.node.position.set(v.x,Number.isFinite(v.y)?v.y:home.y,v.z);
   if(Number.isFinite(v.rotationY))walker.node.rotation.y=v.rotationY;
-  if(["roam","return","work","travel","social","respond"].includes(v.behaviorMode))walker.behaviorMode=v.behaviorMode==="return"?"travel":v.behaviorMode;
+  if(["roam","return","work","travel","social","respond"].includes(v.behaviorMode))walker.behaviorMode=v.behaviorMode==="return"?"travel":(v.behaviorMode==="work"?"roam":v.behaviorMode);releaseOfficeSeat(walker);
   if(Number.isFinite(v.behaviorClock))walker.behaviorClock=Math.max(0,Math.min(v.behaviorClock,120));
   if(Number.isFinite(v.routeIndex)&&walker.route?.length)walker.routeIndex=((v.routeIndex%walker.route.length)+walker.route.length)%walker.route.length;
   else if(Number.isFinite(v.officeRouteIndex)&&walker.route?.length)walker.routeIndex=((v.officeRouteIndex%walker.route.length)+walker.route.length)%walker.route.length;
@@ -586,10 +586,10 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
   walker.clips=scoped;
   const walkSource=importedAnimationGroups.find(g=>/walk|locomotion|move/i.test(g.name||""))||null;
   const workSource=importedAnimationGroups.find(g=>/sit|sitting|typing|working|computer|desk/i.test(g.name||""))||null;
-  const idleSources=importedAnimationGroups.filter(g=>/idle|stand|rest/i.test(g.name||""));
-  walker.walkClip=scoped.find(item=>/walk|locomotion|move/i.test(item.source.name||""))?.clip||walkSource;
-  walker.workClip=scoped.find(item=>/sit|sitting|typing|working|computer|desk/i.test(item.source.name||""))?.clip||workSource;
-  walker.idleClips=scoped.filter(item=>/idle|stand|rest/i.test(item.source.name||"")).map(item=>item.clip);
+  const idleSources=importedAnimationGroups.filter(g=>/idle|stand|breath/i.test(g.name||"")&&!/sit|rest|sleep|kneel|crouch/i.test(g.name||""));
+  walker.walkClip=scoped.find(item=>/walk|locomotion|move/i.test(item.source.name||""))?.clip||null;
+  walker.workClip=scoped.find(item=>/sit|sitting|typing|working|computer|desk/i.test(item.source.name||""))?.clip||null;
+  walker.idleClips=scoped.filter(item=>/idle|stand|breath/i.test(item.source.name||"")&&!/sit|rest|sleep|kneel|crouch/i.test(item.source.name||"")).map(item=>item.clip);
   if(!walker.idleClips.length)walker.idleClips=idleSources;
   // Never start a sitting/typing clip at an arbitrary campus position. Employees
   // spawn standing; work animation is enabled only after reaching a real workstation.
@@ -832,7 +832,7 @@ function updateImportedCharacterMovement(now){
   const walker=generatedWalkers[wi],behavior=employeeBehaviorFor(wi),home=walker.home;
   const seated=advance(walker,wi,behavior,home);
   if(seated){
-   walker.node.position.y=-.52;
+   walker.node.position.y=0;
    if(walker.legs?.length>=2){walker.legs[0].rotation.x=-1.02;walker.legs[1].rotation.x=-1.02;}
    if(walker.knees?.length>=2){walker.knees[0].rotation.x=1.18;walker.knees[1].rotation.x=1.18;}
    if(walker.arms?.length>=2){const pulse=Math.sin(now*1.7+walker.phase)*.035;walker.arms[0].rotation.x=-1.05+pulse;walker.arms[1].rotation.x=-1.12-pulse;}
