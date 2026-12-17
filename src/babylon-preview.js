@@ -513,8 +513,10 @@ function updateImportedCharacterMovement(now){
  const findSocialPartner=(walker,idx)=>{
   const candidates=allWalkers.filter(other=>other!==walker&&other.node?.isEnabled()!==false&&Number.isInteger(other.idx)&&Number(other.idx)!==Number(idx)&&!["social","respond"].includes(other.behaviorMode)&&!(other.socialReservedUntil>now));
   if(!candidates.length)return null;
+  const requestedName=String(behavior.initiative||"").match(/(?:diskusi|mengajak)\\s+(?:dengan\\s+)?([^.,;]+)/i)?.[1]?.trim().toLowerCase()||"";
   const preferred=candidates.filter(other=>{const peer=employeeBehaviorFor(other.idx);return behavior.collaborating||peer.collaborating||peer.waiting;});
-  const pool=preferred.length?preferred:candidates;
+  const named= requestedName ? candidates.filter(other=>String(gameEmployees.find(e=>Number(e.idx)===Number(other.idx))?.name||"").toLowerCase()===requestedName) : [];
+  const pool=named.length?named:(preferred.length?preferred:candidates);
   pool.sort((a,b)=>Vector3.DistanceSquared(a.node.position,walker.node.position)-Vector3.DistanceSquared(b.node.position,walker.node.position));
   return pool[0]||null;
  };
@@ -1198,7 +1200,18 @@ async function showNaturalChatHistory(){
   if(!latest.error&&!latest.data?.error)renderNaturalChatMessages(latest.data.messages||[]);
  }).subscribe();
 }
-let naturalChatTimer=null;
+let naturalChatTimer=null,employeeMindTimer=null;
+function startAutonomousEmployeeMind(){
+ if(employeeMindTimer)clearInterval(employeeMindTimer);
+ const runMindCycle=async()=>{
+  if(document.visibilityState!=="visible"||!gameUser)return;
+  const {data,error}=await supabase.functions.invoke("zore-ai-orchestrator",{body:{action:"autonomous_mind_tick"}});
+  if(error||data?.error){console.warn("ZORE autonomous mind cycle:",data?.message||error?.message);return;}
+  if(data?.success&&data.results?.length)console.info("ZORE employee intentions refreshed",data.results);
+ };
+ void runMindCycle();
+ employeeMindTimer=setInterval(runMindCycle,5*60*1000);
+}
 function setNaturalChatMode(enabled){
  const button=document.getElementById("aiAutoChatToggle"),status=document.getElementById("aiNaturalChatStatus");
  if(naturalChatTimer)clearInterval(naturalChatTimer);naturalChatTimer=null;
@@ -1228,6 +1241,7 @@ document.getElementById("aiAutoChatToggle")?.addEventListener("click",()=>setNat
 // Default to live employee-to-employee conversation whenever the virtual office is opened.
 // Users may explicitly disable it; that preference is preserved across visits.
 if(localStorage.getItem("zoreNaturalChatEnabled")!=="0")setNaturalChatMode(true);
+startAutonomousEmployeeMind();
 
 async function gameAssignTask(idx){
  const e=gameEmployees.find(x=>Number(x.idx)===Number(idx));if(!e)return;
