@@ -935,6 +935,16 @@ async function processTask(t: Task, workerId: string, staff: Employee[], workerS
     await updateRepairRunForTask(t,{status:'repairing'});
     const emp = staff.find(e => e.idx === t.employee_idx);
     if (!emp) throw new Error('Data karyawan tidak ditemukan');
+    // Publish the real task intent as soon as a worker claims it, so the 3D office
+    // reflects actual execution rather than waiting for the final deliverable.
+    const activeMindEmployee = !t.chain_id ? (staff.find(e => e.idx === 1) ?? emp) : emp;
+    const activeMindWrite = await db.from('office_employee_minds').update({
+      current_goal: String(t.title || 'Mengerjakan tugas aktif').slice(0, 500),
+      motivation_state: 'sedang bekerja; tugas telah diklaim oleh worker dan proses AI sedang berjalan',
+      initiative: ('Membaca brief, memeriksa konteks dan dependensi, lalu menyiapkan deliverable terverifikasi untuk tugas: ' + String(t.title || '')).slice(0, 1000),
+      updated_at: new Date().toISOString()
+    }).eq('owner_id', t.owner_id).eq('employee_idx', activeMindEmployee.idx);
+    if (activeMindWrite.error) throw new Error('Status pikiran karyawan gagal disinkronkan: ' + activeMindWrite.error.message);
     if (!t.chain_id) {
       const manager = staff.find(e => e.idx === 1) ?? emp;
       return await startPipeline(t, manager, staff, workerId);
@@ -1713,6 +1723,12 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     return { id: t.id, saved: ok === true, handed_off: ok === true, artifact, artifact_error: artifactError };
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
+    // Keep the employee's visible state honest when a real worker attempt fails.
+    await db.from('office_employee_minds').update({
+      motivation_state: ('terhambat; worker gagal menjalankan tugas: ' + message).slice(0, 500),
+      initiative: 'Menganalisis penyebab kegagalan dan menunggu proses Self-Repair atau revisi yang valid.',
+      updated_at: new Date().toISOString()
+    }).eq('owner_id', t.owner_id).eq('employee_idx', t.employee_idx);
     if(trace.length) await db.from('office_reports').insert({owner_id:t.owner_id,task_id:t.id,employee_idx:t.employee_idx,kind:'issue',body:'Provider trace Worker: '+JSON.stringify(trace.slice(-24)).slice(0,5000)});
     await updateRepairRunForTask(t,{status:'failed',blocked_reason:message.slice(0,1200),test_report:{worker_completion:'failed',error:message.slice(0,1200),provider_trace:trace.slice(-24)}});
     const { error: failTaskError } = await db.rpc('office_fail_task', { p_task: t.id, p_worker: workerId, p_error: message });
