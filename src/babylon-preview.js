@@ -791,13 +791,13 @@ const backendLayer=document.getElementById("backendLayer");
 const communicationContent=document.getElementById("communicationContent");
 const naturalChatSection=document.getElementById("naturalChatSection");
 const employeeChatElement=document.getElementById("employeeChat");
-if(communicationContent&&naturalChatSection)communicationContent.appendChild(naturalChatSection);
+// Percakapan spontan tetap tertanam di AI Workforce, bukan menu terpisah.
 if(communicationContent&&employeeChatElement)communicationContent.appendChild(employeeChatElement);
 function selectGameTab(tab,showTabs=true){
  const tabs=document.querySelector(".game-hud-tabs");if(tabs)tabs.hidden=!showTabs;
  document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("active",b.dataset.gameTab===tab));
  document.querySelectorAll(".game-hud-view").forEach(v=>v.hidden=v.id!=="gameView-"+tab);
- if(["employees","tasks","overview","workforce"].includes(tab)){refreshGameData();if(tab==="workforce")renderAIWorkforce();}
+ if(["employees","tasks","overview","workforce","performance"].includes(tab)){refreshGameData();if(tab==="workforce")renderAIWorkforce();if(tab==="performance")renderEmployeePerformance();}
 }
 function setZoreLayer(layer) {
   const destinations = [
@@ -805,6 +805,7 @@ function setZoreLayer(layer) {
     "employees",
     "tasks",
     "workforce",
+    "performance",
     "communication",
     "company"
   ];
@@ -839,6 +840,7 @@ function setZoreLayer(layer) {
       employees: "employees",
       tasks: "tasks",
       workforce: "workforce",
+      performance: "performance",
       company: "overview"
     };
 
@@ -850,6 +852,7 @@ function setZoreLayer(layer) {
         employees: "EMPLOYEE CENTER",
         tasks: "MISSION & TASK CENTER",
         workforce: "AI WORKFORCE CENTER",
+        performance: "EMPLOYEE PERFORMANCE CENTER",
         company: "COMPANY MANAGEMENT"
       }[layer];
     }
@@ -926,6 +929,23 @@ function renderGameOverview(){
  const treasury=gameLedger.filter(x=>x.entry_type==="company_treasury").reduce((n,x)=>n+Number(x.amount||0),0);
  hudOverview.innerHTML='<section class="game-welcome"><span>SIMULASI PERUSAHAAN ZORE</span><h2>Level Perusahaan '+level+'</h2><p>'+approved+' hasil kerja disetujui · '+active+' pekerjaan berjalan</p><div class="game-level-track"><i style="width:'+progress+'%"></i></div><small>'+progress+'% menuju level '+(level+1)+' · '+(5-approved%5)+' persetujuan lagi</small></section><div class="game-stat-grid"><article><b>🪙 '+earned.toLocaleString("id-ID")+'</b><small>Total koin karyawan</small></article><article><b>🏦 '+treasury.toLocaleString("id-ID")+'</b><small>Kas perusahaan</small></article><article><b>👥 '+gameEmployees.length+'</b><small>Karyawan terhubung</small></article><article><b>⚙️ '+active+'</b><small>Tugas aktif / antrean</small></article></div><section class="game-milestone"><h3>Target perusahaan berikutnya</h3><p>Selesaikan '+(5-approved%5)+' hasil kerja lagi untuk naik level. Koin tetap hanya diberikan setelah hasil nyata lolos persetujuan.</p><button class="game-primary" data-game-open-tab="tasks">Lihat tugas perusahaan →</button></section><section class="game-milestone"><h3>Aktivitas terbaru</h3>'+gameTasks.slice(0,4).map(t=>'<p class="game-recent-row"><b>'+safeText(t.title)+'</b><small>'+safeText(gameStatus[t.status]||t.status)+'</small></p>').join("")+'</section><section class="game-milestone"><h3>Struktur organisasi ZORE</h3><p>Susunan divisi dan penanggung jawab berdasarkan roster karyawan yang berhasil dimuat.</p>'+hudRoster.innerHTML+'</section>'+(failed?'<p class="game-warning">'+failed+' tugas gagal perlu diperiksa.</p>':"");
 }
+function renderEmployeePerformance(){
+ const summary=document.getElementById("employeePerformanceSummary"),list=document.getElementById("employeePerformanceList");
+ if(!summary||!list)return;
+ const approved=gameTasks.filter(t=>t.status==="approved").length;
+ const active=gameTasks.filter(t=>["queued","in_progress","revision","submitted"].includes(t.status)).length;
+ const failed=gameTasks.filter(t=>t.status==="failed").length;
+ const enabled=gameProfiles.filter(p=>p.enabled).length;
+ summary.innerHTML='<article><b>'+approved+'</b><small>Hasil disetujui</small></article><article><b>'+active+'</b><small>Tugas aktif / antrean</small></article><article><b>'+failed+'</b><small>Tugas gagal</small></article><article><b>'+enabled+'/12</b><small>Profil AI aktif</small></article>';
+ list.innerHTML=gameEmployees.map(e=>{
+  const idx=Number(e.idx),tasks=gameTasks.filter(t=>Number(t.employee_idx)===idx);
+  const done=tasks.filter(t=>t.status==="approved").length,working=tasks.filter(t=>t.status==="in_progress").length;
+  const waiting=tasks.filter(t=>["queued","submitted","revision"].includes(t.status)).length,failedCount=tasks.filter(t=>t.status==="failed").length;
+  const profile=gameProfiles.find(p=>Number(p.employee_idx)===idx),mind=gameMinds.find(m=>Number(m.employee_idx)===idx);
+  const growth=mind?.growth_notes?String(mind.growth_notes):"Belum ada catatan perkembangan tersimpan.";
+  return '<article class="ai-employee-test"><div><b>'+safeText(e.name)+'</b><small>'+safeText(e.role)+' · spesialisasi berdasarkan jabatan</small><small>Profil AI: '+(profile?.enabled?'Aktif':'Tidak aktif / belum terkonfirmasi')+' · '+done+' disetujui · '+working+' dikerjakan · '+waiting+' menunggu · '+failedCount+' gagal</small><small>Perkembangan: '+safeText(growth)+'</small></div><strong>🪙 '+employeeCoins(idx)+'</strong></article>';
+ }).join("")||"<p>Data karyawan belum tersedia.</p>";
+}
 function renderGameTasks(){
  const target=document.getElementById("gameTaskList");
  target.innerHTML=gameTasks.slice(0,60).map(t=>{
@@ -979,6 +999,7 @@ async function refreshGameData(){
  if(!selectedGameEmployee&&gameEmployees.length)selectedGameEmployee=gameEmployees.find(e=>Number(e.idx)===1)||gameEmployees[0];
  renderGameHud();
  renderAIWorkforce();
+ renderEmployeePerformance();
 }
 
 function renderAIWorkforce(){
@@ -1155,7 +1176,7 @@ document.querySelectorAll("[data-game-tab]").forEach(button=>button.addEventList
  const tab=button.dataset.gameTab;
  document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("active",b===button));
  document.querySelectorAll(".game-hud-view").forEach(v=>v.hidden=v.id!=="gameView-"+tab);
- if(tab==="employees"||tab==="tasks"||tab==="overview"||tab==="workforce"){refreshGameData();if(tab==="workforce")renderAIWorkforce();}
+ if(tab==="employees"||tab==="tasks"||tab==="overview"||tab==="workforce"||tab==="performance"){refreshGameData();if(tab==="workforce")renderAIWorkforce();if(tab==="performance")renderEmployeePerformance();}
 }));
 hud.addEventListener("click",async event=>{
  const eb=event.target.closest("[data-game-employee]"),ab=event.target.closest("[data-game-assign]"),ok=event.target.closest("[data-game-approve]"),tb=event.target.closest("[data-game-open-tab]"),cb=event.target.closest("[data-game-chat]");
