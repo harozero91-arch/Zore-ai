@@ -14,6 +14,7 @@ import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
+import { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
 import "@babylonjs/loaders/glTF";
 
 const canvas=document.getElementById("renderCanvas");
@@ -306,10 +307,11 @@ let importedWalkers=[];
 let importedWalkClip=null;
 let importedWorkClip=null;
 let importedIdleClips=[];
+let importedCharacterClips=[];
 let lastMovementTick=0;
 const characterNodePattern=/(employee|karyawan|character|char|staff|agent|worker|person|npc)[_\s-]*\d{1,2}$/i;
 function setupImportedCharacterMovement(result,boundsMin,boundsMax){
- importedWalkers=[];importedWalkClip=null;importedWorkClip=null;importedIdleClips=[];
+ importedWalkers=[];importedWalkClip=null;importedWorkClip=null;importedIdleClips=[];importedCharacterClips=[];
  const nodes=[...(result.transformNodes||[]),...(result.meshes||[])];
  // Detect character roots using names and employee metadata, including names without numeric suffixes.
  const named=nodes.filter(node=>{
@@ -353,13 +355,38 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
  }
  importedAnimationGroups=result.animationGroups||[];
  for(const group of importedAnimationGroups){try{group.stop();}catch{}}
- importedIdleClips=importedAnimationGroups.filter(g=>/idle|stand|rest/i.test(g.name||""));
- importedWalkClip=importedAnimationGroups.find(g=>/walk|locomotion|move/i.test(g.name||""))||null;
- importedWorkClip=importedAnimationGroups.find(g=>/sit|sitting|typing|working|computer|desk/i.test(g.name||""))||null;
- const initialClip=importedWorkClip||importedIdleClips[0]||null;
- if(initialClip){try{initialClip.start(true);}catch(error){console.warn("Animasi kerja gagal",initialClip.name,error);}}
+ const belongsToWalker=(target,walker)=>{
+  let current=target;
+  if(current&&typeof current.getTransformNode==="function"){try{current=current.getTransformNode()||current;}catch{}}
+  while(current){if(current===walker.node)return true;current=current.parent;}
+  return false;
+ };
+ const cloneForWalker=(source,walker)=>{
+  if(!source)return null;
+  const clip=new AnimationGroup(source.name+"-employee-"+walker.idx,scene);
+  let count=0;
+  for(const item of source.targetedAnimations||[]){
+   if(belongsToWalker(item.target,walker)){clip.addTargetedAnimation(item.animation,item.target);count++;}
+  }
+  if(!count){clip.dispose();return null;}
+  clip.speedRatio=1;
+  return clip;
+ };
+ for(const walker of importedWalkers){
+  const scoped=importedAnimationGroups.map(source=>({source,clip:cloneForWalker(source,walker)})).filter(item=>item.clip);
+  walker.clips=scoped;
+  walker.walkClip=scoped.find(item=>/walk|locomotion|move/i.test(item.source.name||"") )?.clip||null;
+  walker.workClip=scoped.find(item=>/sit|sitting|typing|working|computer|desk/i.test(item.source.name||""))?.clip||null;
+  walker.idleClips=scoped.filter(item=>/idle|stand|rest/i.test(item.source.name||"")).map(item=>item.clip);
+  const initial=walker.workClip||walker.idleClips[0]||null;
+  if(initial){try{initial.start(true);}catch(error){console.warn("Animasi karyawan gagal",walker.idx,error);}}
+  // A distinct cadence and subtle body lean reinforce each employee's role profile.
+  walker.phase=walker.idx*.83;walker.cadence=employeeMotionProfiles[walker.idx]?.cadence||5.6;
+  walker.lean=walker.idx%2===0?1:-1;
+ }
+ importedWalkClip=null;importedWorkClip=null;importedIdleClips=[];
  lastMovementTick=performance.now()/1000;
- console.info("ZORE character movement setup",{walkers:importedWalkers.length,animationGroups:importedAnimationGroups.map(g=>g.name),workClip:importedWorkClip?.name||null,walkClip:importedWalkClip?.name||null});
+ console.info("ZORE character movement setup",{walkers:importedWalkers.length,animationGroups:importedAnimationGroups.map(g=>g.name),individualClips:importedWalkers.map(w=>({idx:w.idx,walk:!!w.walkClip,work:!!w.workClip,idle:w.idleClips?.length||0}))});
 }
 function applyWorkstationIntegration(result){
  const occupied=new Set(importedWalkers.map(w=>Number(w.idx)));
@@ -419,24 +446,28 @@ function updateImportedCharacterMovement(now){
   walker.node.position.addInPlace(direction.scale(step));
   walker.node.rotation.y=Math.atan2(direction.x,direction.z);
  }
- // Animation state follows locomotion. Without a GLB walk clip, stop seated/typing
- // animations while the root moves so employees never glide in a sitting pose.
- const resting=importedWorkClip||importedIdleClips[0]||null;
- if(importedWalkClip){
-  const active=importedWalkClip.isPlaying;
-  if(moving&&!active){
-   if(importedWorkClip)importedWorkClip.stop();
-   for(const clip of importedIdleClips)clip.stop();
-   importedWalkClip.start(true);
-  }else if(!moving&&active){
-   importedWalkClip.stop();
-   if(resting&&!resting.isPlaying)resting.start(true);
-  }
- }else if(moving){
-  if(importedWorkClip?.isPlaying)importedWorkClip.stop();
-  for(const clip of importedIdleClips)if(clip.isPlaying)clip.stop();
- }else if(resting&&!resting.isPlaying){
-  resting.start(true);
+ // Each imported employee owns isolated clips; one person's walk state never animates colleagues.
+ for(const walker of importedWalkers){
+  const delta=walker.target.subtract(walker.node.position);delta.y=0;
+  const isMoving=walker.wait<=0&&delta.length()>=.12;
+  const walk=walker.walkClip||null,rest=walker.workClip||walker.idleClips?.[0]||null;
+  if(walk){
+   if(isMoving&&!walk.isPlaying){
+    if(walker.workClip)walker.workClip.stop();
+    for(const clip of walker.idleClips||[])clip.stop();
+    walk.start(true);
+   }else if(!isMoving&&walk.isPlaying){
+    walk.stop();if(rest&&!rest.isPlaying)rest.start(true);
+   }
+  }else if(isMoving){
+   if(walker.workClip?.isPlaying)walker.workClip.stop();
+   for(const clip of walker.idleClips||[])if(clip.isPlaying)clip.stop();
+  }else if(rest&&!rest.isPlaying){rest.start(true);}
+  if(isMoving){
+   walker.phase=(walker.phase||0)+dt*(walker.cadence||5.6);
+   const profile=employeeMotionProfiles[walker.idx]||employeeMotionProfiles[0];
+   walker.node.rotation.z=Math.sin(walker.phase)*(profile.stride||.35)*.035*(walker.lean||1);
+  }else{walker.node.rotation.z*=.88;}
  }
  }
 }
