@@ -411,7 +411,7 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
   const slot=idx,anchor=workstationAnchors[slot];
   // Anchor the imported character first, then build a larger route around that real studio location.
   if(anchor){
-   try{node.setAbsolutePosition(new Vector3(anchor.x,0,anchor.seatZ));node.rotation.y=anchor.face;}catch{}
+   try{node.setAbsolutePosition(new Vector3(anchor.x,0,anchor.seatZ));node.rotation.y=0;}catch{}
   }
   const origin=node.position.clone();
   const margin=Math.min(1.6,Math.max(.35,(boundsMax.x-boundsMin.x)*.035),(boundsMax.z-boundsMin.z)*.035);
@@ -510,7 +510,7 @@ function updateImportedCharacterMovement(now){
    }
   }).catch(error=>{console.warn("ZORE social conversation:",error);initiator.socialChatStarted=false;partner.socialChatStarted=false;});
  };
- const findSocialPartner=(walker,idx)=>{
+ const findSocialPartner=(walker,idx,behavior)=>{
   const candidates=allWalkers.filter(other=>other!==walker&&other.node?.isEnabled()!==false&&Number.isInteger(other.idx)&&Number(other.idx)!==Number(idx)&&!["social","respond"].includes(other.behaviorMode)&&!(other.socialReservedUntil>now));
   if(!candidates.length)return null;
   const requestedName=String(behavior.initiative||"").match(/diskusi dengan\s+([^.,;]+)/i)?.[1]?.trim().toLowerCase()||"";
@@ -539,7 +539,7 @@ function updateImportedCharacterMovement(now){
   if(!walker.behaviorMode||walker.behaviorMode==="focus"||walker.behaviorMode==="waiting")walker.behaviorMode="roam";
   // Convert a collaboration intention in the live employee mind into an actual colleague visit.
   if(behavior.collaborating&&!["social","respond"].includes(walker.behaviorMode)&&now>=(walker.socialCooldownUntil||0)&&!behavior.waiting){
-   const partner=findSocialPartner(walker,idx);
+   const partner=findSocialPartner(walker,idx,behavior);
    if(partner){
     walker.socialPartnerIdx=partner.idx;walker.socialModeStarted=now;walker.socialArrivedAt=0;walker.behaviorMode="social";walker.behaviorClock=0;
     walker.socialReservedUntil=now+35;partner.socialPartnerIdx=idx;partner.socialModeStarted=now;partner.socialArrivedAt=0;partner.behaviorMode="respond";partner.behaviorClock=0;partner.socialReservedUntil=now+35;
