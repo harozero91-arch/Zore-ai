@@ -285,6 +285,30 @@ function smoothEmployeeTurn(node,targetAngle,dt){
  const diff=Math.atan2(Math.sin(targetAngle-current),Math.cos(targetAngle-current));
  node.rotation.y=current+diff*Math.min(1,dt*(3.2+(node.metadata?.turnRate||0)));
 }
+const employeeTemperaments=[
+ {trait:"tenang dan berwibawa",pace:.82,focus:1.35,gesture:.55,social:.58},
+ {trait:"proaktif dan komunikatif",pace:1.18,focus:.88,gesture:1.25,social:1.35},
+ {trait:"analitis dan tekun",pace:.88,focus:1.32,gesture:.68,social:.72},
+ {trait:"imajinatif dan ekspresif",pace:.94,focus:1.12,gesture:1.28,social:1.05},
+ {trait:"kreatif dan detail",pace:.90,focus:1.22,gesture:1.10,social:.86},
+ {trait:"observatif dan eksploratif",pace:1.02,focus:1.08,gesture:.92,social:1.0},
+ {trait:"logis dan praktis",pace:1.06,focus:1.18,gesture:.72,social:.82},
+ {trait:"teliti dan sistematis",pace:.76,focus:1.48,gesture:.62,social:.68},
+ {trait:"penasaran dan reflektif",pace:.82,focus:1.38,gesture:.72,social:.78},
+ {trait:"artistik dan sabar",pace:.86,focus:1.34,gesture:1.18,social:.82},
+ {trait:"dinamis dan ekspresif",pace:1.22,focus:1.02,gesture:1.38,social:1.08},
+ {trait:"presisi dan berorientasi solusi",pace:1.08,focus:1.3,gesture:.72,social:.76}
+];
+function employeeBehaviorFor(idx){
+ const employee=gameEmployees.find(e=>Number(e.idx)===Number(idx));
+ const task=gameTasks.find(t=>Number(t.employee_idx)===Number(idx)&&["in_progress","revision","submitted","queued","failed"].includes(t.status));
+ const base=employeeTemperaments[idx]||employeeTemperaments[0],persona=String(employee?.persona||"").toLowerCase();
+ const analytical=/analitis|analytical|logis|rasional|data|sistematis/.test(persona);
+ const expressive=/kreatif|kreativ|imajin|ekspres|artistik|komunikatif/.test(persona);
+ const careful=/teliti|detail|presisi|sabar|quality|qa/.test(persona);
+ const status=task?.status||"available",focused=status==="in_progress"||status==="revision";
+ return {trait:base.trait,pace:base.pace*(analytical?.94:expressive?1.04:1),focus:base.focus*(careful?1.18:1),gesture:base.gesture*(expressive?1.18:1),social:base.social*(expressive?1.12:1),status,focused,taskTitle:task?.title||"",focusSeconds:Math.max(5,10*base.focus*(careful?1.22:1)),breakSeconds:Math.max(2,3.5/base.pace),waiting:status==="queued"||status==="submitted"||status==="failed"};
+}
 const generatedWalkers=[];
 function worker(x,z,shirt,turn=0){
  const slot=generatedWalkers.length,anchor=workstationAnchors[slot]||{x,z,seatZ:z+1.4,face:Math.PI},motion=employeeMotionProfiles[slot]||employeeMotionProfiles[0];
@@ -307,7 +331,7 @@ function worker(x,z,shirt,turn=0){
  }
  const route=employeeRouteOffsets(slot,1.05*motion.route,1.28*motion.route).map(([ox,oz])=>new Vector3(anchor.x+ox,0,anchor.seatZ+oz));
  const routeIndex=slot%route.length;
- generatedWalkers.push({node:root,legs,knees,arms,feet,route,routeIndex,target:route[routeIndex],working:false,wait:.45+((slot*1.17)%3.1),speed:motion.speed,cadence:motion.cadence,strideAmount:motion.stride,armAmount:motion.arm,kneeAmount:motion.knee,routeScale:motion.route,style:motion.style,phase:slot*1.37,home:new Vector3(anchor.x,0,anchor.seatZ)});
+ generatedWalkers.push({node:root,legs,knees,arms,feet,route,routeIndex,target:route[routeIndex],working:false,wait:.45+((slot*1.17)%3.1),speed:motion.speed,cadence:motion.cadence,strideAmount:motion.stride,armAmount:motion.arm,kneeAmount:motion.knee,routeScale:motion.route,style:motion.style,phase:slot*1.37,home:new Vector3(anchor.x,0,anchor.seatZ),behaviorMode:"roam",behaviorClock:((slot*1.73)%7),turnRate:(slot%4)*.28});
  return root;
 }
 for(let i=0;i<12;i++){const a=workstationAnchors[i];worker(a.x,a.z,i%2?suit:green,Math.PI);}
@@ -372,7 +396,7 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
    try{node.setAbsolutePosition(new Vector3(anchor.x,0,anchor.seatZ));node.rotation.y=anchor.face;}catch{}
   }
   const routeIndex=(idx*2)%route.length;
-  importedWalkers.push({node,origin,target:route[routeIndex],route,routeIndex,speed:(employeeMotionProfiles[idx]?.speed||.68)*(.68+(idx%4)*.085),wait:.55+((idx*1.31)%3.6),idx,style:employeeMotionProfiles[idx]?.style||"general",working:false,turnRate:(idx%4)*.35});
+  importedWalkers.push({node,origin,target:route[routeIndex],route,routeIndex,speed:(employeeMotionProfiles[idx]?.speed||.68)*(.68+(idx%4)*.085),wait:.55+((idx*1.31)%3.6),idx,style:employeeMotionProfiles[idx]?.style||"general",working:false,turnRate:(idx%4)*.35,behaviorMode:"roam",behaviorClock:((idx*1.91)%8)});
  }
  importedAnimationGroups=result.animationGroups||[];
  for(const group of importedAnimationGroups){try{group.stop();}catch{}}
@@ -442,7 +466,19 @@ function applyWorkstationIntegration(result){
 }
 function updateImportedCharacterMovement(now){
  const dt=Math.min(.05,Math.max(0,now-lastMovementTick));lastMovementTick=now;
- for(const walker of generatedWalkers){
+ for(let wi=0;wi<generatedWalkers.length;wi++){
+  const walker=generatedWalkers[wi],behavior=employeeBehaviorFor(wi);
+  walker.behaviorClock=(walker.behaviorClock||0)+dt;
+  if(behavior.focused&&!behavior.waiting&&walker.behaviorMode!=="focus"&&walker.behaviorClock>=behavior.breakSeconds){walker.behaviorMode="focus";walker.behaviorClock=0;walker.wait=behavior.focusSeconds;}
+  if(behavior.focused&&!behavior.waiting&&walker.behaviorMode==="focus"){
+   walker.wait=Math.max(0,walker.wait-dt);
+   const pulse=Math.sin(now*2.1+walker.phase);
+   if(walker.arms?.length>=2){walker.arms[0].rotation.x=-.42+pulse*.10*behavior.gesture;walker.arms[1].rotation.x=-.48-pulse*.08*behavior.gesture;}
+   if(walker.wait<=0){walker.behaviorMode="roam";walker.behaviorClock=0;walker.routeIndex=(walker.routeIndex+1)%walker.route.length;walker.target=walker.route[walker.routeIndex];}
+   continue;
+  }
+  if(behavior.waiting){walker.behaviorMode="waiting";walker.wait=Math.max(walker.wait||0,1.1);const sway=Math.sin(now*.8+walker.phase)*.035*behavior.social;if(walker.arms?.length>=2){walker.arms[0].rotation.x=sway;walker.arms[1].rotation.x=-sway;}walker.wait=Math.max(0,walker.wait-dt);continue;}
+  if(walker.behaviorMode==="waiting"){walker.behaviorMode="roam";walker.behaviorClock=0;}
   if(walker.wait>0){walker.wait=Math.max(0,walker.wait-dt);continue;}
   const delta=walker.target.subtract(walker.node.position);delta.y=0;const distance=delta.length();
   if(distance<.12){walker.routeIndex=(walker.routeIndex+1)%walker.route.length;walker.target=walker.route[walker.routeIndex];walker.wait=(walker.style==="executive"?4.8:walker.style==="qa-inspector"||walker.style==="researcher"?4.2:2.4)+(walker.routeIndex%2)*.9;continue;}
@@ -457,6 +493,12 @@ function updateImportedCharacterMovement(now){
  if(!importedWalkers.length)return;
  let moving=false;
  for(const walker of importedWalkers){
+  const behavior=employeeBehaviorFor(walker.idx);
+  walker.behaviorClock=(walker.behaviorClock||0)+dt;
+  if(behavior.waiting){walker.behaviorMode="waiting";walker.wait=Math.max(walker.wait||0,1.1);continue;}
+  if(behavior.focused&&walker.behaviorMode!=="focus"&&walker.behaviorClock>=behavior.breakSeconds){walker.behaviorMode="focus";walker.behaviorClock=0;walker.wait=behavior.focusSeconds;}
+  if(behavior.focused&&walker.behaviorMode==="focus"){walker.wait=Math.max(0,walker.wait-dt);if(walker.wait<=0){walker.behaviorMode="roam";walker.behaviorClock=0;walker.routeIndex=(walker.routeIndex+1)%walker.route.length;walker.target=walker.route[walker.routeIndex];}continue;}
+  if(walker.behaviorMode==="waiting"){walker.behaviorMode="roam";walker.behaviorClock=0;}
   if(walker.working)continue;
   if(walker.wait>0){walker.wait=Math.max(0,walker.wait-dt);continue;}
   const delta=walker.target.subtract(walker.node.position);delta.y=0;
@@ -478,6 +520,8 @@ function updateImportedCharacterMovement(now){
   const delta=walker.target.subtract(walker.node.position);delta.y=0;
   const isMoving=walker.wait<=0&&delta.length()>=.12;
   const walk=walker.walkClip||null,rest=walker.workClip||walker.idleClips?.[0]||null;
+  const behavior=employeeBehaviorFor(walker.idx);
+  if(walk)walk.speedRatio=Math.max(.72,Math.min(1.32,(employeeMotionProfiles[walker.idx]?.cadence||5.8)/5.8*behavior.pace));
   if(walk){
    if(isMoving&&!walk.isPlaying){
     if(walker.workClip)walker.workClip.stop();
@@ -881,6 +925,7 @@ async function refreshGameData(){
  ]);
  const err=er.error||tr.error||lr.error||pr.error||mr.error;if(err){hudRoster.innerHTML="<p>Gagal memuat data: "+safeText(err.message)+"</p>";return;}
  gameEmployees=er.data||[];gameTasks=tr.data||[];gameLedger=lr.data||[];gameProfiles=pr.data||[];gameMinds=mr.data||[];
+ console.info("ZORE personality behavior profiles",gameEmployees.map(e=>({idx:e.idx,name:e.name,persona:!!e.persona,behavior:employeeBehaviorFor(e.idx).trait,status:employeeBehaviorFor(e.idx).status})));
  if(!selectedGameEmployee&&gameEmployees.length)selectedGameEmployee=gameEmployees.find(e=>Number(e.idx)===1)||gameEmployees[0];
  renderGameHud();
  renderAIWorkforce();
