@@ -404,10 +404,25 @@ function updateImportedCharacterMovement(now){
   walker.node.position.addInPlace(direction.scale(step));
   walker.node.rotation.y=Math.atan2(direction.x,direction.z);
  }
+ // Animation state follows locomotion. Without a GLB walk clip, stop seated/typing
+ // animations while the root moves so employees never glide in a sitting pose.
+ const resting=importedWorkClip||importedIdleClips[0]||null;
  if(importedWalkClip){
   const active=importedWalkClip.isPlaying;
-  if(moving&&!active){if(importedWorkClip)importedWorkClip.stop();for(const clip of importedIdleClips)clip.stop();importedWalkClip.start(true);}
-  else if(!moving&&active){importedWalkClip.stop();const resting=importedWorkClip||importedIdleClips[0];if(resting&&!resting.isPlaying)resting.start(true);}
+  if(moving&&!active){
+   if(importedWorkClip)importedWorkClip.stop();
+   for(const clip of importedIdleClips)clip.stop();
+   importedWalkClip.start(true);
+  }else if(!moving&&active){
+   importedWalkClip.stop();
+   if(resting&&!resting.isPlaying)resting.start(true);
+  }
+ }else if(moving){
+  if(importedWorkClip?.isPlaying)importedWorkClip.stop();
+  for(const clip of importedIdleClips)if(clip.isPlaying)clip.stop();
+ }else if(resting&&!resting.isPlaying){
+  resting.start(true);
+ }
  }
 }
 
