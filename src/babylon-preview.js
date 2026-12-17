@@ -1177,7 +1177,7 @@ function renderAIWorkforce(){
  const list=document.getElementById("aiEmployeeTests");
  const initiator=document.getElementById("aiDiscussionInitiator");
  const participants=document.getElementById("aiDiscussionParticipants");
- const chatSpeaker=document.getElementById("aiChatSpeaker"),chatRecipient=document.getElementById("aiChatRecipient");
+ const chatSpeaker=document.getElementById("aiChatSpeaker"),chatRecipient=document.getElementById("aiChatRecipient"),chatGroup=document.getElementById("aiChatGroupParticipants");
  if(!statusEl||!stats||!list)return;
  const enabledProfiles=gameProfiles.filter(p=>p.enabled).length;
  statusEl.textContent=gameEmployees.length+" identitas · "+enabledProfiles+" profil AI aktif · "+gameMinds.length+" memori identitas tersedia.";
