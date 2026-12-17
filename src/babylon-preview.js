@@ -555,7 +555,7 @@ function updateImportedCharacterMovement(now){
      partner.node.rotation.y=Math.atan2(-delta.x,-delta.z);
      if(!walker.socialArrivedAt)walker.socialArrivedAt=now;
      if(!walker.socialChatStarted&&!partner.socialChatStarted)triggerSynchronizedConversation(walker,partner);
-     if(now-walker.socialArrivedAt>12){walker.behaviorMode="return";walker.behaviorClock=0;walker.target=home.clone();walker.socialCooldownUntil=now+900;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;walker.socialArrivedAt=0;}
+     if(now-walker.socialArrivedAt>18){walker.behaviorMode="return";walker.behaviorClock=0;walker.target=home.clone();walker.socialCooldownUntil=now+900;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;walker.socialArrivedAt=0;}
     }
    }
   }
@@ -676,10 +676,13 @@ function showEmployeeSpeechBubble(idx,message){
  entry.plane.setEnabled(true);entry.until=performance.now()+6500;
 }
 function showConversationSpeechBubbles(messages,fallbackIndices=[]){
+ // Display each actual Gemini turn in sequence so the office reads as a live exchange,
+ // rather than showing both speakers' lines simultaneously.
  (messages||[]).forEach((message,index)=>{
   const raw=message.employee_idx;
   const idx=raw!==undefined&&raw!==null?Number(raw):Number(fallbackIndices[index%Math.max(1,fallbackIndices.length)]);
-  if(Number.isInteger(idx)&&idx>=0&&idx<12&&message.content)showEmployeeSpeechBubble(idx,message.content);
+  if(!Number.isInteger(idx)||idx<0||idx>=12||!message.content)return;
+  setTimeout(()=>showEmployeeSpeechBubble(idx,message.content),index*3600);
  });
 }
 function startOfficeCommunicationRealtime(){
