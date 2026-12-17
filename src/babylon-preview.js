@@ -473,82 +473,93 @@ function applyWorkstationIntegration(result){
 }
 function updateImportedCharacterMovement(now){
  const dt=Math.min(.05,Math.max(0,now-lastMovementTick));lastMovementTick=now;
- for(let wi=0;wi<generatedWalkers.length;wi++){
-  const walker=generatedWalkers[wi],behavior=employeeBehaviorFor(wi);
+ const randomFor=(idx,base,spread)=>base+((idx*37+Math.floor(now*2)*17)%100)/100*spread;
+ const advance=(walker,idx,behavior,home)=>{
   walker.behaviorClock=(walker.behaviorClock||0)+dt;
-  if(behavior.focused&&!behavior.waiting&&walker.behaviorMode!=="focus"&&walker.behaviorClock>=behavior.breakSeconds){walker.behaviorMode="focus";walker.behaviorClock=0;walker.wait=behavior.focusSeconds;}
-  if(behavior.focused&&!behavior.waiting&&walker.behaviorMode==="focus"){
-   walker.wait=Math.max(0,walker.wait-dt);
-   const pulse=Math.sin(now*2.1+walker.phase);
-   if(walker.arms?.length>=2){walker.arms[0].rotation.x=-.42+pulse*.10*behavior.gesture;walker.arms[1].rotation.x=-.48-pulse*.08*behavior.gesture;}
-   if(walker.wait<=0){walker.behaviorMode="roam";walker.behaviorClock=0;walker.routeIndex=(walker.routeIndex+1)%walker.route.length;walker.target=walker.route[walker.routeIndex];}
-   continue;
-  }
-  // Waiting for an assigned task must never freeze an employee in place.
-  // Keep patrol/ambient movement active; only suppress focused-work gestures.
-  if(walker.behaviorMode==="waiting"){walker.behaviorMode="roam";walker.behaviorClock=0;}
-  if(walker.wait>0){walker.wait=Math.max(0,walker.wait-dt);continue;}
-  const delta=walker.target.subtract(walker.node.position);delta.y=0;const distance=delta.length();
-  if(distance<.12){walker.routeIndex=(walker.routeIndex+1)%walker.route.length;walker.target=walker.route[walker.routeIndex];walker.wait=(walker.style==="executive"?4.8:walker.style==="qa-inspector"||walker.style==="researcher"?4.2:2.4)+(walker.routeIndex%2)*.9;continue;}
-  const direction=delta.scale(1/Math.max(distance,.0001));walker.node.position.addInPlace(direction.scale(Math.min(distance,walker.speed*dt)));smoothEmployeeTurn(walker.node,Math.atan2(direction.x,direction.z),dt);walker.phase+=dt*(walker.cadence||5.8);
-  const stride=Math.sin(walker.phase)*(walker.strideAmount||.38);
-  if(walker.legs.length>=2){walker.legs[0].rotation.x=stride;walker.legs[1].rotation.x=-stride;}
-  if(walker.knees?.length>=2){walker.knees[0].rotation.x=Math.max(0,-Math.sin(walker.phase))*(walker.kneeAmount||.52);walker.knees[1].rotation.x=Math.max(0,Math.sin(walker.phase))*(walker.kneeAmount||.52);}
-  if(walker.arms?.length>=2){walker.arms[0].rotation.x=-stride*(walker.armAmount||.5);walker.arms[1].rotation.x=stride*(walker.armAmount||.5);}
-  walker.node.position.y=Math.abs(Math.sin(walker.phase*2))*.035;
-  walker.node.rotation.z=Math.sin(walker.phase)*.012;
- }
- if(!importedWalkers.length)return;
- let moving=false;
- for(const walker of importedWalkers){
-  const behavior=employeeBehaviorFor(walker.idx);
-  walker.behaviorClock=(walker.behaviorClock||0)+dt;
-  // Queued/submitted/failed task states are informational, not an animation lock.
-  // Employees still walk between studio stations while waiting for the next action.
-  if(behavior.waiting){walker.behaviorMode="roam";walker.wait=Math.min(walker.wait||0,.25);}
-  if(behavior.focused&&!behavior.waiting&&walker.behaviorMode!=="focus"&&walker.behaviorClock>=behavior.breakSeconds){walker.behaviorMode="focus";walker.behaviorClock=0;walker.wait=behavior.focusSeconds;}
-  if(behavior.focused&&walker.behaviorMode==="focus"){walker.wait=Math.max(0,walker.wait-dt);if(walker.wait<=0){walker.behaviorMode="roam";walker.behaviorClock=0;walker.routeIndex=(walker.routeIndex+1)%walker.route.length;walker.target=walker.route[walker.routeIndex];}continue;}
-  if(walker.behaviorMode==="waiting"){walker.behaviorMode="roam";walker.behaviorClock=0;}
-  if(walker.working)continue;
-  if(walker.wait>0){walker.wait=Math.max(0,walker.wait-dt);continue;}
-  const delta=walker.target.subtract(walker.node.position);delta.y=0;
-  const distance=delta.length();
-  if(distance<.12){
+  if(!walker.behaviorMode||walker.behaviorMode==="focus"||walker.behaviorMode==="waiting")walker.behaviorMode="roam";
+  if(walker.behaviorMode==="roam"){
+   if(!walker.roamDuration)walker.roamDuration=randomFor(idx,9,13);
+   if(walker.behaviorClock>=walker.roamDuration){
+    walker.behaviorMode="return";walker.behaviorClock=0;walker.workDuration=0;
+    walker.target=home.clone();
+   }
+  }else if(walker.behaviorMode==="return"){
+   const delta=walker.target.subtract(walker.node.position);delta.y=0;
+   if(delta.length()<.32){
+    walker.node.position.x=home.x;walker.node.position.z=home.z;
+    walker.behaviorMode="work";walker.behaviorClock=0;
+    const taskBias=behavior.focused?1.35:1;
+    walker.workDuration=randomFor(idx,4,8)*taskBias;
+   }
+  }else if(walker.behaviorMode==="work"&&walker.behaviorClock>=walker.workDuration){
+   walker.behaviorMode="roam";walker.behaviorClock=0;walker.roamDuration=randomFor(idx,8,14);
    walker.routeIndex=(walker.routeIndex+1)%walker.route.length;
    walker.target=walker.route[walker.routeIndex];
-   walker.wait=.35+(walker.idx%3)*.22;
-   continue;
   }
-  moving=true;
-  const direction=delta.scale(1/Math.max(distance,.0001));
-  const step=Math.min(distance,walker.speed*dt);
-  walker.node.position.addInPlace(direction.scale(step));
-  smoothEmployeeTurn(walker.node,Math.atan2(direction.x,direction.z),dt);
- }
- // Each imported employee owns isolated clips; one person's walk state never animates colleagues.
- for(const walker of importedWalkers){
-  const delta=walker.target.subtract(walker.node.position);delta.y=0;
-  const isMoving=walker.wait<=0&&delta.length()>=.12;
-  const walk=walker.walkClip||null,rest=walker.workClip||walker.idleClips?.[0]||null;
-  const behavior=employeeBehaviorFor(walker.idx);
-  if(walk)walk.speedRatio=Math.max(.72,Math.min(1.32,(employeeMotionProfiles[walker.idx]?.cadence||5.8)/5.8*behavior.pace));
-  if(walk){
-   if(isMoving&&!walk.isPlaying){
-    if(walker.workClip)walker.workClip.stop();
-    for(const clip of walker.idleClips||[])clip.stop();
-    walk.start(true);
-   }else if(!isMoving&&walk.isPlaying){
-    walk.stop();if(rest&&!rest.isPlaying)rest.start(true);
+  const moving=walker.behaviorMode==="roam"||walker.behaviorMode==="return";
+  if(moving){
+   const delta=walker.target.subtract(walker.node.position);delta.y=0;
+   const distance=delta.length();
+   if(distance<.14&&walker.behaviorMode==="roam"){
+    walker.routeIndex=(walker.routeIndex+1)%walker.route.length;
+    walker.target=walker.route[walker.routeIndex];
+   }else if(distance>=.14){
+    const direction=delta.scale(1/Math.max(distance,.0001));
+    walker.node.position.addInPlace(direction.scale(Math.min(distance,walker.speed*dt)));
+    smoothEmployeeTurn(walker.node,Math.atan2(direction.x,direction.z),dt);
    }
-  }else if(isMoving){
-   if(walker.workClip?.isPlaying)walker.workClip.stop();
-   for(const clip of walker.idleClips||[])if(clip.isPlaying)clip.stop();
-  }else if(rest&&!rest.isPlaying){rest.start(true);}
-  if(isMoving){
+  }
+  return walker.behaviorMode==="work";
+ };
+ // Procedural employees: each has their own work/rest cycle and a real seated pose.
+ for(let wi=0;wi<generatedWalkers.length;wi++){
+  const walker=generatedWalkers[wi],behavior=employeeBehaviorFor(wi),home=walker.home;
+  const seated=advance(walker,wi,behavior,home);
+  if(seated){
+   walker.node.position.y=-.52;
+   if(walker.legs?.length>=2){walker.legs[0].rotation.x=-1.02;walker.legs[1].rotation.x=-1.02;}
+   if(walker.knees?.length>=2){walker.knees[0].rotation.x=1.18;walker.knees[1].rotation.x=1.18;}
+   if(walker.arms?.length>=2){const pulse=Math.sin(now*1.7+walker.phase)*.035;walker.arms[0].rotation.x=-1.05+pulse;walker.arms[1].rotation.x=-1.12-pulse;}
+   walker.node.rotation.z=0;
+  }else{
+   walker.node.position.y=Math.abs(Math.sin(now*walker.cadence+walker.phase))*0.025;
+   const delta=walker.target.subtract(walker.node.position);delta.y=0;
+   if(delta.length()>.14){
+    walker.phase+=dt*walker.cadence;
+    const stride=Math.sin(walker.phase)*walker.strideAmount;
+    if(walker.legs?.length>=2){walker.legs[0].rotation.x=stride;walker.legs[1].rotation.x=-stride;}
+    if(walker.knees?.length>=2){walker.knees[0].rotation.x=Math.max(0,-Math.sin(walker.phase))*walker.kneeAmount;walker.knees[1].rotation.x=Math.max(0,Math.sin(walker.phase))*walker.kneeAmount;}
+    if(walker.arms?.length>=2){walker.arms[0].rotation.x=-stride*walker.armAmount;walker.arms[1].rotation.x=stride*walker.armAmount;}
+   }else{
+    if(walker.legs?.length>=2)walker.legs.forEach(j=>j.rotation.x=0);
+    if(walker.knees?.length>=2)walker.knees.forEach(j=>j.rotation.x=0);
+    if(walker.arms?.length>=2)walker.arms.forEach(j=>j.rotation.x=0);
+   }
+  }
+ }
+ // Imported GLB employees: play the matching individual sit/work or walk clip.
+ for(const walker of importedWalkers){
+  const behavior=employeeBehaviorFor(walker.idx),home=walker.origin;
+  const seated=advance(walker,walker.idx,behavior,home);
+  const walk=walker.walkClip||null;
+  const work=walker.workClip||walker.idleClips?.[0]||null;
+  if(seated){
+   if(walk?.isPlaying)walk.stop();
+   if(work&&!work.isPlaying)work.start(true);
+  }else{
+   if(work?.isPlaying)work.stop();
+   const delta=walker.target.subtract(walker.node.position);delta.y=0;
+   const moving=delta.length()>.14;
+   if(walk&&moving&&!walk.isPlaying)walk.start(true);
+   else if(walk&&!moving&&walk.isPlaying)walk.stop();
+   if(!walk&&!moving){
+    const idle=walker.idleClips?.[0];if(idle&&!idle.isPlaying)idle.start(true);
+   }else if(moving){for(const idle of walker.idleClips||[])if(idle!==work&&idle.isPlaying)idle.stop();}
+  }
+  if(!seated){
    walker.phase=(walker.phase||0)+dt*(walker.cadence||5.6);
-   const profile=employeeMotionProfiles[walker.idx]||employeeMotionProfiles[0];
-   walker.node.rotation.z=Math.sin(walker.phase)*(profile.stride||.35)*.035*(walker.lean||1);
-  }else{walker.node.rotation.z*=.88;}
+   walker.node.rotation.z=Math.sin(walker.phase)*.009*(walker.lean||1);
+  }else walker.node.rotation.z*=.9;
  }
 }
 
