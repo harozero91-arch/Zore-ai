@@ -98,20 +98,20 @@ function addOfficeLight(name,x,y,z,color,intensity,range){
 }
 addOfficeLight("executive warm ceiling light",-5,6.2,-3,"#ffe2b5",.72,28);
 addOfficeLight("executive fill ceiling light",7,6.2,5,"#d7eaff",.58,26);
-addOfficeLight("studio 2D ceiling light",-34,6.1,-23,"#e2efff",.72,28);
-addOfficeLight("studio 3D ceiling light",34,6.1,-23,"#d9f3ff",.72,28);
-addOfficeLight("engineering ceiling light",34,6.1,23,"#d8f4ee",.68,28);
-addOfficeLight("research ceiling light",-34,6.1,23,"#fff0d8",.68,28);
+addOfficeLight("studio 2D ceiling light",-28,6.1,-20,"#e2efff",.72,28);
+addOfficeLight("studio 3D ceiling light",28,6.1,-20,"#d9f3ff",.72,28);
+addOfficeLight("engineering ceiling light",28,6.1,20,"#d8f4ee",.68,28);
+addOfficeLight("research ceiling light",-28,6.1,20,"#fff0d8",.68,28);
 /* Glass atrium opening above the existing executive office preserves its visibility. */
 box("atrium north glass canopy",30,.12,3,0,8.0,-13,windowMat);
 box("atrium south glass canopy",30,.12,3,0,8.0,13,windowMat);
 box("atrium east glass canopy",3,.12,22,16,8.0,0,windowMat);
 box("atrium west glass canopy",3,.12,22,-16,8.0,0,windowMat);
-for(let x=-46;x<=46;x+=8){
- box("HQ facade window band north",3,2,.12,x,4.2,-40.05,windowMat);
- box("HQ facade window band south",3,2,.12,x,4.2,40.05,windowMat);
+for(let x=-32;x<=32;x+=8){
+ box("HQ facade window band north",3,2,.12,x,4.2,-27.98,windowMat);
+ box("HQ facade window band south",3,2,.12,x,4.2,27.98,windowMat);
 }
-for(const [tx,tz] of [[-61,-43],[-61,43],[61,-43],[61,43],[-25,-48],[25,-48],[-25,48],[25,48]]){
+for(const [tx,tz] of [[-34,-25],[-34,25],[34,-25],[34,25],[-18,-27],[18,-27],[-18,27],[18,27]]){
  cylinder("HQ landscape tree trunk",.55,3,tx,1.2,tz,wood,10);
  sphere("HQ landscape canopy",4.2,tx,3.8,tz,lawnMat);
 }
@@ -125,12 +125,12 @@ const campusZones={
 };
 // Ruang utama dengan lantai marmer, dinding panel kayu, dan aksen metal.
 box("marble floor",22,.35,16,0,-.2,0,floorExecutive);
-for(let x=-12;x<=12;x+=4)box("executive floor joint",.025,.012,20,x,.0,0,floorLine);
-for(let z=-8;z<=8;z+=4)box("executive floor joint",28,.012,.025,0,.0,z,floorLine);
+for(let x=-10;x<=10;x+=4)box("executive floor joint",.025,.012,14,x,.0,0,floorLine);
+for(let z=-6;z<=6;z+=4)box("executive floor joint",20,.012,.025,0,.0,z,floorLine);
 box("rear wall",22,8,.45,0,3.8,-8,wall);
 box("left wall",.45,8,16,-11,3.8,0,wall);
-for(let x=-13.5;x<=13.5;x+=1.5){box("wall wood panel",.09,6.8,.08,x,3.6,-10.72,wood);box("panel gold trim",.025,6.8,.035,x+.12,3.6,-10.66,gold);}
-box("wall crown",30,.22,.5,0,7.2,-10.8,gold);
+for(let x=-10.5;x<=10.5;x+=1.5){box("wall wood panel",.09,6.8,.08,x,3.6,-10.72,wood);box("panel gold trim",.025,6.8,.035,x+.12,3.6,-10.66,gold);}
+box("wall crown",22,.22,.5,0,7.2,-8.8,gold);
 box("back feature panel",10,3.8,.12,0,4.3,-10.55,wood);
 box("brand plaque",5,.9,.15,0,5.6,-10.42,gold);
 box("brand inset",4.75,.68,.16,0,5.6,-10.31,dark);
@@ -151,7 +151,7 @@ const addWorkstationMesh=m=>{workstationFurniture.add(m);return m;};
 const departmentLayouts=[
  {id:"executive",label:"DIREKSI & MANAJEMEN",employees:[0,1],center:[0,0],points:[[-6,-2],[6,-2]],accent:gold},
  {id:"studio2d",label:"STUDIO 2D",employees:[3,6,4],center:[-23,-15],points:[[-5,-1],[0,-1],[5,-1]],accent:trimMat},
- {id:"studio3d",label:"STUDIO 3D",employees:[9,10,5],center:[23,-15],points:[[-8,-1],[0,-1],[8,-1]],accent:windowMat},
+ {id:"studio3d",label:"STUDIO 3D",employees:[9,10,5],center:[23,-15],points:[[-5,-1],[0,-1],[5,-1]],accent:windowMat},
  {id:"engineering",label:"ENGINEERING",employees:[11,2],center:[23,15],points:[[-4,-1],[4,-1]],accent:gold},
  {id:"research",label:"RESEARCH & QA",employees:[8,7],center:[-23,15],points:[[-6,-1],[6,-1]],accent:green}
 ];
@@ -478,7 +478,7 @@ document.querySelectorAll("[data-campus-zone]").forEach(button=>{
  });
 });
 document.getElementById("layerCameraReset")?.addEventListener("click",()=>{
- camera.setTarget(new Vector3(0,0,0));camera.alpha=-Math.PI/2;camera.beta=1.08;camera.radius=112;
+ camera.setTarget(new Vector3(0,0,0));camera.alpha=-Math.PI/2;camera.beta=1.08;camera.radius=82;
  document.querySelectorAll("[data-campus-zone]").forEach(item=>item.classList.toggle("active",item.dataset.campusZone==="executive"));
  const hint=document.querySelector("#viewport .hint");if(hint)hint.textContent="Kampus ZORE AI · 6 zona kerja · Geser untuk memutar · cubit untuk zoom";
 });
@@ -594,7 +594,7 @@ function setInteriorMode(enabled){
  camera.setTarget(enabled?new Vector3(0,1.6,0):new Vector3(0,2,0));
  camera.alpha=enabled?-Math.PI/2:-Math.PI/4;
  camera.beta=enabled?1.12:1.02;
- camera.radius=enabled?58:124;
+ camera.radius=enabled?42:82;
  const button=document.getElementById("layerInteriorToggle");
  if(button){button.textContent=enabled?"↗ Eksterior":"👁 Interior";button.setAttribute("aria-pressed",String(enabled));}
  if(enabled)setCutaway(true);else setCutaway(false);
