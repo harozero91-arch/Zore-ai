@@ -545,7 +545,6 @@ function updateImportedCharacterMovement(now){
    walker.node.rotation.z=Math.sin(walker.phase)*(profile.stride||.35)*.035*(walker.lean||1);
   }else{walker.node.rotation.z*=.88;}
  }
- }
 }
 
 /* REAL-TIME EMPLOYEE SPEECH BUBBLES — one lightweight billboard per active speaker. */
