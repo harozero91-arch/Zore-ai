@@ -755,6 +755,17 @@ function updateImportedCharacterMovement(now){
     }
    }
   }
+  // A restored/legacy "work" state is not proof that the character is seated.
+  // Require an individually reserved chair and exact proximity before allowing any sit pose.
+  if(walker.behaviorMode==="work"){
+   const seat=walker.seatAnchor;
+   const trulyAtSeat=!!seat&&seat.reservedBy===walker.idx&&Math.hypot(walker.node.position.x-seat.x,walker.node.position.z-seat.z)<.45;
+   if(!trulyAtSeat){
+    const nextSeat=reserveOfficeSeat(walker);
+    if(nextSeat){walker.behaviorMode="seatTravel";walker.behaviorClock=0;walker.target=new Vector3(nextSeat.x,0,nextSeat.z);}
+    else{walker.behaviorMode="roam";walker.behaviorClock=0;walker.target=nextOfficeWaypoint(walker);}
+   }
+  }
   if(walker.behaviorMode==="roam"){
    if(!walker.roamDuration)walker.roamDuration=randomFor(idx,22,34);
    if(walker.behaviorClock>=walker.roamDuration){
@@ -811,7 +822,8 @@ function updateImportedCharacterMovement(now){
     else{walker.node.position.x=seat.x;walker.node.position.z=seat.z;walker.node.rotation.y=seat.face;walker.behaviorMode="work";walker.behaviorClock=0;walker.workDuration=randomFor(idx,7,13)*(behavior.focused?1.3:1);walker.target=walker.node.position.clone();}
    }
   }
-  return walker.behaviorMode==="work";
+  const finalSeat=walker.seatAnchor;
+  return walker.behaviorMode==="work"&&!!finalSeat&&finalSeat.reservedBy===walker.idx&&Math.hypot(walker.node.position.x-finalSeat.x,walker.node.position.z-finalSeat.z)<.45;
  };
  // Procedural employees: each has their own work/rest cycle and a real seated pose.
  for(let wi=0;wi<generatedWalkers.length;wi++){
