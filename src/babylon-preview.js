@@ -266,6 +266,25 @@ const employeeMotionProfiles=[
  {style:"animator",speed:.82,cadence:6.5,stride:.43,arm:.68,knee:.64,pause:2.9,route:1.05},
  {style:"engineer",speed:.76,cadence:6.0,stride:.39,arm:.50,knee:.57,pause:3.6,route:1.0}
 ];
+// Rute asimetris per karyawan: variasi bentuk, titik awal, dan arah lintasan.
+function employeeRouteOffsets(idx,dx,dz){
+ const patterns=[
+  [[1,0],[1,1],[-1,1],[-1,0],[0,-.8]],
+  [[0,1],[-1,1],[-1,-.45],[.45,-.8],[1,-.1]],
+  [[-1,0],[-1,-1],[.35,-1],[1,.35],[.15,1]],
+  [[.55,-1],[-.85,-1],[-1,.35],[.8,1],[1,.15]]
+ ];
+ let points=patterns[idx%patterns.length].map(([x,z])=>[x*dx,z*dz]);
+ const shift=(idx*2)%points.length;
+ points=points.slice(shift).concat(points.slice(0,shift));
+ if(idx%2===1)points.reverse();
+ return points;
+}
+function smoothEmployeeTurn(node,targetAngle,dt){
+ const current=node.rotation.y;
+ const diff=Math.atan2(Math.sin(targetAngle-current),Math.cos(targetAngle-current));
+ node.rotation.y=current+diff*Math.min(1,dt*(3.2+(node.metadata?.turnRate||0)));
+}
 const generatedWalkers=[];
 function worker(x,z,shirt,turn=0){
  const slot=generatedWalkers.length,anchor=workstationAnchors[slot]||{x,z,seatZ:z+1.4,face:Math.PI},motion=employeeMotionProfiles[slot]||employeeMotionProfiles[0];
@@ -286,8 +305,9 @@ function worker(x,z,shirt,turn=0){
   const elbow=new TransformNode("employee elbow joint "+slot+" "+side,scene);elbow.parent=shoulder;elbow.position.y=-.60;
   const fore=MeshBuilder.CreateCapsule("employee forearm "+slot+" "+side,{height:.56,radius:.085},scene);fore.parent=elbow;fore.position.y=-.28;fore.material=skin;
  }
- const route=[new Vector3(anchor.x+1.15,0,anchor.seatZ),new Vector3(anchor.x+1.15,0,anchor.seatZ+1.45),new Vector3(anchor.x-1.15,0,anchor.seatZ+1.45),new Vector3(anchor.x-1.15,0,anchor.seatZ)];
- generatedWalkers.push({node:root,legs,knees,arms,feet,route,routeIndex:0,target:route[0],working:false,wait:motion.pause+(slot%3)*.55,speed:motion.speed,cadence:motion.cadence,strideAmount:motion.stride,armAmount:motion.arm,kneeAmount:motion.knee,routeScale:motion.route,style:motion.style,phase:slot*.7,home:new Vector3(anchor.x,0,anchor.seatZ)});
+ const route=employeeRouteOffsets(slot,1.05*motion.route,1.28*motion.route).map(([ox,oz])=>new Vector3(anchor.x+ox,0,anchor.seatZ+oz));
+ const routeIndex=slot%route.length;
+ generatedWalkers.push({node:root,legs,knees,arms,feet,route,routeIndex,target:route[routeIndex],working:false,wait:.45+((slot*1.17)%3.1),speed:motion.speed,cadence:motion.cadence,strideAmount:motion.stride,armAmount:motion.arm,kneeAmount:motion.knee,routeScale:motion.route,style:motion.style,phase:slot*1.37,home:new Vector3(anchor.x,0,anchor.seatZ)});
  return root;
 }
 for(let i=0;i<12;i++){const a=workstationAnchors[i];worker(a.x,a.z,i%2?suit:green,Math.PI);}
@@ -345,13 +365,14 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
   const minX=boundsMin.x+margin,maxX=boundsMax.x-margin,minZ=boundsMin.z+margin,maxZ=boundsMax.z-margin;
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const dx=Math.min(2.2,Math.max(.5,(maxX-minX)*.16)),dz=Math.min(1.8,Math.max(.5,(maxZ-minZ)*.14));
-  const points=[[dx,0],[dx,dz],[-dx,dz],[-dx,0],[0,-dz]];
+  const points=employeeRouteOffsets(idx,dx,dz);
   const route=points.map(([x,z])=>new Vector3(clamp(origin.x+x,minX,maxX),origin.y,clamp(origin.z+z,minZ,maxZ)));
   const slot=idx,anchor=workstationAnchors[slot];
   if(anchor){
    try{node.setAbsolutePosition(new Vector3(anchor.x,0,anchor.seatZ));node.rotation.y=anchor.face;}catch{}
   }
-  importedWalkers.push({node,origin,target:route[0],route,routeIndex:0,speed:(employeeMotionProfiles[idx]?.speed||.68)*.78,wait:(employeeMotionProfiles[idx]?.pause||3.5)*.7+(idx%3)*.35,idx,style:employeeMotionProfiles[idx]?.style||"general",working:false});
+  const routeIndex=(idx*2)%route.length;
+  importedWalkers.push({node,origin,target:route[routeIndex],route,routeIndex,speed:(employeeMotionProfiles[idx]?.speed||.68)*(.68+(idx%4)*.085),wait:.55+((idx*1.31)%3.6),idx,style:employeeMotionProfiles[idx]?.style||"general",working:false,turnRate:(idx%4)*.35});
  }
  importedAnimationGroups=result.animationGroups||[];
  for(const group of importedAnimationGroups){try{group.stop();}catch{}}
@@ -425,7 +446,7 @@ function updateImportedCharacterMovement(now){
   if(walker.wait>0){walker.wait=Math.max(0,walker.wait-dt);continue;}
   const delta=walker.target.subtract(walker.node.position);delta.y=0;const distance=delta.length();
   if(distance<.12){walker.routeIndex=(walker.routeIndex+1)%walker.route.length;walker.target=walker.route[walker.routeIndex];walker.wait=(walker.style==="executive"?4.8:walker.style==="qa-inspector"||walker.style==="researcher"?4.2:2.4)+(walker.routeIndex%2)*.9;continue;}
-  const direction=delta.scale(1/Math.max(distance,.0001));walker.node.position.addInPlace(direction.scale(Math.min(distance,walker.speed*dt)));walker.node.rotation.y=Math.atan2(direction.x,direction.z);walker.phase+=dt*(walker.cadence||5.8);
+  const direction=delta.scale(1/Math.max(distance,.0001));walker.node.position.addInPlace(direction.scale(Math.min(distance,walker.speed*dt)));smoothEmployeeTurn(walker.node,Math.atan2(direction.x,direction.z),dt);walker.phase+=dt*(walker.cadence||5.8);
   const stride=Math.sin(walker.phase)*(walker.strideAmount||.38);
   if(walker.legs.length>=2){walker.legs[0].rotation.x=stride;walker.legs[1].rotation.x=-stride;}
   if(walker.knees?.length>=2){walker.knees[0].rotation.x=Math.max(0,-Math.sin(walker.phase))*(walker.kneeAmount||.52);walker.knees[1].rotation.x=Math.max(0,Math.sin(walker.phase))*(walker.kneeAmount||.52);}
@@ -450,7 +471,7 @@ function updateImportedCharacterMovement(now){
   const direction=delta.scale(1/Math.max(distance,.0001));
   const step=Math.min(distance,walker.speed*dt);
   walker.node.position.addInPlace(direction.scale(step));
-  walker.node.rotation.y=Math.atan2(direction.x,direction.z);
+  smoothEmployeeTurn(walker.node,Math.atan2(direction.x,direction.z),dt);
  }
  // Each imported employee owns isolated clips; one person's walk state never animates colleagues.
  for(const walker of importedWalkers){
