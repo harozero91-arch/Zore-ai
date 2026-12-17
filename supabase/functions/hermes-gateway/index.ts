@@ -104,6 +104,7 @@ Deno.serve(async (req) => {
   let modelUsed = model;
   let lastUpstreamError = "";
   let lastUpstreamStatus = 0;
+  let quotaRetryAfterSeconds = 30;
   // Prefer the current Flash model, then the employee-selected model, then the lite fallback.
   // Deduplicate so a selected fallback is never called twice in the same pass.
   const models = [...new Set(["gemini-3.8-flash", model, "gemini-3.5-flash-lite"])];
@@ -129,20 +130,33 @@ Deno.serve(async (req) => {
         break;
       }
       lastUpstreamStatus = response.status;
-      const retryAfter = Math.min(3000, Math.max(0, Number(response.headers.get("retry-after") || 0) * 1000));
-      lastUpstreamError = `Gemini ${candidate} HTTP ${response.status}: ${(await response.text()).slice(0, 500)}`;
-      if (![404, 408, 429, 500, 502, 503, 504].includes(response.status)) {
+      const upstreamText = await response.text();
+      let upstreamBody: any = {};
+      try { upstreamBody = JSON.parse(upstreamText); } catch {}
+      lastUpstreamError = `Gemini ${candidate} HTTP ${response.status}: ${(upstreamBody?.error?.message || upstreamText).slice(0, 500)}`;
+      if (response.status === 429) {
+        // A project quota limit usually affects every model using the same API key.
+        // Do not fan out into more Gemini calls; respect Google's suggested retry delay.
+        const headerSeconds = Number(response.headers.get("retry-after") || 0);
+        const detail = (upstreamBody?.error?.details || []).find((item: any) => item?.retryDelay || item?.retry_delay);
+        const retryText = String(detail?.retryDelay || detail?.retry_delay || "");
+        const parsedSeconds = retryText.match(/([0-9]+(?:\\.[0-9]+)?)s/i);
+        quotaRetryAfterSeconds = Math.max(5, Math.min(120, headerSeconds || (parsedSeconds ? Number(parsedSeconds[1]) : 30)));
+        break;
+      }
+      if (![404, 408, 500, 502, 503, 504].includes(response.status)) {
         return json({ error: { message: lastUpstreamError, type: "upstream_error" } }, response.status >= 500 ? 502 : response.status);
       }
+      const retryAfter = Math.min(3000, Math.max(0, Number(response.headers.get("retry-after") || 0) * 1000));
       if (attempt === 0) await wait(Math.max(900, retryAfter));
     }
-    if (data) break;
+    if (data || lastUpstreamStatus === 429) break;
   }
   if (!data) {
     const rateLimited = lastUpstreamStatus === 429;
     const unavailable = lastUpstreamStatus === 503;
     const status = rateLimited ? 429 : unavailable ? 503 : 502;
-    return json({ error: { message: "All configured Gemini fallback models failed after bounded retries: " + lastUpstreamError, type: rateLimited ? "rate_limit" : unavailable ? "model_unavailable" : "upstream_error" } }, status, status === 502 ? {} : { "retry-after": rateLimited ? "30" : "15" });
+    return json({ error: { message: rateLimited ? "Kuota Gemini sedang membatasi permintaan. ZORE menghentikan percobaan model tambahan agar tidak memperparah limit; coba lagi setelah jeda yang disarankan. " + lastUpstreamError : "All configured Gemini fallback models failed after bounded retries: " + lastUpstreamError, type: rateLimited ? "rate_limit" : unavailable ? "model_unavailable" : "upstream_error" } }, status, status === 502 ? {} : { "retry-after": rateLimited ? String(quotaRetryAfterSeconds) : "15" });
   }
   const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("");
   if (!text) return json({ error: { message: "Gemini returned no text", type: "empty_response" } }, 502);
