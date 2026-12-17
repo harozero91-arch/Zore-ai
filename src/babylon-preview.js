@@ -552,7 +552,7 @@ function updateImportedCharacterMovement(now){
   if(["social","respond"].includes(walker.behaviorMode)){
    const partner=allWalkers.find(other=>other!==walker&&Number(other.idx)===Number(walker.socialPartnerIdx));
    if(!partner||now-(walker.socialModeStarted||now)>35){
-    walker.behaviorMode="return";walker.behaviorClock=0;walker.target=home.clone();walker.socialCooldownUntil=now+900;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;
+    walker.behaviorMode="return";walker.behaviorClock=0;walker.target=home.clone();walker.socialCooldownUntil=now+480;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;
    }else{
     const delta=partner.node.position.subtract(walker.node.position);delta.y=0;
     if(delta.length()<1.7){
@@ -560,7 +560,7 @@ function updateImportedCharacterMovement(now){
      partner.node.rotation.y=Math.atan2(-delta.x,-delta.z);
      if(!walker.socialArrivedAt)walker.socialArrivedAt=now;
      if(!walker.socialChatStarted&&!partner.socialChatStarted)triggerSynchronizedConversation(walker,partner);
-     if(now-walker.socialArrivedAt>18){walker.behaviorMode="return";walker.behaviorClock=0;walker.target=home.clone();walker.socialCooldownUntil=now+900;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;walker.socialArrivedAt=0;}
+     if(now-walker.socialArrivedAt>28){walker.behaviorMode="return";walker.behaviorClock=0;walker.target=home.clone();walker.socialCooldownUntil=now+480;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;walker.socialArrivedAt=0;}
     }
    }
   }
