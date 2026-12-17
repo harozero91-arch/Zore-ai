@@ -391,9 +391,9 @@ function updateImportedCharacterMovement(now){
  for(const walker of generatedWalkers){
   if(walker.wait>0){walker.wait=Math.max(0,walker.wait-dt);continue;}
   const delta=walker.target.subtract(walker.node.position);delta.y=0;const distance=delta.length();
-  if(distance<.12){walker.routeIndex=(walker.routeIndex+1)%walker.route.length;walker.target=walker.route[walker.routeIndex];walker.wait=2.5+(walker.routeIndex%2)*1.5;continue;}
-  const direction=delta.scale(1/Math.max(distance,.0001));walker.node.position.addInPlace(direction.scale(Math.min(distance,walker.speed*dt)));walker.node.rotation.y=Math.atan2(direction.x,direction.z);walker.phase+=dt*7;
-  const stride=Math.sin(walker.phase)*.48;
+  if(distance<.12){walker.routeIndex=(walker.routeIndex+1)%walker.route.length;walker.target=walker.route[walker.routeIndex];walker.wait=(walker.style==="executive"?4.8:walker.style==="qa-inspector"||walker.style==="researcher"?4.2:2.4)+(walker.routeIndex%2)*.9;continue;}
+  const direction=delta.scale(1/Math.max(distance,.0001));walker.node.position.addInPlace(direction.scale(Math.min(distance,walker.speed*dt)));walker.node.rotation.y=Math.atan2(direction.x,direction.z);walker.phase+=dt*(walker.cadence||5.8);
+  const stride=Math.sin(walker.phase)*(walker.strideAmount||.38);
   if(walker.legs.length>=2){walker.legs[0].rotation.x=stride;walker.legs[1].rotation.x=-stride;}
   if(walker.knees?.length>=2){walker.knees[0].rotation.x=Math.max(0,-Math.sin(walker.phase))*(walker.kneeAmount||.52);walker.knees[1].rotation.x=Math.max(0,Math.sin(walker.phase))*(walker.kneeAmount||.52);}
   if(walker.arms?.length>=2){walker.arms[0].rotation.x=-stride*(walker.armAmount||.5);walker.arms[1].rotation.x=stride*(walker.armAmount||.5);}
