@@ -490,6 +490,23 @@ function updateImportedCharacterMovement(now){
  const dt=Math.min(.05,Math.max(0,now-lastMovementTick));lastMovementTick=now;
  const randomFor=(idx,base,spread)=>base+((idx*37+Math.floor(now*2)*17)%100)/100*spread;
  const allWalkers=generatedWalkers.concat(importedWalkers);
+ const triggerSynchronizedConversation=(initiator,partner)=>{
+  if(!gameUser||!supabase||initiator.socialChatStarted||partner.socialChatStarted)return;
+  initiator.socialChatStarted=true;partner.socialChatStarted=true;
+  const speakerIdx=Number(initiator.idx),recipientIdx=Number(partner.idx);
+  void supabase.functions.invoke("zore-ai-orchestrator",{body:{
+   action:"social_encounter",speaker_idx:speakerIdx,recipient_idx:recipientIdx,
+   reason:"Kedua karyawan baru saja saling mendekat di kantor virtual. Mulai dengan sapaan langsung, tanggapi konteks pekerjaan dan tujuan masing-masing, lalu bertukar satu gagasan atau tawaran bantuan yang relevan."
+  }}).then(({data,error})=>{
+   if(error||data?.error){console.warn("ZORE social conversation:",data?.message||error?.message);initiator.socialChatStarted=false;partner.socialChatStarted=false;return;}
+   if(data?.success&&Array.isArray(data.messages)){
+    const panel=document.getElementById("aiNaturalChatResult");
+    if(panel)panel.innerHTML=data.messages.map(m=>'<div class="ai-natural-message"><b>'+safeText(m.name)+' · '+safeText(m.role)+'</b><br>'+safeText(m.content)+'</div>').join("");
+    showConversationSpeechBubbles(data.messages,[]);
+    if(typeof loadNaturalChatList==="function")void loadNaturalChatList();
+   }
+  }).catch(error=>{console.warn("ZORE social conversation:",error);initiator.socialChatStarted=false;partner.socialChatStarted=false;});
+ };
  const findSocialPartner=(walker,idx)=>{
   const candidates=allWalkers.filter(other=>other!==walker&&other.node?.isEnabled()!==false&&Number.isInteger(other.idx)&&Number(other.idx)!==Number(idx)&&!["social","respond"].includes(other.behaviorMode)&&!(other.socialReservedUntil>now));
   if(!candidates.length)return null;
@@ -535,7 +552,9 @@ function updateImportedCharacterMovement(now){
     const delta=partner.node.position.subtract(walker.node.position);delta.y=0;
     if(delta.length()<1.7){
      walker.node.rotation.y=Math.atan2(delta.x,delta.z);
+     partner.node.rotation.y=Math.atan2(-delta.x,-delta.z);
      if(!walker.socialArrivedAt)walker.socialArrivedAt=now;
+     if(!walker.socialChatStarted&&!partner.socialChatStarted)triggerSynchronizedConversation(walker,partner);
      if(now-walker.socialArrivedAt>12){walker.behaviorMode="return";walker.behaviorClock=0;walker.target=home.clone();walker.socialCooldownUntil=now+900;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;walker.socialArrivedAt=0;}
     }
    }
