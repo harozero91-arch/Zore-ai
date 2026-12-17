@@ -375,10 +375,16 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
  for(const walker of importedWalkers){
   const scoped=importedAnimationGroups.map(source=>({source,clip:cloneForWalker(source,walker)})).filter(item=>item.clip);
   walker.clips=scoped;
-  walker.walkClip=scoped.find(item=>/walk|locomotion|move/i.test(item.source.name||"") )?.clip||null;
-  walker.workClip=scoped.find(item=>/sit|sitting|typing|working|computer|desk/i.test(item.source.name||""))?.clip||null;
+  const walkSource=importedAnimationGroups.find(g=>/walk|locomotion|move/i.test(g.name||""))||null;
+  const workSource=importedAnimationGroups.find(g=>/sit|sitting|typing|working|computer|desk/i.test(g.name||""))||null;
+  const idleSources=importedAnimationGroups.filter(g=>/idle|stand|rest/i.test(g.name||""));
+  walker.walkClip=scoped.find(item=>/walk|locomotion|move/i.test(item.source.name||""))?.clip||walkSource;
+  walker.workClip=scoped.find(item=>/sit|sitting|typing|working|computer|desk/i.test(item.source.name||""))?.clip||workSource;
   walker.idleClips=scoped.filter(item=>/idle|stand|rest/i.test(item.source.name||"")).map(item=>item.clip);
+  if(!walker.idleClips.length)walker.idleClips=idleSources;
   const initial=walker.workClip||walker.idleClips[0]||null;
+  const profile=employeeMotionProfiles[walker.idx]||employeeMotionProfiles[0];
+  if(walker.walkClip&&walker.walkClip!==walkSource)walker.walkClip.speedRatio=Math.max(.75,Math.min(1.3,(profile.cadence||5.8)/5.8));
   if(initial){try{initial.start(true);}catch(error){console.warn("Animasi karyawan gagal",walker.idx,error);}}
   // A distinct cadence and subtle body lean reinforce each employee's role profile.
   walker.phase=walker.idx*.83;walker.cadence=employeeMotionProfiles[walker.idx]?.cadence||5.6;
