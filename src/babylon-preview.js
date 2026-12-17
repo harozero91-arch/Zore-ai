@@ -601,6 +601,9 @@ function updateImportedCharacterMovement(now){
  };
  const buildCampusTravelRoute=(walker,destination)=>{
   const from=nearestCampusZone(walker.node.position),points=[];
+  // First converge on the current zone's open connector, then cross the central hub.
+  // This prevents a diagonal shortcut through workstation furniture or low partitions.
+  points.push(campusTravelNodes[from].target.clone());
   if(from!=="executive")points.push(campusTravelNodes[from].connector.clone());
   points.push(campusTravelNodes.executive.target.clone());
   if(destination!=="executive")points.push(campusTravelNodes[destination].connector.clone());
@@ -640,7 +643,7 @@ function updateImportedCharacterMovement(now){
   if(["social","respond"].includes(walker.behaviorMode)){
    const partner=allWalkers.find(other=>other!==walker&&Number(other.idx)===Number(walker.socialPartnerIdx));
    if(!partner||now-(walker.socialModeStarted||now)>35){
-    walker.behaviorMode="return";walker.behaviorClock=0;walker.target=home.clone();walker.socialCooldownUntil=now+480;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;
+    walker.behaviorMode="travel";walker.behaviorClock=0;walker.destinationZone=walker.destinationZone||zoneForIntent(walker,behavior);walker.campusRoute=buildCampusTravelRoute(walker,walker.destinationZone);walker.campusRouteIndex=0;walker.target=(walker.campusRoute[0]||campusTravelNodes[walker.destinationZone].target).clone();walker.socialCooldownUntil=now+480;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;
    }else{
     const delta=partner.node.position.subtract(walker.node.position);delta.y=0;
     if(delta.length()<1.7){
@@ -648,15 +651,19 @@ function updateImportedCharacterMovement(now){
      partner.node.rotation.y=Math.atan2(-delta.x,-delta.z);
      if(!walker.socialArrivedAt)walker.socialArrivedAt=now;
      if(!walker.socialChatStarted&&!partner.socialChatStarted)triggerSynchronizedConversation(walker,partner);
-     if(now-walker.socialArrivedAt>28){walker.behaviorMode="return";walker.behaviorClock=0;walker.target=home.clone();walker.socialCooldownUntil=now+480;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;walker.socialArrivedAt=0;}
+     if(now-walker.socialArrivedAt>28){walker.behaviorMode="travel";walker.behaviorClock=0;walker.destinationZone=walker.destinationZone||zoneForIntent(walker,behavior);walker.campusRoute=buildCampusTravelRoute(walker,walker.destinationZone);walker.campusRouteIndex=0;walker.target=(walker.campusRoute[0]||campusTravelNodes[walker.destinationZone].target).clone();walker.socialCooldownUntil=now+480;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;walker.socialArrivedAt=0;}
     }
    }
   }
   if(walker.behaviorMode==="roam"){
    if(!walker.roamDuration)walker.roamDuration=randomFor(idx,22,34);
    if(walker.behaviorClock>=walker.roamDuration){
-    walker.behaviorMode="return";walker.behaviorClock=0;walker.workDuration=0;
-    walker.target=home.clone();
+    const currentZone=nearestCampusZone(walker.node.position);
+    const zoneIndex=campusZoneOrder.indexOf(currentZone);
+    walker.destinationZone=campusZoneOrder[(zoneIndex+1+Math.max(0,idx%4))%campusZoneOrder.length];
+    walker.campusRoute=buildCampusTravelRoute(walker,walker.destinationZone);
+    walker.campusRouteIndex=0;walker.behaviorMode="travel";walker.behaviorClock=0;
+    walker.target=(walker.campusRoute[0]||campusTravelNodes[walker.destinationZone].target).clone();
    }
   }else if(walker.behaviorMode==="return"){
    const delta=walker.target.subtract(walker.node.position);delta.y=0;
@@ -669,7 +676,14 @@ function updateImportedCharacterMovement(now){
   }else if(walker.behaviorMode==="work"&&walker.behaviorClock>=walker.workDuration){
    // Setelah satu siklus kerja, otak memilih lokasi berikutnya. Tidak ada perintah
    // otomatis kembali ke studio asal; karyawan bebas berpindah antarzona kantor.
-   const destination=zoneForIntent(walker,behavior);
+   const currentZone=nearestCampusZone(walker.node.position);
+   let destination=zoneForIntent(walker,behavior);
+   // A completed work cycle in the same zone triggers a deliberate campus visit.
+   // This prevents employees from endlessly circling only their assigned studio.
+   if(destination===currentZone&&walker.lastVisitedZone===currentZone){
+    const currentIndex=campusZoneOrder.indexOf(currentZone);
+    destination=campusZoneOrder[(currentIndex+1+Math.max(0,idx%4))%campusZoneOrder.length];
+   }
    walker.destinationZone=destination;
    walker.campusRoute=buildCampusTravelRoute(walker,destination);
    walker.campusRouteIndex=0;
@@ -693,6 +707,7 @@ function updateImportedCharacterMovement(now){
      walker.target=route[walker.campusRouteIndex].clone();
     }else{
      walker.behaviorMode="work";walker.behaviorClock=0;
+     walker.lastVisitedZone=walker.destinationZone||nearestCampusZone(walker.node.position);
      walker.workDuration=randomFor(idx,7,13)*(behavior.focused?1.3:1);
      walker.target=walker.node.position.clone();
     }
