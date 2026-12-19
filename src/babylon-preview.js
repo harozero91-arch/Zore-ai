@@ -24,7 +24,7 @@ const status=document.getElementById("engineStatus");
 const qualitySelect=document.getElementById("quality");
 const mobile=matchMedia("(max-width:760px)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 let quality="auto",disposed=false,lastFrame=performance.now(),frames=0,fps=0;
-const engine=new Engine(canvas,false,{preserveDrawingBuffer:false,stencil:true,antialias:!mobile,powerPreference:"high-performance",failIfMajorPerformanceCaveat:false},false);
+const engine=new Engine(canvas,false,{preserveDrawingBuffer:false,stencil:true,antialias:true,powerPreference:"high-performance",failIfMajorPerformanceCaveat:false},false);
 window.__zoreOfficeDiagnostics={...(window.__zoreOfficeDiagnostics||{}),engineCreated:true,webglVersion:engine.webGLVersion||null};
 canvas.addEventListener("webglcontextlost",event=>{
  event.preventDefault();
@@ -53,8 +53,8 @@ const sun=new DirectionalLight("warmKey",new Vector3(-.45,-1,.35),scene);sun.pos
 function mat(name,color,rough=.7,metal=0){
  const m=new PBRMaterial(name,scene);m.albedoColor=Color3.FromHexString(color);m.roughness=rough;m.metallic=metal;return m;
 }
-const marble=mat("warm ivory travertine","#c8c0b2",.82,.015),wood=mat("natural light oak","#b58a5c",.62,.015),gold=mat("brushed champagne brass","#b99a68",.34,.62),wall=mat("warm limestone plaster","#e5ded1",.92),green=mat("olive moss upholstery","#536c55",.84),dark=mat("architectural charcoal metal","#252a2b",.48,.28),skin=mat("skin","#c58d68",.8),suit=mat("deep ink navy","#34424a",.76),glass=mat("display glass","#9bb4b2",.18,.08);
-const floorMain=mat("honed ivory limestone floor","#d4cfc4",.88,.01),floorExecutive=mat("executive pale stone floor","#c8c2b7",.86,.01),floor2D=mat("creative warm oak floor","#b38b62",.72,.01),floor3D=mat("production warm oak floor","#a9825b",.72,.01),floorEngineering=mat("engineering pale concrete floor","#c4c4ba",.88,.01),floorResearch=mat("research pale limestone floor","#d0c9bc",.88,.01),floorLine=mat("brushed brass floor inlay","#b59a70",.38,.58);
+const marble=mat("warm ivory travertine","#c8c0b2",.82,.015),wood=mat("natural light oak","#b58a5c",.58,.015),gold=mat("brushed champagne brass","#b99a68",.34,.62),wall=mat("warm limestone plaster","#eee9df",.86),green=mat("olive moss upholstery","#536c55",.84),dark=mat("architectural charcoal metal","#252a2b",.42,.32),skin=mat("skin","#c58d68",.8),suit=mat("deep ink navy","#34424a",.76),glass=mat("display glass","#9bb4b2",.18,.08);
+const floorMain=mat("honed natural oak floor","#b88d61",.62,.01),floorExecutive=mat("executive natural oak floor","#b58a5c",.60,.01),floor2D=mat("creative warm oak floor","#b38b62",.62,.01),floor3D=mat("production warm oak floor","#a9825b",.62,.01),floorEngineering=mat("engineering warm oak floor","#b18a61",.64,.01),floorResearch=mat("research warm oak floor","#b89168",.64,.01),floorLine=mat("brushed champagne floor inlay","#b59a70",.38,.58);
 function proceduralTexture(name,kind,base,seed=1){
  const texture=new DynamicTexture(name,{width:512,height:512},scene,false),ctx=texture.getContext();
  ctx.fillStyle=base;ctx.fillRect(0,0,512,512);
@@ -63,21 +63,61 @@ function proceduralTexture(name,kind,base,seed=1){
   for(let i=0;i<1800;i++){const x=rand()*512,y=rand()*512,r=.25+rand()*1.8;ctx.fillStyle=rand()>.5?"rgba(255,255,255,.10)":"rgba(80,70,55,.055)";ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
   for(let i=0;i<14;i++){ctx.strokeStyle="rgba(255,255,255,.10)";ctx.lineWidth=.6+rand();ctx.beginPath();let x=rand()*512,y=rand()*512;ctx.moveTo(x,y);for(let n=0;n<4;n++){x+=rand()*90-45;y+=rand()*70-35;ctx.lineTo(x,y);}ctx.stroke();}
  }else if(kind==="oak"){
-  for(let i=0;i<42;i++){const y=i*13+rand()*5;ctx.strokeStyle=rand()>.5?"rgba(75,45,22,.10)":"rgba(255,245,220,.16)";ctx.lineWidth=.7+rand()*2;ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(140,y-8,330,y+10,512,y-4);ctx.stroke();}
-  for(let i=0;i<16;i++){const x=rand()*512,y=rand()*512;ctx.strokeStyle="rgba(92,57,29,.09)";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(x,y,18+rand()*32,3+rand()*7,rand(),0,Math.PI*2);ctx.stroke();}
+  // Subtle plank layout, varied grain and knots prevent the floor from reading as a flat brown plane.
+  const plankH=64;
+  for(let row=0;row<8;row++){
+   const y=row*plankH,offset=(row%2)*96;
+   ctx.fillStyle=row%2?"rgba(255,238,210,.045)":"rgba(55,35,20,.035)";
+   ctx.fillRect(0,y,512,plankH);
+   ctx.strokeStyle="rgba(62,39,22,.22)";ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(0,y+.5);ctx.lineTo(512,y+.5);ctx.stroke();
+   for(let x=-offset;x<512;x+=192){
+    ctx.strokeStyle="rgba(62,39,22,.20)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+plankH);ctx.stroke();
+    ctx.strokeStyle="rgba(255,246,226,.18)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+2,y+2);ctx.lineTo(x+2,y+plankH-2);ctx.stroke();
+   }
+  }
+  for(let i=0;i<58;i++){const y=rand()*512,x=rand()*512;ctx.strokeStyle=rand()>.5?"rgba(75,45,22,.13)":"rgba(255,245,220,.19)";ctx.lineWidth=.6+rand()*1.5;ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+25,y-5,x+55,y+6,x+95,y-2);ctx.stroke();}
+  for(let i=0;i<13;i++){const x=rand()*512,y=rand()*512;ctx.strokeStyle="rgba(92,57,29,.13)";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(x,y,10+rand()*18,2+rand()*4,rand(),0,Math.PI*2);ctx.stroke();}
  }else{
   for(let i=0;i<2400;i++){ctx.fillStyle=rand()>.5?"rgba(255,255,255,.06)":"rgba(75,65,55,.035)";ctx.fillRect(rand()*512,rand()*512,1+rand()*2,1+rand()*2);}
  }
  texture.wrapU=texture.wrapV=1;texture.uScale=kind==="plaster"?1:2.5;texture.vScale=kind==="plaster"?1:2.5;texture.update(false);return texture;
 }
-function applyTexture(material,texture){material.albedoTexture=texture;material.albedoColor=Color3.White();material.useAlphaFromAlbedoTexture=false;}
+function applyTexture(material,texture){material.albedoTexture=texture;material.albedoColor=Color3.White();material.useAlphaFromAlbedoTexture=false;texture.wrapU=Texture.WRAP_ADDRESSMODE;texture.wrapV=Texture.WRAP_ADDRESSMODE;texture.anisotropicFilteringLevel=mobile?4:8;}
+function proceduralSurfaceMaps(name,kind,seed=1){
+ const size=512,height=new Float32Array(size*size);let state=seed>>>0;
+ const rand=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=y*size+x;let v=rand()*.10;
+  if(kind==="wood"){v+=Math.sin(y*.20+Math.sin(x*.025)*2.2)*.10+Math.sin(y*.055+x*.012)*.055+((y%64)<2?-.24:0)+((x%192)<2?-.12:0);}
+  else if(kind==="plaster"){v+=(rand()-.5)*.22+Math.sin(x*.09)*.018*Math.cos(y*.07);}
+  else if(kind==="metal"){v+=(rand()-.5)*.035+Math.sin(y*.8)*.012;}
+  height[i]=Math.max(0,Math.min(1,.5+v));
+ }
+ const normal=new DynamicTexture(name+" normal map",{width:size,height:size},scene,false),rough=new DynamicTexture(name+" roughness map",{width:size,height:size},scene,false);
+ const nc=normal.getContext(),rc=rough.getContext(),ni=nc.createImageData(size,size),ri=rc.createImageData(size,size);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=y*size+x,p=i*4,l=height[y*size+((x+size-1)%size)],r=height[y*size+((x+1)%size)],u=height[((y+size-1)%size)*size+x],d=height[((y+1)%size)*size+x];
+  let nx=(l-r)*2.4,ny=(u-d)*2.4,nz=1,len=Math.hypot(nx,ny,nz);
+  ni.data[p]=Math.round((nx/len*.5+.5)*255);ni.data[p+1]=Math.round((ny/len*.5+.5)*255);ni.data[p+2]=Math.round((nz/len*.5+.5)*255);ni.data[p+3]=255;
+  const rv=kind==="wood"?178+Math.round(height[i]*35):kind==="metal"?110+Math.round(height[i]*25):210+Math.round(height[i]*30);
+  ri.data[p]=ri.data[p+1]=ri.data[p+2]=rv;ri.data[p+3]=255;
+ }
+ nc.putImageData(ni,0,0);rc.putImageData(ri,0,0);normal.update(false);rough.update(false);
+ for(const t of [normal,rough]){t.wrapU=Texture.WRAP_ADDRESSMODE;t.wrapV=Texture.WRAP_ADDRESSMODE;t.anisotropicFilteringLevel=mobile?4:8;}
+ return {normal,rough};
+}
+function applySurfaceMaps(material,maps){material.bumpTexture=maps.normal;material.metallicTexture=maps.rough;material.useRoughnessFromMetallicTextureGreen=false;material.useRoughnessFromMetallicTextureBlue=false;material.useMetallnessFromMetallicTextureBlue=false;material.invertNormalMapY=false;}
 const stoneTexture=proceduralTexture("procedural ivory stone grain","stone","#d4cfc4",12);
 const oakTexture=proceduralTexture("procedural natural oak grain","oak","#b38b62",24);
-const plasterTexture=proceduralTexture("procedural limestone plaster","plaster","#e5ded1",36);
+const plasterTexture=proceduralTexture("procedural limestone plaster","plaster","#eee9df",36);
 // All walkable office zones use the same warm brown oak flooring; stone remains for small tabletops only.
 for(const m of [floorMain,floorExecutive,floor2D,floor3D,floorEngineering,floorResearch,wood])applyTexture(m,oakTexture);
 for(const m of [marble])applyTexture(m,stoneTexture);
 applyTexture(wall,plasterTexture);
+const oakSurfaceMaps=proceduralSurfaceMaps("oak plank","wood",81),plasterSurfaceMaps=proceduralSurfaceMaps("plaster micrograin","plaster",93),metalSurfaceMaps=proceduralSurfaceMaps("brushed metal","metal",107);
+for(const m of [floorMain,floorExecutive,floor2D,floor3D,floorEngineering,floorResearch,wood])applySurfaceMaps(m,oakSurfaceMaps);
+applySurfaceMaps(wall,plasterSurfaceMaps);
+applySurfaceMaps(gold,metalSurfaceMaps);
 const cutawayRoofMeshes=[],cutawayWallMeshes=[];
 function box(name,w,h,d,x,y,z,material,opts={}){const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d,...opts},scene);m.position.set(x,y,z);m.material=material;if(/roof|canopy|ceiling/i.test(name))cutawayRoofMeshes.push(m);if(/exterior wall|.*interior wall|.*front .*wall|left .*wall|right .*wall/i.test(name))cutawayWallMeshes.push(m);return m;}
 function cylinder(name,diam,height,x,y,z,material,tess=20){const m=MeshBuilder.CreateCylinder(name,{diameter:diam,height,tessellation:tess},scene);m.position.set(x,y,z);m.material=material;return m;}
@@ -116,6 +156,19 @@ function hqWing(name,x,z,w,d,accent,floorMaterial){
  box(name+" left upper glass partition",.09,2.25,d-1,x-w/2,2.36,z,glassPartition);
  box(name+" right upper glass partition",.09,2.25,d-1,x+w/2,2.36,z,glassPartition);
  for(let gx=x-w/2;gx<=x+w/2;gx+=4)box(name+" rear glass mullion",.055,2.3,.12,gx,2.36,z-d/2,blackFrame);
+ // Interior-facing feature wall: warm acoustic backing, timber battens and restrained ZORE cyan reveal.
+ box(name+" rear acoustic feature backing",Math.min(8,w*.42),.92,.10,x,.70,z-d/2+.20,linen);
+ const featureW=Math.min(7.6,w*.40);
+ for(let sx=x-featureW/2;sx<=x+featureW/2+.01;sx+=.34){
+  box(name+" oak acoustic wall batten",.055,.82,.07,sx,.70,z-d/2+.28,wood);
+ }
+ box(name+" feature wall lower brass reveal",featureW,.035,.08,x,.20,z-d/2+.27,gold);
+ box(name+" feature wall cyan light reveal",featureW*.72,.045,.07,x,1.19,z-d/2+.27,trimMat);
+ // Warm wall sconces add depth without filling the room with large decorative meshes.
+ for(const sx of [x-featureW*.38,x+featureW*.38]){
+  box(name+" wall sconce backplate",.20,.42,.08,sx,1.95,z-d/2+.12,blackFrame);
+  box(name+" wall sconce diffuser",.13,.28,.06,sx,1.95,z-d/2+.20,gold);
+ }
  box(name+" front left low divider",w*.20,1.25,.28,x-w*.40,.64,z+d/2,wingMat);
  box(name+" front right low divider",w*.20,1.25,.28,x+w*.40,.64,z+d/2,wingMat);
  /* Distinctive illuminated studio identity marker, kept at human scale. */
@@ -158,8 +211,8 @@ for(const side of [-1,1]){
  const railX=stairX+side*(stairWidth/2+.10);
  const stringer=box("atrium stair aligned stringer",.16,.34,stairLength,railX,.16+(stairCount-1)*stairRise/2,stairStartZ-stairLength/2,blackFrame);
  stringer.rotation.x=stairAngle;
- for(let n=0;n<=4;n++){
-  const t=n/4,postY=.72+t*(stairCount*stairRise),postZ=stairStartZ-t*stairLength;
+ for(let n=0;n<=stairCount;n++){
+  const t=n/stairCount,postY=.72+t*(stairCount*stairRise),postZ=stairStartZ-t*stairLength;
   box("atrium stair glass baluster",.055,1.0,.055,railX,postY,postZ,glassPartition);
  }
  const handrail=box("atrium stair continuous oak handrail",.13,.13,stairLength+.2,railX,.88+(stairCount-1)*stairRise/2,stairStartZ-stairLength/2,wood);
@@ -167,6 +220,11 @@ for(const side of [-1,1]){
 }
 box("atrium stair upper landing",stairWidth+1,.18,2.4,stairX,stairCount*stairRise,stairStartZ-stairLength-1.0,cafeWood);
 box("atrium stair lower landing",stairWidth+1,.18,1.8,stairX,.08,stairStartZ+.95,cafeWood);
+ // Continuous side skirting and landing edge details keep the stair assembly visually joined.
+ for(const side of [-1,1]){
+  box("atrium stair landing edge trim",.12,.12,2.35,stairX+side*(stairWidth/2+.48),.20,stairStartZ+.95,gold);
+ }
+
 /* The wing volumes physically meet the central HQ hub and corridor spine. */
 hqWing("2D CREATIVE WING",-23,-15,24,20,"#596d80",floor2D);
 hqWing("3D PRODUCTION WING",23,-15,24,20,"#526f7d",floor3D);
@@ -195,6 +253,10 @@ addOfficeLight("engineering ceiling light",28,6.1,20,"#e8eee4",.72,28);
 addOfficeLight("research ceiling light",-28,6.1,20,"#fff0d8",.72,28);
 addOfficeLight("cafe pendant warm pool",0,4.6,-22,"#ffe1b5",.46,16);
 addOfficeLight("atrium skylight fill",0,7.2,0,"#fff3df",.38,34);
+addOfficeLight("northwest feature wall wash",-23,2.7,-24,"#ffe7c9",.22,10);
+addOfficeLight("northeast feature wall wash",23,2.7,-24,"#ffe7c9",.22,10);
+addOfficeLight("southwest feature wall wash",-23,2.7,6,"#ffe7c9",.22,10);
+addOfficeLight("southeast feature wall wash",23,2.7,6,"#ffe7c9",.22,10);
 /* Glass atrium opening above the existing executive office preserves its visibility. */
 box("atrium north glass canopy",30,.12,3,0,8.0,-13,windowMat);
 box("atrium south glass canopy",30,.12,3,0,8.0,13,windowMat);
@@ -286,6 +348,78 @@ for(const dept of departmentLayouts){
    addWorkstationMesh(box("research report stack "+n,.65,.16,.48,x+1.1,1.36,z+.05,marble));
   }
  }
+}
+
+
+/* DETAILED ERGONOMIC WORKSTATIONS — replace blocky placeholder desks and chairs with assembled furniture. */
+const furnitureWood=mat("workstation warm oak veneer","#b88755",.38,.02);
+const furnitureEdge=mat("workstation oak edge banding","#795236",.48,.02);
+const furnitureMetal=mat("workstation satin graphite metal","#343e48",.30,.72);
+const furnitureFabric=mat("ergonomic chair charcoal mesh","#303e4a",.88,.01);
+const furnitureFabricSide=mat("ergonomic chair padded side","#455665",.82,.01);
+const furnitureRubber=mat("chair caster rubber","#171d24",.92,.01);
+const furnitureScreen=mat("monitor glass screen","#101d2a",.16,.22);
+const furnitureKey=mat("keyboard keycaps","#28333e",.62,.08);
+const detailedFurnitureMeshes=[];
+function fbox(name,w,h,d,x,y,z,m,bevel=.035){
+ const mesh=box(name,w,h,d,x,y,z,m);
+ if(bevel>0){mesh.enableEdgesRendering();mesh.edgesWidth=1.0;mesh.edgesColor=new Color4(.12,.15,.18,.22);}
+ detailedFurnitureMeshes.push(mesh);return mesh;
+}
+function fcy(name,diam,height,x,y,z,m,tess=20){
+ const mesh=cylinder(name,diam,height,x,y,z,m,tess);detailedFurnitureMeshes.push(mesh);return mesh;
+}
+for(let idx=0;idx<workstationAnchors.length;idx++){
+ const a=workstationAnchors[idx];if(!a)continue;
+ const {x,z}=a,n=idx+1,seatZ=a.seatZ;
+ // Hide primitive placeholders; retain monitor screens and department-specific accessories.
+ for(const mesh of workstationFurniture){
+  if(mesh.name.includes("workstation desk "+n)||mesh.name.includes("workstation desk edge "+n)||mesh.name.includes("workstation chair seat "+n)||mesh.name.includes("workstation chair back "+n)||mesh.name.includes("workstation chair post "+n)||mesh.name.includes("workstation chair base "+n))mesh.setEnabled(false);
+ }
+ // Real desk assembly: veneered top, edge band, apron, four metal legs and adjustable feet.
+ fbox("detailed desk oak top "+n,2.72,.13,1.42,x,1.20,z,furnitureWood,.06);
+ fbox("detailed desk front edge "+n,2.74,.055,.055,x,1.13,z+.70,furnitureEdge,.018);
+ fbox("detailed desk rear edge "+n,2.74,.055,.055,x,1.13,z-.70,furnitureEdge,.018);
+ fbox("detailed desk modesty apron "+n,2.15,.25,.07,x,1.00,z-.61,furnitureEdge,.025);
+ for(const dx of [-1.18,1.18])for(const dz of [-.57,.57]){
+  fbox("desk metal leg "+n, .075,.98,.075,x+dx,.68,z+dz,furnitureMetal,.018);
+  fcy("desk leveling foot "+n,.10,.10,x+dx,.15,z+dz,furnitureRubber,12);
+ }
+ fbox("desk cable tray "+n,1.35,.07,.30,x,1.02,z-.42,furnitureMetal,.02);
+ // Monitor gets a slim bezel, neck, broad weighted foot and camera.
+ fbox("monitor premium bezel "+n,1.28,.84,.075,x,2.02,z-.48,furnitureMetal,.045);
+ fbox("monitor active glass "+n,1.17,.72,.012,x,2.03,z-.435,furnitureScreen,.025);
+ fcy("monitor pivot neck "+n,.095,.27,x,1.56,z-.48,furnitureMetal,16);
+ fbox("monitor weighted base "+n,.48,.045,.30,x,1.40,z-.45,furnitureMetal,.035);
+ fcy("monitor webcam "+n,.045,.025,x,2.43,z-.425,furnitureMetal,12);
+ // Keyboard with individual key rows and a separate mouse on a desk mat.
+ fbox("desk leather mat "+n,1.18,.018,.48,x-.12,1.285,z+.24,furnitureFabricSide,.035);
+ fbox("keyboard body "+n,.82,.045,.28,x-.16,1.32,z+.22,furnitureMetal,.025);
+ for(let row=0;row<3;row++)for(let key=0;key<11;key++)
+  fbox("keyboard key "+n+" "+row+" "+key,.052,.012,.045,x-.53+key*.073,1.349,z+.13+row*.075,furnitureKey,.006);
+ fbox("mouse body "+n,.15,.055,.22,x+.52,1.33,z+.22,furnitureMetal,.06);
+ fbox("mouse scroll "+n,.025,.018,.045,x+.52,1.365,z+.18,furnitureFabricSide,.008);
+ // Ergonomic task chair: padded seat, mesh back, lumbar support, armrests, gas lift and five-star caster base.
+ fbox("ergonomic chair seat cushion "+n,.86,.19,.82,x,.91,seatZ,furnitureFabric,.12);
+ fbox("ergonomic chair seat pan "+n,.92,.09,.86,x,.82,seatZ,furnitureMetal,.04);
+ fbox("ergonomic chair back mesh "+n,.82,1.02,.12,x,1.48,seatZ+.38,furnitureFabric,.12);
+ fbox("ergonomic chair lumbar pad "+n,.70,.22,.14,x,1.27,seatZ+.29,furnitureFabricSide,.07);
+ for(const dx of [-.40,.40]){
+  fbox("chair back side frame "+n,.065,.95,.10,x+dx,1.48,seatZ+.35,furnitureMetal,.02);
+  fbox("chair arm support "+n,.065,.42,.065,x+dx,.98,seatZ+.02,furnitureMetal,.02);
+  fbox("chair padded armrest "+n,.16,.075,.42,x+dx,1.20,seatZ+.02,furnitureFabricSide,.035);
+ }
+ fcy("chair gas lift "+n,.12,.48,x,.56,seatZ,furnitureMetal,20);
+ fcy("chair central hub "+n,.25,.12,x,.32,seatZ,furnitureMetal,20);
+ for(let spoke=0;spoke<5;spoke++){
+  const angle=spoke*Math.PI*2/5,ex=x+Math.cos(angle)*.48,ez=seatZ+Math.sin(angle)*.48;
+  const leg=fbox("chair five star base spoke "+n,.52,.065,.09,(x+ex)/2,.25,(seatZ+ez)/2,furnitureMetal,.025);
+  leg.rotation.y=-angle;
+  fcy("chair caster wheel "+n,.15,.075,ex,.17,ez,furnitureRubber,16).rotation.z=Math.PI/2;
+ }
+ // Small cable grommet and under-desk power module complete the workstation detail.
+ fcy("desk cable grommet "+n,.075,.018,x+.98,1.275,z-.48,furnitureMetal,16);
+ fbox("desk power module "+n,.30,.12,.18,x-.92,.98,z-.48,furnitureMetal,.02);
 }
 
 /* PREMIUM STUDIO DRESSING — lightweight real 3D props, kept around room edges. */
@@ -1043,7 +1177,7 @@ let shadows=null;
 if(!mobile){shadows=new ShadowGenerator(1024,sun);shadows.useBlurExponentialShadowMap=true;shadows.blurKernel=16;for(const mesh of scene.meshes){if(mesh.name.includes("employee")||mesh.name.includes("desk")||mesh.name.includes("chair"))shadows.addShadowCaster(mesh);}}
 function applyQuality(next){
  quality=next;
- const level=next==="high"?1:next==="low"?(mobile?1.5:1.35):(mobile?1.35:1.05);
+ const level=next==="high"?1:next==="low"?(mobile?1.5:1.35):(mobile?1.15:1.0);
  engine.setHardwareScalingLevel(level);
  if(shadows)shadows.getShadowMap().refreshRate=next==="low"?2:1;
 }
