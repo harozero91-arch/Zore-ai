@@ -1,4 +1,5 @@
 import { supabase } from "./supabase.js";
+import JSZip from "jszip";
 import { Engine } from "@babylonjs/core/Engines/engine";
 import { Scene } from "@babylonjs/core/scene";
 import { Vector3 } from "@babylonjs/core/Maths/math.vector";
@@ -1238,7 +1239,6 @@ async function loadBundledOffice(){
   const response=await fetch("/assets/zore-virtual-office-12-employees.zip");
   if(!response.ok)throw new Error("Paket GLB tidak ditemukan ("+response.status+").");
   const zipBytes=await response.arrayBuffer();
-  const {default:JSZip}=await import("https://cdn.jsdelivr.net/npm/jszip@3.10.1/+esm");
   const archive=await JSZip.loadAsync(zipBytes);
   const entry=archive.file("zore_virtual_office_12_employees.glb");
   if(!entry)throw new Error("Model utama tidak ditemukan di dalam ZIP.");
