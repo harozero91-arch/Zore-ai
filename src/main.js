@@ -194,8 +194,8 @@ function renderOrganization(){
   </section>`;
 }
 const EMPLOYEE_AI_TOOLS = {
-  "CEO":["Gemini untuk analisis strategi dan keputusan","Hermes Agent + GroqCloud untuk tinjauan independen bila workflow review tersedia"],
-  "AI Creative Manager":["Gemini untuk perencanaan, pembagian tugas, dan QA","Hermes Agent + GroqCloud untuk tinjauan independen bila workflow review tersedia","Google Search grounding bila riset web diaktifkan"],
+  "CEO":["Gemini untuk analisis strategi, evaluasi, dan keputusan"],
+  "AI Creative Manager":["Gemini untuk perencanaan, pembagian tugas, dan QA","Google Search grounding bila riset web diaktifkan"],
   "AI Scriptwriter":["Gemini untuk ide, struktur cerita, dialog, dan naskah","Google Search grounding bila riset web diaktifkan","Gemini Notebook opsional; perlu dokumen/hasil impor dari pemilik"],
   "AI Storyboard Artist":["Gemini untuk breakdown adegan, shot list, dan prompt panel","Krita untuk aset/panel 2D melalui runner produksi bila workflow dijalankan","Blender bila brief membutuhkan previs atau aset 3D","FFmpeg untuk animatic/video pratinjau bila workflow dijalankan"],
   "AI Character Designer":["Gemini untuk konsep, anatomi, kostum, ekspresi, dan model sheet","Krita untuk ilustrasi dan aset 2D melalui runner produksi","Blender bila desain perlu model 3D"],
@@ -205,7 +205,7 @@ const EMPLOYEE_AI_TOOLS = {
   "AI Graphic Designer & Video Editor":["Gemini untuk art direction, desain, dan rencana editing","FFmpeg/FFprobe untuk editing, encoding, dan QA video","Stitch opsional untuk referensi UI; perlu dijalankan dan diimpor manual"],
   "AI 3D Modeler":["Gemini untuk spesifikasi modeling dan skrip Blender Python","Blender Worker untuk modeling, material, render, dan ekspor .blend/.glb"],
   "AI 3D Animator":["Gemini untuk arahan rigging, gerak, dan skrip Blender Python","Blender Worker untuk rigging, animasi, dan render","FFmpeg untuk merangkai frame menjadi video bila diminta"],
-  "AI Visual Reverse Engineer & Code Specialist":["Gemini untuk analisis kode, debugging, dan implementasi","Hermes Agent + GroqCloud untuk tinjauan independen bila workflow review tersedia","Toolchain proyek: JavaScript/TypeScript, browser/build/test yang tersedia pada runner"]
+  "AI Visual Reverse Engineer & Code Specialist":["Gemini untuk analisis kode, debugging, dan implementasi","Toolchain proyek: JavaScript/TypeScript, browser/build/test yang tersedia pada runner"]
 };
 function renderAiStack(employee){
   const tools=EMPLOYEE_AI_TOOLS[employee.role]||["Gemini untuk analisis dan perencanaan; alat produksi dipilih sesuai kebutuhan tugas."];
@@ -215,7 +215,7 @@ function renderAiStack(employee){
   return `<section class="employee-ai-stack employee-ai-compact">
     <div class="employee-ai-heading"><span>PEMILIHAN ALAT KERJA OTOMATIS</span><h3>AI dan aplikasi sesuai tugas</h3></div>
     <div class="ai-tool-summary">
-      <div><span class="ai-stack-label">MODEL AI BACKEND</span><strong>Gemini · dipanggil oleh worker ZORE AI</strong><small>Worker office-worker aktif · v107</small></div>
+      <div><span class="ai-stack-label">MODEL AI BACKEND</span><strong>Gemini saja · dipanggil oleh worker ZORE AI</strong><small>Worker office-worker aktif · v107</small></div>
       <div><span class="ai-stack-label">ALAT KHUSUS JABATAN</span><ul>${toolTags}</ul></div>
       <div><span class="ai-stack-label">RUNNER PRODUKSI</span><strong>Blender · Krita · FFmpeg · FFprobe</strong><small>Dipasang di GitHub Actions saat workflow produksi video dijalankan; bukan aplikasi yang otomatis berjalan terus-menerus.</small></div>
     </div>
