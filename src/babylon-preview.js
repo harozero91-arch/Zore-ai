@@ -13,6 +13,7 @@ import { DynamicTexture } from "@babylonjs/core/Materials/Textures/dynamicTextur
 import { Texture } from "@babylonjs/core/Materials/Textures/texture";
 import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera";
 import { ShadowGenerator } from "@babylonjs/core/Lights/Shadows/shadowGenerator";
+import { DefaultRenderingPipeline } from "@babylonjs/core/PostProcesses/RenderPipeline/Pipelines/defaultRenderingPipeline";
 import { TransformNode } from "@babylonjs/core/Meshes/transformNode";
 import { SceneLoader } from "@babylonjs/core/Loading/sceneLoader";
 import { AnimationGroup } from "@babylonjs/core/Animations/animationGroup";
@@ -1176,7 +1177,12 @@ restoreButton.addEventListener("click",()=>{
 });
 let shadows=null;
 shadows=new ShadowGenerator(mobile?512:1536,sun);shadows.useBlurExponentialShadowMap=true;shadows.blurKernel=mobile?12:24;shadows.bias=.0005;shadows.normalBias=.02;
-for(const mesh of scene.meshes){if(mesh.name.includes("employee")||mesh.name.includes("desk")||mesh.name.includes("chair")||mesh.name.includes("workstation")||mesh.name.includes("detailed desk")||mesh.name.includes("ergonomic chair"))shadows.addShadowCaster(mesh);if(mesh.material&&("receiveShadows" in mesh))mesh.receiveShadows=true;}
+for(const mesh of scene.meshes){if(mesh.name.includes("employee")||mesh.name.includes("desk")||mesh.name.includes("chair")||mesh.name.includes("workstation")||mesh.name.includes("detailed desk")||mesh.name.includes("ergonomic chair"))shadows.addShadowCaster(mesh);mesh.receiveShadows=true;}
+const renderPipeline=new DefaultRenderingPipeline("zorePhotorealPipeline",true,scene,[camera]);
+renderPipeline.fxaaEnabled=true;
+renderPipeline.samples=mobile?1:4;
+renderPipeline.imageProcessingEnabled=false;
+renderPipeline.bloomEnabled=false;
 function applyQuality(next){
  quality=next;
  const level=next==="high"?(mobile?.9:.75):next==="low"?(mobile?1.5:1.35):(mobile?1.0:.85);
