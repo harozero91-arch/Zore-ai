@@ -111,3 +111,11 @@ test("employee profile handler rejects unknown employee IDs instead of showing a
   assert.match(source, /EMPLOYEE_PROFILES\.find\(e=>e\.id===String\(id\)\)/);
   assert.match(source, /Profil karyawan tidak ditemukan/);
 });
+
+test("virtual office ZIP loader uses the bundled JSZip dependency instead of a runtime CDN", () => {
+  const packageJson = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  const source = readFileSync(new URL("../src/babylon-preview.js", import.meta.url), "utf8");
+  assert.ok(packageJson.dependencies?.jszip, "JSZip must be installed as a local project dependency");
+  assert.match(source, /import JSZip from ["']jszip["']/);
+  assert.doesNotMatch(source, /cdn\.jsdelivr\.net\/npm\/jszip/);
+});
