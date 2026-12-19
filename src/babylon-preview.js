@@ -435,6 +435,9 @@ for(let idx=0;idx<workstationAnchors.length;idx++){
 
  // ZORE DESK DETAIL PASS 2 — compact, believable everyday desk accessories and storage.
  // Keep accessories low-profile so the 12 workstations remain readable on mobile GPUs.
+ for(let detailIdx=0;detailIdx<workstationAnchors.length;detailIdx++){
+  const detailAnchor=workstationAnchors[detailIdx];if(!detailAnchor)continue;
+  const {x,z}=detailAnchor,n=detailIdx+1;
  const drawerCabinet=fbox("under desk oak drawer cabinet "+n,.48,.43,.54,x-1.00,.78,z-.34,furnitureWood,.035);
  fbox("drawer cabinet dark toe kick "+n,.43,.07,.48,x-1.00,.53,z-.34,furnitureMetal,.018);
  for(let drawer=0;drawer<2;drawer++){
@@ -457,6 +460,7 @@ for(let idx=0;idx<workstationAnchors.length;idx++){
   pencil.rotation.z=(pen-1)*.12;
  }
 
+ }
 /* PREMIUM STUDIO DRESSING — lightweight real 3D props, kept around room edges. */
 const decorMat=mat("studio decor matte","#263746",.58,.18);
 const decorCyan=mat("studio decor cyan","#28c9d8",.32,.48);
