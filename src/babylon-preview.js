@@ -1175,10 +1175,11 @@ restoreButton.addEventListener("click",()=>{
  restoreButton.hidden=true;status.textContent="Kantor prosedural Babylon.js dipulihkan";
 });
 let shadows=null;
-if(!mobile){shadows=new ShadowGenerator(1024,sun);shadows.useBlurExponentialShadowMap=true;shadows.blurKernel=16;for(const mesh of scene.meshes){if(mesh.name.includes("employee")||mesh.name.includes("desk")||mesh.name.includes("chair"))shadows.addShadowCaster(mesh);}}
+shadows=new ShadowGenerator(mobile?512:1536,sun);shadows.useBlurExponentialShadowMap=true;shadows.blurKernel=mobile?12:24;shadows.bias=.0005;shadows.normalBias=.02;
+for(const mesh of scene.meshes){if(mesh.name.includes("employee")||mesh.name.includes("desk")||mesh.name.includes("chair")||mesh.name.includes("workstation")||mesh.name.includes("detailed desk")||mesh.name.includes("ergonomic chair"))shadows.addShadowCaster(mesh);if(mesh.material&&("receiveShadows" in mesh))mesh.receiveShadows=true;}
 function applyQuality(next){
  quality=next;
- const level=next==="high"?1:next==="low"?(mobile?1.5:1.35):(mobile?1.15:1.0);
+ const level=next==="high"?(mobile?.9:.75):next==="low"?(mobile?1.5:1.35):(mobile?1.0:.85);
  engine.setHardwareScalingLevel(level);
  if(shadows)shadows.getShadowMap().refreshRate=next==="low"?2:1;
 }
