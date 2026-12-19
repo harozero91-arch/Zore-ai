@@ -133,7 +133,9 @@ Deno.serve(async (req: Request) => {
 
     const sourceVersion=Number(task.version||1), targetVersion=sourceVersion+1;
     const sameVersionRuns=(previousRuns||[]).filter((item:any)=>Number(item.source_version)===sourceVersion);
-    const usedAttempts=sameVersionRuns.reduce((sum:number,item:any)=>sum+Math.max(1,Number(item.attempt||0)),0);
+    // Provider/quota failures happen before any employee repair attempt (attempt=0).
+    // They must not consume the three actual repair attempts for this source version.
+    const usedAttempts=sameVersionRuns.reduce((sum:number,item:any)=>sum+Math.max(0,Number(item.attempt||0)),0);
     if(usedAttempts>=3){
       const reason="Batas maksimal tiga percobaan Self-Repair untuk versi "+sourceVersion+" telah tercapai. Perbaikan otomatis dihentikan agar tidak mengulang tanpa batas; diperlukan analisis baru.";
       await db.from("office_reports").insert({owner_id:user.id,task_id:taskId,employee_idx:task.employee_idx,kind:"issue",body:reason});
@@ -262,6 +264,10 @@ Deno.serve(async (req: Request) => {
     const retryMatch=reason.match(/coba lagi setelah\s+(\d+)\s+detik/i);
     const retryAfterSeconds=dailyQuotaExhausted?null:Math.max(5,Math.min(3600,Number(retryMatch?.[1]||60)));
     if(activeRunId) await db.from("office_task_repair_runs").update({status:"failed",blocked_reason:reason,test_report:{provider_trace:providerTrace},updated_at:new Date().toISOString()}).eq("id",activeRunId);
+    // Keep the task's visible error synchronized with the latest blocker rather than
+    // leaving an obsolete MIME message after the worker has accepted the JS MIME alias.
+    await db.from("office_tasks").update({last_error:clamp(reason,1200),updated_at:new Date().toISOString()})
+      .eq("owner_id",user?.id||"").eq("id",String((typeof taskId!=="undefined"?taskId:"")));
     return json({
       error:dailyQuotaExhausted?"Kuota harian Gemini Free Tier telah habis. Tidak ada retry otomatis; tunggu reset kuota atau periksa batas di Google AI Studio. "+reason:reason,
       run_id:activeRunId,
