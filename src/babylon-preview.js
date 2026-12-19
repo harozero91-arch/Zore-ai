@@ -280,6 +280,82 @@ for(const [tx,tz] of [[-34,-25],[-34,25],[34,-25],[34,25],[-18,-27],[18,-27],[-1
  cylinder("HQ landscape tree trunk",.55,3,tx,1.2,tz,wood,10);
  sphere("HQ landscape canopy",4.2,tx,3.8,tz,lawnMat);
 }
+/* WHOLE-OFFICE ARCHITECTURAL PASS — facade rhythm, thresholds, ceiling structure and landscape. */
+const architecturalConcrete=mat("architectural warm concrete","#c9c1b3",.88,.01);
+const facadeBronze=mat("dark bronze facade hardware","#353b3b",.32,.58);
+const acousticOak=mat("architectural oak slat finish","#9d744c",.54,.02);
+const softStone=mat("pale stone architectural trim","#e2dbcf",.76,.01);
+const landscapeStone=mat("landscape honed stone","#bdb5a8",.86,.01);
+applySurfaceMaps(acousticOak,oakSurfaceMaps);
+applySurfaceMaps(facadeBronze,metalSurfaceMaps);
+applySurfaceMaps(architecturalConcrete,plasterSurfaceMaps);
+/* Continuous plinth, recessed shadow gap and upper fascia visually tie all four wings together. */
+box("HQ continuous exterior stone plinth",76,.48,.96,0,.02,-27.58,architecturalConcrete);
+box("HQ continuous south exterior stone plinth",76,.48,.96,0,.02,27.58,architecturalConcrete);
+box("HQ continuous west exterior stone plinth",.96,.48,56,-37.58,.02,0,architecturalConcrete);
+box("HQ continuous east exterior stone plinth",.96,.48,56,37.58,.02,0,architecturalConcrete);
+for(const z of [-27.96,27.96]){
+ box("HQ facade bronze head channel",76,.18,.24,0,8.78,z,facadeBronze);
+ box("HQ facade stone sill band",76,.22,.34,0,.38,z,softStone);
+ for(let x=-33;x<=33;x+=12){
+  box("HQ facade structural stone pier",.34,8.2,.42,x,4.45,z,architecturalConcrete);
+  box("HQ facade pier bronze reveal",.045,7.7,.06,x+.23,4.45,z+(z<0?.24:-.24),gold);
+ }
+}
+for(const x of [-37.96,37.96]){
+ box("HQ side facade bronze head channel",.24,.18,56,x,8.78,0,facadeBronze);
+ box("HQ side facade stone sill band",.34,.22,56,x,.38,0,softStone);
+ for(let z=-21;z<=21;z+=12)box("HQ side facade structural stone pier",.42,8.2,.34,x,4.45,z,architecturalConcrete);
+}
+/* Human-scale wall baseboards and timber ceiling-edge beams add depth to circulation. */
+for(const z of [-26.95,26.95]){
+ box("HQ interior continuous oak skirting",72,.22,.12,0,.12,z,acousticOak);
+ box("HQ interior upper shadow cornice",72,.16,.18,0,8.35,z,facadeBronze);
+}
+for(const x of [-36.95,36.95]){
+ box("HQ interior side oak skirting",.12,.22,54,x,.12,0,acousticOak);
+ box("HQ interior side upper shadow cornice",.18,.16,54,x,8.35,0,facadeBronze);
+}
+/* Repeated structural columns and slim ceiling rafts give the open office a believable scale. */
+for(const x of [-30,-15,0,15,30]){
+ for(const z of [-24,0,24]){
+  if(Math.abs(x)===30||Math.abs(z)===24){
+   box("HQ structural column stone core",.48,8.0,.48,x,3.85,z,architecturalConcrete);
+   box("HQ column bronze collar",.58,.16,.58,x,7.75,z,facadeBronze);
+   box("HQ column dark foot",.62,.28,.62,x,.14,z,facadeBronze);
+  }
+ }
+}
+for(const [x,z,w,d] of [[-23,-15,20,16],[23,-15,20,16],[-23,15,20,16],[23,15,20,16]]){
+ box("department ceiling raft oak perimeter",w,.12,.16,x,7.65,z-d/2,acousticOak);
+ box("department ceiling raft oak perimeter",w,.12,.16,x,7.65,z+d/2,acousticOak);
+ box("department ceiling raft cross beam",.16,.12,d,x-w/2,7.65,z,acousticOak);
+ box("department ceiling raft cross beam",.16,.12,d,x+w/2,7.65,z,acousticOak);
+ for(let lx=x-w/2+2;lx<x+w/2;lx+=4){
+  box("recessed linear ceiling light housing",.12,.08,d-2,lx,7.72,z,facadeBronze);
+  box("recessed linear ceiling light diffuser",.08,.035,d-2.2,lx,7.665,z,softStone);
+ }
+}
+/* Landscape edges, low planters and bollard lighting finish the arrival perimeter. */
+for(const [x,z,w,d] of [[-28,-30,15,2.2],[28,-30,15,2.2],[-28,30,15,2.2],[28,30,15,2.2],[-40,0,2.2,24],[40,0,2.2,24]]){
+ box("HQ perimeter landscape stone planter",w,.62,d,x,.10,z,landscapeStone);
+ box("HQ planter recessed dark soil",w-.22,.12,d-.22,x,.43,z,lawnMat);
+ for(let i=0;i<Math.max(2,Math.floor(w/3));i++){
+  const px=x-w/2+1.2+i*(w-2.4)/Math.max(1,Math.floor(w/3)-1);
+  sphere("HQ planter foliage cluster",.9,px,.95,z,leafMat);
+ }
+}
+for(const [x,z] of [[-34,-31],[-22,-31],[22,-31],[34,-31],[-34,31],[-22,31],[22,31],[34,31]]){
+ cylinder("HQ pathway bollard base",.22,.16,x,.48,z,facadeBronze,16);
+ cylinder("HQ pathway bollard stem",.10,.78,x,.92,z,facadeBronze,12);
+ cylinder("HQ pathway bollard warm diffuser",.16,.12,x,1.36,z,softStone,16);
+ addOfficeLight("HQ landscape bollard light",x,1.42,z,"#ffe6c2",.12,5);
+}
+/* Door thresholds are visibly articulated instead of ending as bare wall openings. */
+for(const [x,z] of [[-11,-8],[11,-8],[-11,8],[11,8],[0,-18],[0,18]]){
+ box("HQ circulation threshold stone sill",3.2,.08,.42,x,.04,z,softStone);
+ box("HQ circulation threshold bronze inlay",2.8,.025,.055,x,.095,z,facadeBronze);
+}
 const campusZones={
  executive:{label:"Direksi",target:new Vector3(0,2,0),radius:27},
  creative:{label:"Studio 2D",target:new Vector3(-23,3,-15),radius:18},
