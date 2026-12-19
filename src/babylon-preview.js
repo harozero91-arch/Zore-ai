@@ -432,6 +432,31 @@ for(let idx=0;idx<workstationAnchors.length;idx++){
  fbox("desk power module "+n,.30,.12,.18,x-.92,.98,z-.48,furnitureMetal,.02);
 }
 
+
+ // ZORE DESK DETAIL PASS 2 — compact, believable everyday desk accessories and storage.
+ // Keep accessories low-profile so the 12 workstations remain readable on mobile GPUs.
+ const drawerCabinet=fbox("under desk oak drawer cabinet "+n,.48,.43,.54,x-1.00,.78,z-.34,furnitureWood,.035);
+ fbox("drawer cabinet dark toe kick "+n,.43,.07,.48,x-1.00,.53,z-.34,furnitureMetal,.018);
+ for(let drawer=0;drawer<2;drawer++){
+  const dy=.70+drawer*.17;
+  fbox("drawer front "+n+" "+drawer,.46,.14,.035,x-1.00,dy,z-.055,furnitureEdge,.012);
+  fcy("drawer pull "+n+" "+drawer,.035,.13,x-1.00,dy,z-.025,furnitureMetal,12).rotation.z=Math.PI/2;
+ }
+ // A warm task lamp: weighted base, articulated stem and shallow shade.
+ fcy("desk task lamp base "+n,.25,.035,x+1.02,1.30,z-.38,furnitureMetal,20);
+ const lampStem=fbox("desk task lamp lower arm "+n,.045,.40,.045,x+1.02,1.50,z-.38,furnitureMetal,.012);lampStem.rotation.z=-.18;
+ const lampUpper=fbox("desk task lamp upper arm "+n,.04,.34,.04,x+1.02,1.82,z-.38,furnitureMetal,.012);lampUpper.rotation.z=.48;
+ const lampShade=fcy("desk task lamp shade "+n,.25,.12,x+1.10,1.98,z-.38,furnitureMetal,20);
+ lampShade.material.emissiveColor=new Color3(.12,.095,.055);
+ // Notebook, pen and a small desk organizer provide scale cues without visual clutter.
+ fbox("desk notebook cover "+n,.34,.035,.46,x-.94,1.30,z+.34,furnitureFabricSide,.012);
+ fbox("desk notebook paper "+n,.30,.012,.42,x-.94,1.322,z+.34,linen,.008);
+ fcy("desk pen holder "+n,.14,.22,x+1.08,1.42,z+.28,furnitureMetal,16);
+ for(let pen=0;pen<3;pen++){
+  const pencil=fbox("desk pen "+n+" "+pen,.018,.20,.018,x+1.02+pen*.045,1.57,z+.28,furnitureEdge,.004);
+  pencil.rotation.z=(pen-1)*.12;
+ }
+
 /* PREMIUM STUDIO DRESSING — lightweight real 3D props, kept around room edges. */
 const decorMat=mat("studio decor matte","#263746",.58,.18);
 const decorCyan=mat("studio decor cyan","#28c9d8",.32,.48);
