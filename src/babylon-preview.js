@@ -238,8 +238,15 @@ box("northwest enclosed connector",4,5.8,6,-11,-3,-8,hqLight);
 box("northeast enclosed connector",4,5.8,6,11,-3,-8,hqLight);
 box("southwest enclosed connector",4,5.8,6,-11,-3,8,hqLight);
 box("southeast enclosed connector",4,5.8,6,11,-3,8,hqLight);
-box("central executive hub roof frame",24,.18,18,0,4.6,0,hqRoof);
-box("executive hub cyan roof rim",24.5,.12,18.5,0,4.82,0,trimMat);
+/* Open executive hub: replace opaque roof slabs with four narrow architectural beams. */
+box("executive hub graphite north roof beam",24,.16,.22,0,4.6,-9,hqRoof);
+box("executive hub graphite south roof beam",24,.16,.22,0,4.6,9,hqRoof);
+box("executive hub graphite east roof beam",.22,.16,18,12,4.6,0,hqRoof);
+box("executive hub graphite west roof beam",.22,.16,18,-12,4.6,0,hqRoof);
+box("executive hub cyan north reveal",23.6,.045,.055,0,4.70,-9,trimMat);
+box("executive hub cyan south reveal",23.6,.045,.055,0,4.70,9,trimMat);
+box("executive hub cyan east reveal",.055,.045,17.6,12,4.70,0,trimMat);
+box("executive hub cyan west reveal",.055,.045,17.6,-12,4.70,0,trimMat);
 /* Soft architectural lighting: warm work zones, neutral circulation, restrained cyan accents. */
 const officeLights=[];
 function addOfficeLight(name,x,y,z,color,intensity,range){
@@ -261,10 +268,11 @@ addOfficeLight("northeast feature wall wash",23,2.7,-24,"#ffe7c9",.22,10);
 addOfficeLight("southwest feature wall wash",-23,2.7,6,"#ffe7c9",.22,10);
 addOfficeLight("southeast feature wall wash",23,2.7,6,"#ffe7c9",.22,10);
 /* Glass atrium opening above the existing executive office preserves its visibility. */
-box("atrium north glass canopy",30,.12,3,0,8.0,-13,windowMat);
-box("atrium south glass canopy",30,.12,3,0,8.0,13,windowMat);
-box("atrium east glass canopy",3,.12,22,16,8.0,0,windowMat);
-box("atrium west glass canopy",3,.12,22,-16,8.0,0,windowMat);
+/* Skylight framing stays slim so it cannot cover the central office in cutaway views. */
+box("atrium north slim glass skylight",30,.08,.62,0,8.0,-13,windowMat);
+box("atrium south slim glass skylight",30,.08,.62,0,8.0,13,windowMat);
+box("atrium east slim glass skylight",.62,.08,22,16,8.0,0,windowMat);
+box("atrium west slim glass skylight",.62,.08,22,-16,8.0,0,windowMat);
 // Floor-to-ceiling glazing with slim dark mullions replaces the opaque-box appearance.
 for(const z of [-27.98,27.98]){
  for(let x=-36;x<=36;x+=6)box("glass facade vertical mullion",.13,8.8,.18,x,4.25,z,blackFrame);
