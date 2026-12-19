@@ -1336,8 +1336,8 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     let hermesDispatchError = '';
     try {
       hermesDispatch = await dispatchHermesReview(t, emp, previous);
-      out.hasil += '\n\nSTATUS TINJAUAN HERMES: Workflow Hermes Agent berhasil dikirim melalui Gemini Gateway; hasil belum tersedia sampai callback diterima. Pantau: ' + hermesDispatch.workflow_url;
-      out.laporan = [out.laporan, 'Tinjauan independen Hermes melalui Gemini Gateway berhasil dipicu; menunggu hasil callback.'].filter(Boolean).join(' ');
+      out.hasil += '\n\nSTATUS HERMES AGENT: Workflow pelaksana/reviewer berhasil dikirim melalui Gemini Gateway; hasil belum tersedia sampai callback diterima. Pantau: ' + hermesDispatch.workflow_url;
+      out.laporan = [out.laporan, 'Eksekusi/review Hermes Agent melalui Gemini Gateway berhasil dipicu; menunggu hasil callback.'].filter(Boolean).join(' ');
     } catch (e) {
       hermesDispatchError = e instanceof Error ? e.message : String(e);
       out.kendala = [...(out.kendala || []), 'Hermes/Gemini tidak berhasil dijalankan: ' + hermesDispatchError];
@@ -1626,9 +1626,9 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
         if (technicalWrite.error) throw new Error('Gagal menyimpan laporan teknis JSON: '+technicalWrite.error.message);
         if (hermesDispatch) {
           await db.from('office_reports').insert({ owner_id:t.owner_id, task_id:t.id, employee_idx:t.employee_idx, kind:'progress',
-            body:'Workflow Hermes Agent berhasil dikirim melalui Gemini Gateway. Hasil akan dicatat terpisah setelah callback. Pantau: '+hermesDispatch.workflow_url });
+            body:'Workflow Hermes Agent (mode eksekusi kode atau review sesuai tugas) berhasil dikirim melalui Gemini Gateway. Hasil akan dicatat terpisah setelah callback. Pantau: '+hermesDispatch.workflow_url });
           await db.from('office_activity').insert({ owner_id:t.owner_id, employee_idx:t.employee_idx, task_id:t.id, kind:'hermes_dispatched',
-            message:'Hermes Agent melalui Gemini Gateway mulai meninjau tugas '+t.title+'.' });
+            message:'Hermes Agent melalui Gemini Gateway mulai mengeksekusi/meninjau tugas '+t.title+'.' });
         }
         if (qaDispatch) {
           const qaWorkflowUrl = 'https://github.com/harozero91-arch/Zore-ai/actions/workflows/' + qaDispatch.workflow_name;
