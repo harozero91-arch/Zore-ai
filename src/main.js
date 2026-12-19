@@ -4,6 +4,30 @@ import "lenis/dist/lenis.css";
 import "../office.css";
 import { animate, hover, inView } from "motion";
 import Lenis from "lenis";
+
+/* Recover from stale Vite chunk references after a deployment.
+   A single reload per 30 seconds lets the browser fetch the current HTML/manifest
+   without creating an infinite reload loop on a genuine network outage. */
+if(typeof window!=="undefined"){
+  window.addEventListener("vite:preloadError",event=>{
+    event.preventDefault();
+    const key="zore-vite-preload-retry-at";
+    let previous=0;
+    try{previous=Number(sessionStorage.getItem(key)||0);}catch{}
+    if(Date.now()-previous>30000){
+      try{sessionStorage.setItem(key,String(Date.now()));}catch{}
+      window.location.reload();
+      return;
+    }
+    const notice=document.querySelector("#global-notice");
+    if(notice){
+      notice.textContent="Modul 3D gagal dimuat. Periksa koneksi lalu muat ulang halaman.";
+      notice.className="notice error";
+      notice.hidden=false;
+    }
+  });
+}
+
 import { supabase } from "./supabase.js";
 import { EMPLOYEE_PROFILES, ORG_DEPARTMENTS, getCharacterState, getCollaborators } from "./employee-character-system.js";
 import { buildEmployeeTaskBrief } from "./ai-agent-policy.js";
