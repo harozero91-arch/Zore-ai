@@ -558,13 +558,29 @@ body.zore-debug-on #viewport .stats{display:block}
   const reason=event.reason?.message||event.reason||"Promise gagal";
   show("Proses kantor gagal",reason);
  });
- setTimeout(()=>{
+ const diagnosticStarted=performance.now();
+ const diagnosticTimer=setInterval(()=>{
   const d=window.__zoreOfficeDiagnostics||{};
   const canvas=document.getElementById("renderCanvas");
-  if(!d.engineCreated)show("Mesin Babylon belum berhasil dibuat","Periksa dukungan WebGL/browser. Muat ulang setelah browser diperbarui.");
-  else if(!d.fps&&!d.renderError)show("Mesin 3D belum mengirim frame","Ukuran kanvas: "+(canvas?.width||0)+" × "+(canvas?.height||0)+". Periksa WebGL atau orientasi layar.");
-  else if(d.renderError)show("Render 3D mengalami error",d.renderError.message);
- },9000);
+  if(d.renderError){
+   show("Render 3D mengalami error",d.renderError.message);
+   clearInterval(diagnosticTimer);
+   return;
+  }
+  // FPS is published by the render loop after its first completed second.
+  // Do not raise a startup warning while Babylon is still compiling/loading the scene.
+  if(d.fps>0){
+   panel?.classList.remove("visible");
+   clearInterval(diagnosticTimer);
+   return;
+  }
+  if(performance.now()-diagnosticStarted<15000)return;
+  if(!d.engineCreated){
+   show("Mesin Babylon belum berhasil dibuat","Periksa dukungan WebGL/browser. Muat ulang setelah browser diperbarui.");
+  }else{
+   show("Belum ada frame 3D terverifikasi","Kanvas: "+(canvas?.width||0)+" × "+(canvas?.height||0)+" · WebGL: "+(d.webglVersion||"belum terdeteksi")+". Periksa render loop dan konteks grafis.");
+  }
+ },1500);
 })();
 if(new URLSearchParams(location.search).has("compact"))document.body.classList.add("compact");
 </script>
