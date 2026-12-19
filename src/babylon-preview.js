@@ -364,7 +364,7 @@ const furnitureKey=mat("keyboard keycaps","#28333e",.62,.08);
 const detailedFurnitureMeshes=[];
 function fbox(name,w,h,d,x,y,z,m,bevel=.035){
  const mesh=box(name,w,h,d,x,y,z,m);
- if(bevel>0){mesh.enableEdgesRendering();mesh.edgesWidth=1.0;mesh.edgesColor=new Color4(.12,.15,.18,.22);}
+ // Avoid optional EdgesRenderer side-effect dependency; rounded furniture geometry already supplies the visual edge detail.
  detailedFurnitureMeshes.push(mesh);return mesh;
 }
 function fcy(name,diam,height,x,y,z,m,tess=20){
