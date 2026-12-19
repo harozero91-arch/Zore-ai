@@ -85,7 +85,7 @@ function proceduralTexture(name,kind,base,seed=1){
  }
  texture.wrapU=texture.wrapV=1;texture.uScale=kind==="plaster"?1:2.5;texture.vScale=kind==="plaster"?1:2.5;texture.update(false);return texture;
 }
-function applyTexture(material,texture){material.albedoTexture=texture;material.albedoColor=Color3.White();material.useAlphaFromAlbedoTexture=false;texture.wrapU=Texture.WRAP_ADDRESSMODE;texture.wrapV=Texture.WRAP_ADDRESSMODE;texture.anisotropicFilteringLevel=mobile?4:8;}
+function applyTexture(material,texture){material.albedoTexture=texture;material.albedoColor=Color3.White();material.useAlphaFromAlbedoTexture=false;texture.wrapU=Texture.WRAP_ADDRESSMODE;texture.wrapV=Texture.WRAP_ADDRESSMODE;texture.anisotropicFilteringLevel=mobile?8:8;}
 function proceduralSurfaceMaps(name,kind,seed=1){
  const size=512,height=new Float32Array(size*size);let state=seed>>>0;
  const rand=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};
@@ -1289,7 +1289,7 @@ restoreButton.addEventListener("click",()=>{
  restoreButton.hidden=true;status.textContent="Kantor prosedural Babylon.js dipulihkan";
 });
 let shadows=null;
-shadows=new ShadowGenerator(mobile?512:1536,sun);shadows.useBlurExponentialShadowMap=true;shadows.blurKernel=mobile?12:24;shadows.bias=.0005;shadows.normalBias=.02;
+shadows=new ShadowGenerator(mobile?768:1536,sun);shadows.useBlurExponentialShadowMap=true;shadows.blurKernel=mobile?16:24;shadows.bias=.0005;shadows.normalBias=.02;
 for(const mesh of scene.meshes){if(mesh.name.includes("employee")||mesh.name.includes("desk")||mesh.name.includes("chair")||mesh.name.includes("workstation")||mesh.name.includes("detailed desk")||mesh.name.includes("ergonomic chair"))shadows.addShadowCaster(mesh);mesh.receiveShadows=true;}
 const renderPipeline=new DefaultRenderingPipeline("zorePhotorealPipeline",true,scene,[camera]);
 renderPipeline.fxaaEnabled=true;
@@ -1298,7 +1298,7 @@ renderPipeline.imageProcessingEnabled=false;
 renderPipeline.bloomEnabled=false;
 function applyQuality(next){
  quality=next;
- const level=next==="high"?(mobile?.9:.75):next==="low"?(mobile?1.5:1.35):(mobile?1.0:.85);
+ const level=next==="high"?(mobile?.9:.75):next==="low"?(mobile?1.5:1.35):(mobile?.9:.85);
  engine.setHardwareScalingLevel(level);
  if(shadows)shadows.getShadowMap().refreshRate=next==="low"?2:1;
 }
