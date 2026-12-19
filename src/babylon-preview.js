@@ -83,6 +83,30 @@ function proceduralTexture(name,kind,base,seed=1){
  texture.wrapU=texture.wrapV=1;texture.uScale=kind==="plaster"?1:2.5;texture.vScale=kind==="plaster"?1:2.5;texture.update(false);return texture;
 }
 function applyTexture(material,texture){material.albedoTexture=texture;material.albedoColor=Color3.White();material.useAlphaFromAlbedoTexture=false;texture.wrapU=Texture.WRAP_ADDRESSMODE;texture.wrapV=Texture.WRAP_ADDRESSMODE;texture.anisotropicFilteringLevel=mobile?4:8;}
+function proceduralSurfaceMaps(name,kind,seed=1){
+ const size=512,height=new Float32Array(size*size);let state=seed>>>0;
+ const rand=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=y*size+x;let v=rand()*.10;
+  if(kind==="wood"){v+=Math.sin(y*.20+Math.sin(x*.025)*2.2)*.10+Math.sin(y*.055+x*.012)*.055+((y%64)<2?-.24:0)+((x%192)<2?-.12:0);}
+  else if(kind==="plaster"){v+=(rand()-.5)*.22+Math.sin(x*.09)*.018*Math.cos(y*.07);}
+  else if(kind==="metal"){v+=(rand()-.5)*.035+Math.sin(y*.8)*.012;}
+  height[i]=Math.max(0,Math.min(1,.5+v));
+ }
+ const normal=new DynamicTexture(name+" normal map",{width:size,height:size},scene,false),rough=new DynamicTexture(name+" roughness map",{width:size,height:size},scene,false);
+ const nc=normal.getContext(),rc=rough.getContext(),ni=nc.createImageData(size,size),ri=rc.createImageData(size,size);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=y*size+x,p=i*4,l=height[y*size+((x+size-1)%size)],r=height[y*size+((x+1)%size)],u=height[((y+size-1)%size)*size+x],d=height[((y+1)%size)*size+x];
+  let nx=(l-r)*2.4,ny=(u-d)*2.4,nz=1,len=Math.hypot(nx,ny,nz);
+  ni.data[p]=Math.round((nx/len*.5+.5)*255);ni.data[p+1]=Math.round((ny/len*.5+.5)*255);ni.data[p+2]=Math.round((nz/len*.5+.5)*255);ni.data[p+3]=255;
+  const rv=kind==="wood"?178+Math.round(height[i]*35):kind==="metal"?110+Math.round(height[i]*25):210+Math.round(height[i]*30);
+  ri.data[p]=ri.data[p+1]=ri.data[p+2]=rv;ri.data[p+3]=255;
+ }
+ nc.putImageData(ni,0,0);rc.putImageData(ri,0,0);normal.update(false);rough.update(false);
+ for(const t of [normal,rough]){t.wrapU=Texture.WRAP_ADDRESSMODE;t.wrapV=Texture.WRAP_ADDRESSMODE;t.anisotropicFilteringLevel=mobile?4:8;}
+ return {normal,rough};
+}
+function applySurfaceMaps(material,maps){material.bumpTexture=maps.normal;material.metallicTexture=maps.rough;material.useRoughnessFromMetallicTextureGreen=false;material.useRoughnessFromMetallicTextureBlue=false;material.useMetallnessFromMetallicTextureBlue=false;material.invertNormalMapY=false;}
 const stoneTexture=proceduralTexture("procedural ivory stone grain","stone","#d4cfc4",12);
 const oakTexture=proceduralTexture("procedural natural oak grain","oak","#b38b62",24);
 const plasterTexture=proceduralTexture("procedural limestone plaster","plaster","#eee9df",36);
@@ -90,6 +114,10 @@ const plasterTexture=proceduralTexture("procedural limestone plaster","plaster",
 for(const m of [floorMain,floorExecutive,floor2D,floor3D,floorEngineering,floorResearch,wood])applyTexture(m,oakTexture);
 for(const m of [marble])applyTexture(m,stoneTexture);
 applyTexture(wall,plasterTexture);
+const oakSurfaceMaps=proceduralSurfaceMaps("oak plank","wood",81),plasterSurfaceMaps=proceduralSurfaceMaps("plaster micrograin","plaster",93),metalSurfaceMaps=proceduralSurfaceMaps("brushed metal","metal",107);
+for(const m of [floorMain,floorExecutive,floor2D,floor3D,floorEngineering,floorResearch,wood])applySurfaceMaps(m,oakSurfaceMaps);
+applySurfaceMaps(wall,plasterSurfaceMaps);
+applySurfaceMaps(gold,metalSurfaceMaps);
 const cutawayRoofMeshes=[],cutawayWallMeshes=[];
 function box(name,w,h,d,x,y,z,material,opts={}){const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d,...opts},scene);m.position.set(x,y,z);m.material=material;if(/roof|canopy|ceiling/i.test(name))cutawayRoofMeshes.push(m);if(/exterior wall|.*interior wall|.*front .*wall|left .*wall|right .*wall/i.test(name))cutawayWallMeshes.push(m);return m;}
 function cylinder(name,diam,height,x,y,z,material,tess=20){const m=MeshBuilder.CreateCylinder(name,{diameter:diam,height,tessellation:tess},scene);m.position.set(x,y,z);m.material=material;return m;}
