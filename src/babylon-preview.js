@@ -350,6 +350,78 @@ for(const dept of departmentLayouts){
  }
 }
 
+
+/* DETAILED ERGONOMIC WORKSTATIONS — replace blocky placeholder desks and chairs with assembled furniture. */
+const furnitureWood=mat("workstation warm oak veneer","#b88755",.38,.02);
+const furnitureEdge=mat("workstation oak edge banding","#795236",.48,.02);
+const furnitureMetal=mat("workstation satin graphite metal","#343e48",.30,.72);
+const furnitureFabric=mat("ergonomic chair charcoal mesh","#303e4a",.88,.01);
+const furnitureFabricSide=mat("ergonomic chair padded side","#455665",.82,.01);
+const furnitureRubber=mat("chair caster rubber","#171d24",.92,.01);
+const furnitureScreen=mat("monitor glass screen","#101d2a",.16,.22);
+const furnitureKey=mat("keyboard keycaps","#28333e",.62,.08);
+const detailedFurnitureMeshes=[];
+function fbox(name,w,h,d,x,y,z,m,bevel=.035){
+ const mesh=box(name,w,h,d,x,y,z,m);
+ if(bevel>0){mesh.enableEdgesRendering();mesh.edgesWidth=1.0;mesh.edgesColor=new Color4(.12,.15,.18,.22);}
+ detailedFurnitureMeshes.push(mesh);return mesh;
+}
+function fcy(name,diam,height,x,y,z,m,tess=20){
+ const mesh=cylinder(name,diam,height,x,y,z,m,tess);detailedFurnitureMeshes.push(mesh);return mesh;
+}
+for(let idx=0;idx<workstationAnchors.length;idx++){
+ const a=workstationAnchors[idx];if(!a)continue;
+ const {x,z}=a,n=idx+1,seatZ=a.seatZ;
+ // Hide primitive placeholders; retain monitor screens and department-specific accessories.
+ for(const mesh of workstationFurniture){
+  if(mesh.name.includes("workstation desk "+n)||mesh.name.includes("workstation desk edge "+n)||mesh.name.includes("workstation chair seat "+n)||mesh.name.includes("workstation chair back "+n)||mesh.name.includes("workstation chair post "+n)||mesh.name.includes("workstation chair base "+n))mesh.setEnabled(false);
+ }
+ // Real desk assembly: veneered top, edge band, apron, four metal legs and adjustable feet.
+ fbox("detailed desk oak top "+n,2.72,.13,1.42,x,1.20,z,furnitureWood,.06);
+ fbox("detailed desk front edge "+n,2.74,.055,.055,x,1.13,z+.70,furnitureEdge,.018);
+ fbox("detailed desk rear edge "+n,2.74,.055,.055,x,1.13,z-.70,furnitureEdge,.018);
+ fbox("detailed desk modesty apron "+n,2.15,.25,.07,x,1.00,z-.61,furnitureEdge,.025);
+ for(const dx of [-1.18,1.18])for(const dz of [-.57,.57]){
+  fbox("desk metal leg "+n, .075,.98,.075,x+dx,.68,z+dz,furnitureMetal,.018);
+  fcy("desk leveling foot "+n,.10,.10,x+dx,.15,z+dz,furnitureRubber,12);
+ }
+ fbox("desk cable tray "+n,1.35,.07,.30,x,1.02,z-.42,furnitureMetal,.02);
+ // Monitor gets a slim bezel, neck, broad weighted foot and camera.
+ fbox("monitor premium bezel "+n,1.28,.84,.075,x,2.02,z-.48,furnitureMetal,.045);
+ fbox("monitor active glass "+n,1.17,.72,.012,x,2.03,z-.435,furnitureScreen,.025);
+ fcy("monitor pivot neck "+n,.095,.27,x,1.56,z-.48,furnitureMetal,16);
+ fbox("monitor weighted base "+n,.48,.045,.30,x,1.40,z-.45,furnitureMetal,.035);
+ fcy("monitor webcam "+n,.045,.025,x,2.43,z-.425,furnitureMetal,12);
+ // Keyboard with individual key rows and a separate mouse on a desk mat.
+ fbox("desk leather mat "+n,1.18,.018,.48,x-.12,1.285,z+.24,furnitureFabricSide,.035);
+ fbox("keyboard body "+n,.82,.045,.28,x-.16,1.32,z+.22,furnitureMetal,.025);
+ for(let row=0;row<3;row++)for(let key=0;key<11;key++)
+  fbox("keyboard key "+n+" "+row+" "+key,.052,.012,.045,x-.53+key*.073,1.349,z+.13+row*.075,furnitureKey,.006);
+ fbox("mouse body "+n,.15,.055,.22,x+.52,1.33,z+.22,furnitureMetal,.06);
+ fbox("mouse scroll "+n,.025,.018,.045,x+.52,1.365,z+.18,furnitureFabricSide,.008);
+ // Ergonomic task chair: padded seat, mesh back, lumbar support, armrests, gas lift and five-star caster base.
+ fbox("ergonomic chair seat cushion "+n,.86,.19,.82,x,.91,seatZ,furnitureFabric,.12);
+ fbox("ergonomic chair seat pan "+n,.92,.09,.86,x,.82,seatZ,furnitureMetal,.04);
+ fbox("ergonomic chair back mesh "+n,.82,1.02,.12,x,1.48,seatZ+.38,furnitureFabric,.12);
+ fbox("ergonomic chair lumbar pad "+n,.70,.22,.14,x,1.27,seatZ+.29,furnitureFabricSide,.07);
+ for(const dx of [-.40,.40]){
+  fbox("chair back side frame "+n,.065,.95,.10,x+dx,1.48,seatZ+.35,furnitureMetal,.02);
+  fbox("chair arm support "+n,.065,.42,.065,x+dx,.98,seatZ+.02,furnitureMetal,.02);
+  fbox("chair padded armrest "+n,.16,.075,.42,x+dx,1.20,seatZ+.02,furnitureFabricSide,.035);
+ }
+ fcy("chair gas lift "+n,.12,.48,x,.56,seatZ,furnitureMetal,20);
+ fcy("chair central hub "+n,.25,.12,x,.32,seatZ,furnitureMetal,20);
+ for(let spoke=0;spoke<5;spoke++){
+  const angle=spoke*Math.PI*2/5,ex=x+Math.cos(angle)*.48,ez=seatZ+Math.sin(angle)*.48;
+  const leg=fbox("chair five star base spoke "+n,.52,.065,.09,(x+ex)/2,.25,(seatZ+ez)/2,furnitureMetal,.025);
+  leg.rotation.y=-angle;
+  fcy("chair caster wheel "+n,.15,.075,ex,.17,ez,furnitureRubber,16).rotation.z=Math.PI/2;
+ }
+ // Small cable grommet and under-desk power module complete the workstation detail.
+ fcy("desk cable grommet "+n,.075,.018,x+.98,1.275,z-.48,furnitureMetal,16);
+ fbox("desk power module "+n,.30,.12,.18,x-.92,.98,z-.48,furnitureMetal,.02);
+}
+
 /* PREMIUM STUDIO DRESSING — lightweight real 3D props, kept around room edges. */
 const decorMat=mat("studio decor matte","#263746",.58,.18);
 const decorCyan=mat("studio decor cyan","#28c9d8",.32,.48);
