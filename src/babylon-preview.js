@@ -148,8 +148,8 @@ function hqWing(name,x,z,w,d,accent,floorMaterial){
  const wingMat=mat(name+" warm low partition",accent,.82,.02);
  /* Open-plan production studio: a shared floor plate, low dividers and no enclosing box/roof. */
  box(name+" studio floor",w,.24,d,x,-.08,z,floorMaterial);
- box(name+" studio perimeter inlay",w-1,.045,.18,x,-.205,z+d/2-1,floorLine);
- box(name+" studio center runner",2.4,.035,d-3,x,-.19,z,floorLine);
+ box(name+" studio perimeter inlay",w-1,.025,.10,x,-.205,z+d/2-1,cafeWood);
+ box(name+" studio center runner",1.1,.018,d-4,x,-.19,z,cafeStone);
  /* Waist-high partitions define departments without hiding their work areas. */
  box(name+" rear low divider",w-1,1.25,.28,x,.64,z-d/2,wingMat);
  box(name+" left low divider",.28,1.25,d-1,x-w/2,.64,z,wingMat);
@@ -166,7 +166,7 @@ function hqWing(name,x,z,w,d,accent,floorMaterial){
   box(name+" oak acoustic wall batten",.055,.82,.07,sx,.70,z-d/2+.28,wood);
  }
  box(name+" feature wall lower brass reveal",featureW,.035,.08,x,.20,z-d/2+.27,gold);
- box(name+" feature wall cyan light reveal",featureW*.72,.045,.07,x,1.19,z-d/2+.27,trimMat);
+ box(name+" feature wall warm brass light reveal",featureW*.72,.035,.055,x,1.19,z-d/2+.27,gold);
  // Warm wall sconces add depth without filling the room with large decorative meshes.
  for(const sx of [x-featureW*.38,x+featureW*.38]){
   box(name+" wall sconce backplate",.20,.42,.08,sx,1.95,z-d/2+.12,blackFrame);
@@ -243,10 +243,10 @@ box("executive hub graphite north roof beam",24,.16,.22,0,4.6,-9,hqRoof);
 box("executive hub graphite south roof beam",24,.16,.22,0,4.6,9,hqRoof);
 box("executive hub graphite east roof beam",.22,.16,18,12,4.6,0,hqRoof);
 box("executive hub graphite west roof beam",.22,.16,18,-12,4.6,0,hqRoof);
-box("executive hub cyan north reveal",23.6,.045,.055,0,4.70,-9,trimMat);
-box("executive hub cyan south reveal",23.6,.045,.055,0,4.70,9,trimMat);
-box("executive hub cyan east reveal",.055,.045,17.6,12,4.70,0,trimMat);
-box("executive hub cyan west reveal",.055,.045,17.6,-12,4.70,0,trimMat);
+box("executive hub warm metal north reveal",23.6,.035,.045,0,4.70,-9,gold);
+box("executive hub warm metal south reveal",23.6,.035,.045,0,4.70,9,gold);
+box("executive hub warm metal east reveal",.045,.035,17.6,12,4.70,0,gold);
+box("executive hub warm metal west reveal",.045,.035,17.6,-12,4.70,0,gold);
 /* Soft architectural lighting: warm work zones, neutral circulation, restrained cyan accents. */
 const officeLights=[];
 function addOfficeLight(name,x,y,z,color,intensity,range){
@@ -582,7 +582,7 @@ function decorStudio(name,cx,cz,accent,kind){
  decorWallPanel(name+" feature display",cx,3.35,cz-9.78,6.8,2.15,accent);
  decorShelf(name+" equipment shelf",cx+8.6,cz-5.8,accent);
  // Small ceiling/edge glow markers identify each production zone.
- box(name+" cyan floor marker",3.2,.035,.16,cx, -.19,cz+8.1,decorCyan);
+ box(name+" warm stone floor marker",2.4,.02,.10,cx, -.19,cz+8.1,cafeStone);
  if(kind==="creative"){
   decorWallPanel(name+" inspiration board",cx-8.4,3.1,cz-7.2,3.1,2.0,decorWarm);
   for(let i=0;i<3;i++)box(name+" art canvas "+i,.72,.92,.08,cx-8.8+i*.95,2.75,cz-7.08,i===1?decorWarm:decorCyan);
