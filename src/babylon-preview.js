@@ -362,6 +362,13 @@ const furnitureFabric=mat("ergonomic chair charcoal mesh","#303e4a",.88,.01);
 const furnitureFabricSide=mat("ergonomic chair padded side","#455665",.82,.01);
 const furnitureRubber=mat("chair caster rubber","#171d24",.92,.01);
 const furnitureScreen=mat("monitor glass screen","#101d2a",.16,.22);
+// Physically grounded surface finish for assembled workstation furniture.
+const furnitureFabricTexture=proceduralTexture("woven charcoal upholstery","fabric","#354451",143);
+applyTexture(furnitureWood,oakTexture);
+applySurfaceMaps(furnitureWood,oakSurfaceMaps);
+applyTexture(furnitureFabric,furnitureFabricTexture);
+applyTexture(furnitureFabricSide,furnitureFabricTexture);
+applySurfaceMaps(furnitureMetal,metalSurfaceMaps);
 const furnitureKey=mat("keyboard keycaps","#28333e",.62,.08);
 const detailedFurnitureMeshes=[];
 function fbox(name,w,h,d,x,y,z,m,bevel=.035){
