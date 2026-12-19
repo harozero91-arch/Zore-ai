@@ -53,8 +53,8 @@ const sun=new DirectionalLight("warmKey",new Vector3(-.45,-1,.35),scene);sun.pos
 function mat(name,color,rough=.7,metal=0){
  const m=new PBRMaterial(name,scene);m.albedoColor=Color3.FromHexString(color);m.roughness=rough;m.metallic=metal;return m;
 }
-const marble=mat("warm ivory travertine","#c8c0b2",.82,.015),wood=mat("natural light oak","#b58a5c",.62,.015),gold=mat("brushed champagne brass","#b99a68",.34,.62),wall=mat("warm limestone plaster","#e5ded1",.92),green=mat("olive moss upholstery","#536c55",.84),dark=mat("architectural charcoal metal","#252a2b",.48,.28),skin=mat("skin","#c58d68",.8),suit=mat("deep ink navy","#34424a",.76),glass=mat("display glass","#9bb4b2",.18,.08);
-const floorMain=mat("honed ivory limestone floor","#d4cfc4",.88,.01),floorExecutive=mat("executive pale stone floor","#c8c2b7",.86,.01),floor2D=mat("creative warm oak floor","#b38b62",.72,.01),floor3D=mat("production warm oak floor","#a9825b",.72,.01),floorEngineering=mat("engineering pale concrete floor","#c4c4ba",.88,.01),floorResearch=mat("research pale limestone floor","#d0c9bc",.88,.01),floorLine=mat("brushed brass floor inlay","#b59a70",.38,.58);
+const marble=mat("warm ivory travertine","#c8c0b2",.82,.015),wood=mat("natural light oak","#b58a5c",.58,.015),gold=mat("brushed champagne brass","#b99a68",.34,.62),wall=mat("warm limestone plaster","#eee9df",.86),green=mat("olive moss upholstery","#536c55",.84),dark=mat("architectural charcoal metal","#252a2b",.42,.32),skin=mat("skin","#c58d68",.8),suit=mat("deep ink navy","#34424a",.76),glass=mat("display glass","#9bb4b2",.18,.08);
+const floorMain=mat("honed natural oak floor","#b88d61",.62,.01),floorExecutive=mat("executive natural oak floor","#b58a5c",.60,.01),floor2D=mat("creative warm oak floor","#b38b62",.62,.01),floor3D=mat("production warm oak floor","#a9825b",.62,.01),floorEngineering=mat("engineering warm oak floor","#b18a61",.64,.01),floorResearch=mat("research warm oak floor","#b89168",.64,.01),floorLine=mat("brushed champagne floor inlay","#b59a70",.38,.58);
 function proceduralTexture(name,kind,base,seed=1){
  const texture=new DynamicTexture(name,{width:512,height:512},scene,false),ctx=texture.getContext();
  ctx.fillStyle=base;ctx.fillRect(0,0,512,512);
@@ -73,7 +73,7 @@ function proceduralTexture(name,kind,base,seed=1){
 function applyTexture(material,texture){material.albedoTexture=texture;material.albedoColor=Color3.White();material.useAlphaFromAlbedoTexture=false;}
 const stoneTexture=proceduralTexture("procedural ivory stone grain","stone","#d4cfc4",12);
 const oakTexture=proceduralTexture("procedural natural oak grain","oak","#b38b62",24);
-const plasterTexture=proceduralTexture("procedural limestone plaster","plaster","#e5ded1",36);
+const plasterTexture=proceduralTexture("procedural limestone plaster","plaster","#eee9df",36);
 // All walkable office zones use the same warm brown oak flooring; stone remains for small tabletops only.
 for(const m of [floorMain,floorExecutive,floor2D,floor3D,floorEngineering,floorResearch,wood])applyTexture(m,oakTexture);
 for(const m of [marble])applyTexture(m,stoneTexture);
@@ -167,6 +167,11 @@ for(const side of [-1,1]){
 }
 box("atrium stair upper landing",stairWidth+1,.18,2.4,stairX,stairCount*stairRise,stairStartZ-stairLength-1.0,cafeWood);
 box("atrium stair lower landing",stairWidth+1,.18,1.8,stairX,.08,stairStartZ+.95,cafeWood);
+ // Continuous side skirting and landing edge details keep the stair assembly visually joined.
+ for(const side of [-1,1]){
+  box("atrium stair landing edge trim",.12,.12,2.35,stairX+side*(stairWidth/2+.48),.20,stairStartZ+.95,gold);
+ }
+
 /* The wing volumes physically meet the central HQ hub and corridor spine. */
 hqWing("2D CREATIVE WING",-23,-15,24,20,"#596d80",floor2D);
 hqWing("3D PRODUCTION WING",23,-15,24,20,"#526f7d",floor3D);
