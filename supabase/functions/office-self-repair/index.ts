@@ -89,6 +89,8 @@ function parseJson(raw: string) {
 }
 Deno.serve(async (req: Request) => {
   let activeRunId:string|null=null;
+  let activeOwnerId:string|null=null;
+  let activeTaskId:string|null=null;
   const providerTrace:any[]=[];
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({error:"method_not_allowed"},405);
@@ -99,9 +101,11 @@ Deno.serve(async (req: Request) => {
     const {data:userData,error:userError}=await db.auth.getUser(jwt);
     const user=userData?.user;
     if(userError || !user) return json({error:"unauthorized"},401);
+    activeOwnerId=user.id;
     const body=await req.json().catch(()=>({}));
     const taskId=String(body.task_id||"");
     if(!/^[0-9a-f-]{36}$/i.test(taskId)) return json({error:"task_id tidak valid"},400);
+    activeTaskId=taskId;
 
     const {data:task,error:taskError}=await db.from("office_tasks")
       .select("id,owner_id,employee_idx,title,instructions,status,version,attempts,last_error,revision_note,chain_id,stage_order")
@@ -266,8 +270,8 @@ Deno.serve(async (req: Request) => {
     if(activeRunId) await db.from("office_task_repair_runs").update({status:"failed",blocked_reason:reason,test_report:{provider_trace:providerTrace},updated_at:new Date().toISOString()}).eq("id",activeRunId);
     // Keep the task's visible error synchronized with the latest blocker rather than
     // leaving an obsolete MIME message after the worker has accepted the JS MIME alias.
-    await db.from("office_tasks").update({last_error:clamp(reason,1200),updated_at:new Date().toISOString()})
-      .eq("owner_id",user?.id||"").eq("id",String((typeof taskId!=="undefined"?taskId:"")));
+    if(activeOwnerId&&activeTaskId) await db.from("office_tasks").update({last_error:clamp(reason,1200),updated_at:new Date().toISOString()})
+      .eq("owner_id",activeOwnerId).eq("id",activeTaskId);
     return json({
       error:dailyQuotaExhausted?"Kuota harian Gemini Free Tier telah habis. Tidak ada retry otomatis; tunggu reset kuota atau periksa batas di Google AI Studio. "+reason:reason,
       run_id:activeRunId,
