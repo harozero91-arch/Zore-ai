@@ -891,15 +891,20 @@ async function dispatchHermesReview(t: Task, emp: Employee, priorWork: string) {
     expires_at: new Date(Date.now() + 45 * 60 * 1000).toISOString(), max_requests: 100
   });
   if (grantError) throw new Error('Tidak dapat membuat token Hermes sekali pakai: ' + grantError.message);
+  const taskText = [t.title || '', t.instructions || '', priorWork || ''].join('\n');
+  const codeTask = /program|kode|coding|debug|bug|error|build gagal|workflow|github actions|typescript|javascript|python|api|database|supabase|vercel|deployment|deploy|self-repair|perbaiki/i.test(taskText);
   const prompt = [
-    'ZORE AI: jalankan tinjauan independen atas pekerjaan ini sebagai Hermes Agent.',
-    'Gunakan Gemini melalui Hermes Gateway sebagai provider inferensi tinjauan ini. Jangan memilih provider yang tidak dikonfigurasi atau mengaktifkan API berbayar.',
+    'ZORE AI: jalankan Hermes Agent sebagai pelaksana independen dan reviewer pekerjaan ini.',
+    'INFERENSI WAJIB: hanya Gemini melalui Hermes Gateway. Jangan memakai provider/model eksternal lain, jangan mengaktifkan API berbayar, dan jangan mengubah konfigurasi provider.',
     'Tugas: ' + t.title,
     'Instruksi pemilik: ' + (t.instructions || '(tidak ada)'),
     'Karyawan pelaksana: ' + emp.name + ' — ' + emp.role,
     'Hasil tahap sebelumnya: ' + (priorWork || '(tidak ada)'),
-    'Lakukan pemeriksaan akurasi, kelengkapan, konsistensi brief, risiko, dan saran perbaikan yang dapat ditindaklanjuti. Jangan mengaku memakai Gemini Notebook atau Stitch; keduanya opsional dan hanya boleh disebut digunakan jika benar-benar diakses manual lalu hasilnya tersedia.',
-    'Kembalikan tinjauan ringkas dalam bahasa Indonesia. Jangan mengubah atau menggantikan hasil utama Gemini.'
+    codeTask
+      ? 'MODE IMPLEMENTASI KODE: repository ZORE AI sudah tersedia di direktori kerja. Periksa instruksi repo dan source terkait; telusuri akar masalah dengan bukti; lakukan patch minimal hanya pada file yang relevan; jalankan tes/lint/typecheck/build yang tersedia; baca hasil tes terakhir. Simpan perubahan nyata di working tree agar runner dapat mengirimkannya ke branch tugas terpisah. Jangan hanya menulis rekomendasi bila instruksi meminta perbaikan. Jangan mengubah secret, token, .env, billing, permission, data produksi, migrasi destruktif, atau konfigurasi keamanan. Jangan force-push, jangan mengubah branch utama, dan jangan mengklaim tes lulus bila tidak dijalankan. Jika source target berada di luar repository atau tidak tersedia, jelaskan keterbatasan itu dan jangan mengarang isi file.'
+      : 'MODE REVIEW: jangan mengubah file. Periksa akurasi, kelengkapan, konsistensi brief, risiko, dan saran perbaikan yang dapat ditindaklanjuti.',
+    'Jangan mengaku memakai Gemini Notebook atau Stitch; keduanya opsional dan hanya boleh disebut digunakan jika benar-benar diakses manual lalu hasilnya tersedia.',
+    'Kembalikan laporan bahasa Indonesia yang menyebut file yang diperiksa, perubahan file (jika mode implementasi), tes yang benar-benar dijalankan beserta hasilnya, branch/commit bila tersedia, risiko, dan hal yang belum terverifikasi. Jangan menyatakan pekerjaan selesai tanpa bukti.'
   ].join('\n\n').slice(0, 24000);
   const api = 'https://api.github.com/repos/harozero91-arch/Zore-ai/actions/workflows/hermes-agent.yml/dispatches';
   const response = await fetch(api, {
