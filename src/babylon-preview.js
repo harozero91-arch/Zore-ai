@@ -63,8 +63,20 @@ function proceduralTexture(name,kind,base,seed=1){
   for(let i=0;i<1800;i++){const x=rand()*512,y=rand()*512,r=.25+rand()*1.8;ctx.fillStyle=rand()>.5?"rgba(255,255,255,.10)":"rgba(80,70,55,.055)";ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
   for(let i=0;i<14;i++){ctx.strokeStyle="rgba(255,255,255,.10)";ctx.lineWidth=.6+rand();ctx.beginPath();let x=rand()*512,y=rand()*512;ctx.moveTo(x,y);for(let n=0;n<4;n++){x+=rand()*90-45;y+=rand()*70-35;ctx.lineTo(x,y);}ctx.stroke();}
  }else if(kind==="oak"){
-  for(let i=0;i<42;i++){const y=i*13+rand()*5;ctx.strokeStyle=rand()>.5?"rgba(75,45,22,.10)":"rgba(255,245,220,.16)";ctx.lineWidth=.7+rand()*2;ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(140,y-8,330,y+10,512,y-4);ctx.stroke();}
-  for(let i=0;i<16;i++){const x=rand()*512,y=rand()*512;ctx.strokeStyle="rgba(92,57,29,.09)";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(x,y,18+rand()*32,3+rand()*7,rand(),0,Math.PI*2);ctx.stroke();}
+  // Subtle plank layout, varied grain and knots prevent the floor from reading as a flat brown plane.
+  const plankH=64;
+  for(let row=0;row<8;row++){
+   const y=row*plankH,offset=(row%2)*96;
+   ctx.fillStyle=row%2?"rgba(255,238,210,.045)":"rgba(55,35,20,.035)";
+   ctx.fillRect(0,y,512,plankH);
+   ctx.strokeStyle="rgba(62,39,22,.22)";ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(0,y+.5);ctx.lineTo(512,y+.5);ctx.stroke();
+   for(let x=-offset;x<512;x+=192){
+    ctx.strokeStyle="rgba(62,39,22,.20)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+plankH);ctx.stroke();
+    ctx.strokeStyle="rgba(255,246,226,.18)";ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(x+2,y+2);ctx.lineTo(x+2,y+plankH-2);ctx.stroke();
+   }
+  }
+  for(let i=0;i<58;i++){const y=rand()*512,x=rand()*512;ctx.strokeStyle=rand()>.5?"rgba(75,45,22,.13)":"rgba(255,245,220,.19)";ctx.lineWidth=.6+rand()*1.5;ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x+25,y-5,x+55,y+6,x+95,y-2);ctx.stroke();}
+  for(let i=0;i<13;i++){const x=rand()*512,y=rand()*512;ctx.strokeStyle="rgba(92,57,29,.13)";ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(x,y,10+rand()*18,2+rand()*4,rand(),0,Math.PI*2);ctx.stroke();}
  }else{
   for(let i=0;i<2400;i++){ctx.fillStyle=rand()>.5?"rgba(255,255,255,.06)":"rgba(75,65,55,.035)";ctx.fillRect(rand()*512,rand()*512,1+rand()*2,1+rand()*2);}
  }
@@ -116,6 +128,19 @@ function hqWing(name,x,z,w,d,accent,floorMaterial){
  box(name+" left upper glass partition",.09,2.25,d-1,x-w/2,2.36,z,glassPartition);
  box(name+" right upper glass partition",.09,2.25,d-1,x+w/2,2.36,z,glassPartition);
  for(let gx=x-w/2;gx<=x+w/2;gx+=4)box(name+" rear glass mullion",.055,2.3,.12,gx,2.36,z-d/2,blackFrame);
+ // Interior-facing feature wall: warm acoustic backing, timber battens and restrained ZORE cyan reveal.
+ box(name+" rear acoustic feature backing",Math.min(8,w*.42),.92,.10,x,.70,z-d/2+.20,linen);
+ const featureW=Math.min(7.6,w*.40);
+ for(let sx=x-featureW/2;sx<=x+featureW/2+.01;sx+=.34){
+  box(name+" oak acoustic wall batten",.055,.82,.07,sx,.70,z-d/2+.28,wood);
+ }
+ box(name+" feature wall lower brass reveal",featureW,.035,.08,x,.20,z-d/2+.27,gold);
+ box(name+" feature wall cyan light reveal",featureW*.72,.045,.07,x,1.19,z-d/2+.27,trimMat);
+ // Warm wall sconces add depth without filling the room with large decorative meshes.
+ for(const sx of [x-featureW*.38,x+featureW*.38]){
+  box(name+" wall sconce backplate",.20,.42,.08,sx,1.95,z-d/2+.12,blackFrame);
+  box(name+" wall sconce diffuser",.13,.28,.06,sx,1.95,z-d/2+.20,gold);
+ }
  box(name+" front left low divider",w*.20,1.25,.28,x-w*.40,.64,z+d/2,wingMat);
  box(name+" front right low divider",w*.20,1.25,.28,x+w*.40,.64,z+d/2,wingMat);
  /* Distinctive illuminated studio identity marker, kept at human scale. */
@@ -158,8 +183,8 @@ for(const side of [-1,1]){
  const railX=stairX+side*(stairWidth/2+.10);
  const stringer=box("atrium stair aligned stringer",.16,.34,stairLength,railX,.16+(stairCount-1)*stairRise/2,stairStartZ-stairLength/2,blackFrame);
  stringer.rotation.x=stairAngle;
- for(let n=0;n<=4;n++){
-  const t=n/4,postY=.72+t*(stairCount*stairRise),postZ=stairStartZ-t*stairLength;
+ for(let n=0;n<=stairCount;n++){
+  const t=n/stairCount,postY=.72+t*(stairCount*stairRise),postZ=stairStartZ-t*stairLength;
   box("atrium stair glass baluster",.055,1.0,.055,railX,postY,postZ,glassPartition);
  }
  const handrail=box("atrium stair continuous oak handrail",.13,.13,stairLength+.2,railX,.88+(stairCount-1)*stairRise/2,stairStartZ-stairLength/2,wood);
@@ -200,6 +225,10 @@ addOfficeLight("engineering ceiling light",28,6.1,20,"#e8eee4",.72,28);
 addOfficeLight("research ceiling light",-28,6.1,20,"#fff0d8",.72,28);
 addOfficeLight("cafe pendant warm pool",0,4.6,-22,"#ffe1b5",.46,16);
 addOfficeLight("atrium skylight fill",0,7.2,0,"#fff3df",.38,34);
+addOfficeLight("northwest feature wall wash",-23,2.7,-24,"#ffe7c9",.22,10);
+addOfficeLight("northeast feature wall wash",23,2.7,-24,"#ffe7c9",.22,10);
+addOfficeLight("southwest feature wall wash",-23,2.7,6,"#ffe7c9",.22,10);
+addOfficeLight("southeast feature wall wash",23,2.7,6,"#ffe7c9",.22,10);
 /* Glass atrium opening above the existing executive office preserves its visibility. */
 box("atrium north glass canopy",30,.12,3,0,8.0,-13,windowMat);
 box("atrium south glass canopy",30,.12,3,0,8.0,13,windowMat);
