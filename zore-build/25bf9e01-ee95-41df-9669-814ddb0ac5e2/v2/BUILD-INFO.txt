@@ -1,0 +1,4 @@
+ZORE AI source artifact
+Task: 25bf9e01-ee95-41df-9669-814ddb0ac5e2
+Version: 2
+Employee: Fajar Nugroho — AI Research & Creative Intelligence Lead / Visual Reverse Engineer
