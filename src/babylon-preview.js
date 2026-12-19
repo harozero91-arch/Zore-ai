@@ -24,7 +24,7 @@ const status=document.getElementById("engineStatus");
 const qualitySelect=document.getElementById("quality");
 const mobile=matchMedia("(max-width:760px)").matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
 let quality="auto",disposed=false,lastFrame=performance.now(),frames=0,fps=0;
-const engine=new Engine(canvas,false,{preserveDrawingBuffer:false,stencil:true,antialias:!mobile,powerPreference:"high-performance",failIfMajorPerformanceCaveat:false},false);
+const engine=new Engine(canvas,false,{preserveDrawingBuffer:false,stencil:true,antialias:true,powerPreference:"high-performance",failIfMajorPerformanceCaveat:false},false);
 window.__zoreOfficeDiagnostics={...(window.__zoreOfficeDiagnostics||{}),engineCreated:true,webglVersion:engine.webGLVersion||null};
 canvas.addEventListener("webglcontextlost",event=>{
  event.preventDefault();
@@ -82,7 +82,7 @@ function proceduralTexture(name,kind,base,seed=1){
  }
  texture.wrapU=texture.wrapV=1;texture.uScale=kind==="plaster"?1:2.5;texture.vScale=kind==="plaster"?1:2.5;texture.update(false);return texture;
 }
-function applyTexture(material,texture){material.albedoTexture=texture;material.albedoColor=Color3.White();material.useAlphaFromAlbedoTexture=false;}
+function applyTexture(material,texture){material.albedoTexture=texture;material.albedoColor=Color3.White();material.useAlphaFromAlbedoTexture=false;texture.wrapU=Texture.WRAP_ADDRESSMODE;texture.wrapV=Texture.WRAP_ADDRESSMODE;texture.anisotropicFilteringLevel=mobile?4:8;}
 const stoneTexture=proceduralTexture("procedural ivory stone grain","stone","#d4cfc4",12);
 const oakTexture=proceduralTexture("procedural natural oak grain","oak","#b38b62",24);
 const plasterTexture=proceduralTexture("procedural limestone plaster","plaster","#eee9df",36);
@@ -1077,7 +1077,7 @@ let shadows=null;
 if(!mobile){shadows=new ShadowGenerator(1024,sun);shadows.useBlurExponentialShadowMap=true;shadows.blurKernel=16;for(const mesh of scene.meshes){if(mesh.name.includes("employee")||mesh.name.includes("desk")||mesh.name.includes("chair"))shadows.addShadowCaster(mesh);}}
 function applyQuality(next){
  quality=next;
- const level=next==="high"?1:next==="low"?(mobile?1.5:1.35):(mobile?1.35:1.05);
+ const level=next==="high"?1:next==="low"?(mobile?1.5:1.35):(mobile?1.15:1.0);
  engine.setHardwareScalingLevel(level);
  if(shadows)shadows.getShadowMap().refreshRate=next==="low"?2:1;
 }
