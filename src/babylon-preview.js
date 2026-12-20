@@ -769,15 +769,17 @@ function campusRoad(name,x,z,w,d,rotation=0){
 // Main boulevard and a connected residential loop. All road slabs sit at the same ground datum.
 campusRoad("main two-way boulevard",30,-49,154,10);
 campusRoad("residential east-west connector",88,1,92,8);
-campusRoad("north residential branch 01",60,-37,6,24);
-campusRoad("north residential branch 02",83,-37,6,24);
-campusRoad("north residential branch 03",106,-37,6,24);
-campusRoad("south residential branch 01",60,13,6,24);
-campusRoad("south residential branch 02",83,13,6,24);
-campusRoad("south residential branch 03",106,13,6,24);
+campusRoad("future expansion north-south connector",132,48,8,86);
+campusRoad("future expansion access boulevard",68,91,128,8);
+campusRoad("north residential branch 01",60,-41.5,6,15);
+campusRoad("north residential branch 02",83,-41.5,6,15);
+campusRoad("north residential branch 03",106,-41.5,6,15);
+campusRoad("south residential branch 01",60,11.5,6,13);
+campusRoad("south residential branch 02",83,11.5,6,13);
+campusRoad("south residential branch 03",106,11.5,6,13);
 campusRoad("residential north-south spine",132,-23,8,56);
-campusRoad("HQ arrival access",0,-39,10,22);
-campusRoad("parking access spur",-53,-35,24,8);
+campusRoad("HQ arrival access",0,-40.5,10,17);
+campusRoad("parking access spur",-75.5,-34,19,8);
 campusRoad("garden pedestrian access",-50,34,24,7);
 for(let x=-43;x<=103;x+=8){
  campusBox("main road broken white lane marking",3.1,.025,.16,x,.095,-49,campusLaneWhite,campusZoneRoots["B-arrival"]);
@@ -1627,7 +1629,7 @@ function applyQuality(next){
 }
 qualitySelect.addEventListener("change",()=>applyQuality(qualitySelect.value));
 applyQuality("auto");
-document.getElementById("reset").addEventListener("click",()=>{camera.alpha=-Math.PI/4;camera.beta=1.02;camera.radius=38;camera.target.set(0,2,0);});
+document.getElementById("reset").addEventListener("click",()=>{camera.alpha=-Math.PI/4;camera.beta=1.02;camera.radius=150;camera.target.set(40,2,18);});
 document.getElementById("zoomIn").addEventListener("click",()=>{camera.radius=Math.max(camera.lowerRadiusLimit,camera.radius-4);});
 document.getElementById("zoomOut").addEventListener("click",()=>{camera.radius=Math.min(camera.upperRadiusLimit,camera.radius+4);});
 const resizeObserver=new ResizeObserver(()=>{
