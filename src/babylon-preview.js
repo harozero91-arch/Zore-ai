@@ -1167,6 +1167,90 @@ function showConversationSpeechBubbles(messages,fallbackIndices=[]){
   setTimeout(()=>showEmployeeSpeechBubble(idx,message.content),index*3600);
  });
 }
+
+/* ZORE COIN CENTER -> LIVE 3D INVENTORY
+   Purchased items are independent scene roots; employee rigs and office geometry remain intact. */
+const zorePurchasedAssetRoots=new Map();
+let zorePurchasedAssetChannel=null;
+const zorePurchasedMaterialCache=new Map();
+function purchasedMaterial(name,color,roughness=.72,metallic=.04){
+ const key=name+"|"+color;
+ if(zorePurchasedMaterialCache.has(key))return zorePurchasedMaterialCache.get(key);
+ const material=mat("zore purchased "+name+" "+zorePurchasedMaterialCache.size,color,roughness,metallic);
+ zorePurchasedMaterialCache.set(key,material);return material;
+}
+function purchasedPart(root,name,w,h,d,x,y,z,material){
+ const mesh=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);
+ mesh.position.set(x,y,z);mesh.material=material;mesh.parent=root;return mesh;
+}
+function createPurchasedOfficeAsset(purchase,item,ordinal){
+ const root=new TransformNode("zore-purchased-"+purchase.id,scene);
+ const zone=item.placement_zone||purchase.metadata?.placement_zone||"office";
+ const code=item.item_code||purchase.item_code;
+ const oak=purchasedMaterial("oak","#a8794f",.48,.02),graphite=purchasedMaterial("graphite","#293744",.34,.62),cyan=purchasedMaterial("cyan glass","#55c6d4",.2,.22),fabric=purchasedMaterial("premium upholstery","#263e4b",.84,.01),ceramic=purchasedMaterial("warm ceramic","#d1c2a8",.7,.01),leaf=purchasedMaterial("plant leaves","#477a55",.9,0),goldMetal=purchasedMaterial("champagne metal","#b99a68",.3,.72);
+ let x=0,z=0;
+ if(zone==="workstation"){const anchor=workstationAnchors[ordinal%workstationAnchors.length]||workstationAnchors[0];x=anchor.x;z=anchor.z;}
+ else if(zone==="executive_office"){x=ordinal%2?5.8:-5.8;z=-5.8;}
+ else if(zone==="meeting_room"){x=(ordinal%3-1)*2.2;z=9.4+Math.floor(ordinal/3)*1.5;}
+ else if(zone==="studio"){x=23+(ordinal%3-1)*2.5;z=-20.5;}
+ else if(zone==="ai_lab"){x=25+(ordinal%3-1)*2.8;z=18.5;}
+ else if(zone==="campus"){x=42+(ordinal%3)*2.2;z=18+Math.floor(ordinal/3)*2.2;}
+ else{x=-32+(ordinal%4)*2.4;z=-20+Math.floor(ordinal/4)*2.4;}
+ if(code==="office_plant"){
+  const px=zone==="office"?x:x+2,pz=z+1.2;
+  const pot=MeshBuilder.CreateCylinder("zore purchased ceramic planter",{diameterTop:.78,diameterBottom:.58,height:.72,tessellation:20},scene);pot.position.set(px,.36,pz);pot.material=ceramic;pot.parent=root;
+  const soil=MeshBuilder.CreateCylinder("zore purchased planter soil",{diameter:.59,height:.05,tessellation:20},scene);soil.position.set(px,.72,pz);soil.material=oak;soil.parent=root;
+  for(let i=0;i<7;i++){const a=i*Math.PI*2/7,leafMesh=MeshBuilder.CreateSphere("zore purchased plant leaf",{diameter:.48,segments:10},scene);leafMesh.position.set(px+Math.cos(a)*.32,1.18+(i%3)*.22,pz+Math.sin(a)*.32);leafMesh.scaling.set(.55,1.55,.48);leafMesh.material=leaf;leafMesh.parent=root;}
+  const stem=MeshBuilder.CreateCylinder("zore purchased plant stem",{diameter:.07,height:1,tessellation:8},scene);stem.position.set(px,1.12,pz);stem.material=leaf;stem.parent=root;
+ }else if(code==="desk_lamp"){
+  const lx=x+1.03,lz=z-.32,base=MeshBuilder.CreateCylinder("zore purchased desk lamp base",{diameter:.34,height:.07,tessellation:20},scene);base.position.set(lx,1.34,lz);base.material=graphite;base.parent=root;
+  purchasedPart(root,"zore purchased desk lamp lower arm",.055,.48,.055,lx,1.60,lz,graphite);purchasedPart(root,"zore purchased desk lamp upper arm",.05,.38,.05,lx+.14,1.98,lz,graphite);
+  const shade=MeshBuilder.CreateCylinder("zore purchased desk lamp shade",{diameterTop:.25,diameterBottom:.4,height:.16,tessellation:20},scene);shade.position.set(lx+.14,2.19,lz);shade.material=goldMetal;shade.parent=root;
+  const glow=MeshBuilder.CreateSphere("zore purchased desk lamp diffuser",{diameter:.16,segments:10},scene);glow.position.set(lx+.14,2.1,lz);glow.material=cyan;glow.parent=root;
+ }else if(code==="ergonomic_chair"){
+  const cx=x+1.45,cz=z+1.48;purchasedPart(root,"zore purchased ergonomic seat",.94,.18,.86,cx,.92,cz,fabric);purchasedPart(root,"zore purchased ergonomic back",.88,1.12,.16,cx,1.55,cz+.34,fabric);purchasedPart(root,"zore purchased chair headrest",.48,.28,.18,cx,2.18,cz+.34,fabric);
+  const lift=MeshBuilder.CreateCylinder("zore purchased chair gas lift",{diameter:.14,height:.48,tessellation:16},scene);lift.position.set(cx,.57,cz);lift.material=graphite;lift.parent=root;
+  const base=MeshBuilder.CreateCylinder("zore purchased chair base",{diameter:.82,height:.1,tessellation:20},scene);base.position.set(cx,.3,cz);base.material=graphite;base.parent=root;
+  for(let i=0;i<5;i++){const a=i*Math.PI*2/5,cast=MeshBuilder.CreateSphere("zore purchased chair caster",{diameter:.16,segments:8},scene);cast.position.set(cx+Math.cos(a)*.42,.16,cz+Math.sin(a)*.42);cast.material=graphite;cast.parent=root;}
+ }else if(code==="executive_desk"){
+  purchasedPart(root,"zore purchased executive desk top",3.6,.16,1.55,x,1.35,z,oak);
+  for(const dx of [-1.45,1.45])for(const dz of [-.55,.55])purchasedPart(root,"zore purchased executive desk leg",.12,1.25,.12,x+dx,.68,z+dz,graphite);
+  purchasedPart(root,"zore purchased executive desk front trim",3.62,.055,.06,x,1.42,z+.76,goldMetal);
+ }else if(code==="pro_monitor"||code==="ai_workstation"){
+  const width=code==="ai_workstation"?1.65:1.4;purchasedPart(root,"zore purchased monitor body",width,.98,.1,x+1.12,2.05,z-.52,graphite);purchasedPart(root,"zore purchased monitor display",width-.13,.82,.025,x+1.12,2.06,z-.455,cyan);purchasedPart(root,"zore purchased monitor stand",.16,.42,.16,x+1.12,1.57,z-.52,goldMetal);
+  if(code==="ai_workstation"){purchasedPart(root,"zore purchased workstation tower",.52,.92,.58,x+1.92,.75,z+.12,graphite);purchasedPart(root,"zore purchased workstation tower accent",.035,.7,.04,x+2.2,.76,z+.12,cyan);}
+ }else if(code==="meeting_room"){
+  purchasedPart(root,"zore purchased meeting room platform",7.5,.12,5.2,x,.08,z,oak);for(const dx of [-3,3])purchasedPart(root,"zore purchased meeting display",.12,2.7,.12,x+dx,1.4,z-2.5,graphite);purchasedPart(root,"zore purchased meeting glass panel",6,2.4,.045,x,1.45,z-2.5,cyan);
+ }else if(code==="studio_3d"){
+  purchasedPart(root,"zore purchased 3d studio workbench",4.5,.18,2.2,x,1.1,z,oak);purchasedPart(root,"zore purchased studio console",3.8,.8,.16,x,1.62,z-.95,graphite);for(let i=0;i<3;i++)purchasedPart(root,"zore purchased studio display",.85,.62,.07,x-1.2+i*1.2,2.12,z-.84,cyan);
+ }else if(code==="campus_expansion"){
+  purchasedPart(root,"zore purchased campus extension floor",12,.18,9,x,.02,z,campusMat);for(const dx of [-5.8,5.8])for(const dz of [-4.3,4.3])purchasedPart(root,"zore purchased expansion column",.28,4.8,.28,x+dx,2.4,z+dz,hqLight);purchasedPart(root,"zore purchased expansion roof",12,.22,9,x,4.9,z,hqRoof);purchasedPart(root,"zore purchased expansion facade",11,3.7,.12,x,2.55,z-4.35,hqFacade);
+ }
+ root.metadata={zoreCoinPurchaseId:purchase.id,itemCode:code,assetKey:item.asset_key||purchase.metadata?.asset_key,placementZone:zone};return root;
+}
+async function syncPurchasedOfficeAssets(){
+ if(!gameUser||!supabase)return;
+ const [pr,cr]=await Promise.all([
+  supabase.from("zore_coin_purchases").select("id,item_code,quantity,status,metadata,created_at").eq("owner_id",gameUser.id).eq("status","purchased").order("created_at",{ascending:true}).limit(250),
+  supabase.from("zore_coin_catalog").select("item_code,item_name,asset_key,placement_zone").eq("active",true)
+ ]);
+ if(pr.error||cr.error)throw pr.error||cr.error;
+ const catalog=new Map((cr.data||[]).map(item=>[item.item_code,item])),rows=pr.data||[],activeIds=new Set(rows.map(row=>row.id));
+ for(const [id,root] of zorePurchasedAssetRoots)if(!activeIds.has(id)){root.dispose(false,true);zorePurchasedAssetRoots.delete(id);}
+ let ordinal=0;
+ for(const purchase of rows){if(zorePurchasedAssetRoots.has(purchase.id))continue;const item=catalog.get(purchase.item_code)||{item_code:purchase.item_code,asset_key:purchase.metadata?.asset_key,placement_zone:purchase.metadata?.placement_zone};zorePurchasedAssetRoots.set(purchase.id,createPurchasedOfficeAsset(purchase,item,ordinal++));}
+ window.__zoreOfficeDiagnostics={...(window.__zoreOfficeDiagnostics||{}),coinAssetsPlaced:zorePurchasedAssetRoots.size,coinAssetSyncAt:new Date().toISOString()};
+}
+function startPurchasedAssetRealtime(){
+ if(!supabase||!gameUser)return;
+ if(zorePurchasedAssetChannel)supabase.removeChannel(zorePurchasedAssetChannel);
+ zorePurchasedAssetChannel=supabase.channel("zore-coin-assets-"+gameUser.id)
+  .on("postgres_changes",{event:"INSERT",schema:"public",table:"zore_coin_purchases",filter:"owner_id=eq."+gameUser.id},()=>syncPurchasedOfficeAssets().catch(error=>console.error("ZORE Coin 3D asset sync failed",error)))
+  .on("postgres_changes",{event:"UPDATE",schema:"public",table:"zore_coin_purchases",filter:"owner_id=eq."+gameUser.id},()=>syncPurchasedOfficeAssets().catch(error=>console.error("ZORE Coin 3D asset refresh failed",error)))
+  .subscribe();
+ syncPurchasedOfficeAssets().catch(error=>console.error("ZORE Coin inventory load failed",error));
+}
+
 function startOfficeCommunicationRealtime(){
  if(!supabase||!gameUser)return;
  if(window.zoreOfficeCommunicationChannel){supabase.removeChannel(window.zoreOfficeCommunicationChannel);window.zoreOfficeCommunicationChannel=null;}
@@ -1597,6 +1681,7 @@ async function refreshGameData(){
   setNaturalChatMode(true);
  }
  startOfficeCommunicationRealtime();
+  startPurchasedAssetRealtime();
  startEmployeeBehaviorRealtime();
  const [er,tr,lr,pr,mr]=await Promise.all([
   supabase.from("office_employees").select("idx,name,role,persona").eq("owner_id",gameUser.id).order("idx"),
