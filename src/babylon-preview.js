@@ -50,7 +50,7 @@ const camera=new ArcRotateCamera("zoreCamera",-Math.PI/4,1.02,35,new Vector3(0,2
 camera.lowerRadiusLimit=22;camera.upperRadiusLimit=180;
 camera.lowerBetaLimit=.72;camera.upperBetaLimit=1.38;
 camera.lowerAlphaLimit=-Math.PI*.82;camera.upperAlphaLimit=Math.PI*.32;
-camera.panningSensibility=95;camera.wheelPrecision=45;camera.pinchPrecision=90;camera.radius=112;camera.setTarget(new Vector3(38,2,0));
+camera.panningSensibility=95;camera.wheelPrecision=45;camera.pinchPrecision=90;camera.radius=145;camera.setTarget(new Vector3(26,2,18));
 camera.attachControl(canvas,true);
 const hemi=new HemisphericLight("softAmbient",new Vector3(0,1,0),scene);hemi.intensity=.72;hemi.diffuse=new Color3(.78,.84,.92);hemi.groundColor=new Color3(.24,.29,.34);
 const sun=new DirectionalLight("warmKey",new Vector3(-.45,-1,.35),scene);sun.position=new Vector3(-22,32,-18);sun.intensity=mobile?.78:.95;sun.diffuse=new Color3(1,.91,.78);sun.specular=new Color3(.45,.52,.62);
@@ -952,7 +952,7 @@ campusTreeMaster.material=campusGrassMat;campusTreeMaster.isVisible=false;
 for(const [x,z,s] of [[48,-42,1],[54,-8,.9],[73,-42,1.1],[96,-42,.95],[116,-42,1.05],[48,18,.95],[73,18,1.1],[96,18,.9],[118,18,1.05],[145,-12,1.1],[145,15,.95],[-38,-60,.9],[0,-62,1],[38,-62,.9]]){
  const tree=campusTreeMaster.createInstance("campus tree instance");tree.position.set(x,2.1*s,z);tree.scaling.setAll(s);tree.parent=campusExpansionRoot;
 }
-window.__zoreOfficeDiagnostics={...(window.__zoreOfficeDiagnostics||{}),campusExpansion:{zones:6,residences:residenceRoots.length,roads:6,gate:true,parking:true,garden:true,instancedTrees:14,geometry:"procedural Babylon.js"}};
+window.__zoreOfficeDiagnostics={...(window.__zoreOfficeDiagnostics||{}),campusExpansion:{zones:6,residences:residenceRoots.length,roads:14,roadSegments:14,gate:true,parking:true,garden:true,instancedTrees:14,geometry:"procedural Babylon.js"}};
 
 const generatedOfficeMeshes=new Set(scene.meshes);
 let importedOfficeRoot=null;
