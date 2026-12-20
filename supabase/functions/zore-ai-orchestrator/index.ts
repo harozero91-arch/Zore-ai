@@ -14,6 +14,8 @@ const json = (body: unknown, status = 200, extraHeaders: Record<string, string> 
 Deno.serve(async (req: Request) => {
   let activeAction = "unknown";
   let activeEmployeeIdx: number | null = null;
+  let activeOwnerId: string | null = null;
+  let adminClient: any = null;
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ ok: false, error: "METHOD_NOT_ALLOWED", message: "Method not allowed", http_status: 405 }, 405);
   try {
@@ -25,7 +27,9 @@ Deno.serve(async (req: Request) => {
     const userClient = createClient(url, anon, { global: { headers: { Authorization: auth } } });
     const { data: { user }, error: authError } = await userClient.auth.getUser();
     if (authError || !user) return json({ error: "Unauthorized" }, 401);
-    const admin = createClient(url, service);
+    activeOwnerId = user.id;
+    adminClient = createClient(url, service);
+    const admin = adminClient;
     const body = await req.json();
     const action = String(body.action || "");
     const employeeIdx = Number(body.employee_idx);
@@ -391,8 +395,9 @@ Deno.serve(async (req: Request) => {
       const agent = agentFor(employeeIdx);
       const prompt = "Lakukan uji kompetensi individual. Berdasarkan jabatan dan instruksi Anda, jelaskan pendekatan untuk satu pekerjaan relevan, risiko utama, hasil konkret yang akan Anda serahkan, dan kapan Anda harus meminta bantuan karyawan lain. Jangan mengaku telah mengerjakan pekerjaan.";
       const result = await callModel(agent, prompt, "UJI KOMPETENSI INDIVIDUAL ZORE AI. Ini adalah tes diagnostik, bukan tugas produksi.");
-      await admin.from("office_activity").insert({ owner_id: user.id, employee_idx: employeeIdx, kind: "agent_capability_test", message: "Uji individual berhasil dijawab oleh AI (" + result.provider + ")." });
-      return json({ success: true, action, employee: agent.person.name, role: agent.person.role, ...result });
+      const { error: activityError } = await admin.from("office_activity").insert({ owner_id: user.id, employee_idx: employeeIdx, kind: "agent_capability_test", message: "Uji individual berhasil dijawab oleh AI (" + result.provider + ")." });
+      if (activityError) throw new Error("AI_TEST_RESULT_SAVE_FAILED: " + activityError.message);
+      return json({ ok: true, success: true, action, employee_idx: employeeIdx, employee: agent.person.name, role: agent.person.role, ...result });
     }
 
     const topic = String(body.topic || "").trim();
@@ -482,6 +487,17 @@ Deno.serve(async (req: Request) => {
     const code = status === 429 ? "GEMINI_QUOTA_EXCEEDED" : status === 503 ? "AI_UPSTREAM_UNAVAILABLE" : status >= 400 && status < 500 ? "AI_REQUEST_REJECTED" : "ORCHESTRATOR_FAILED";
     const retryAfter = err?.retryAfter || (status === 429 ? "60" : status === 503 ? "15" : "");
     console.error("zore-ai-orchestrator", { action: activeAction, employee_idx: activeEmployeeIdx, http_status: status, code, message });
+    if (activeOwnerId && activeAction === "employee_check" && activeEmployeeIdx !== null && adminClient) {
+      try {
+        const { error: auditError } = await adminClient.from("office_activity").insert({
+          owner_id: activeOwnerId, employee_idx: activeEmployeeIdx, kind: "agent_capability_test_failed",
+          message: "Uji AI gagal · " + code + " · HTTP " + status + ": " + message.slice(0, 900)
+        });
+        if (auditError) console.error("zore-ai-orchestrator test failure audit could not be saved", auditError.message);
+      } catch (auditError) {
+        console.error("zore-ai-orchestrator test failure audit exception", auditError);
+      }
+    }
     return json({
       ok: false, success: false, error: code, code, function: "zore-ai-orchestrator",
       action: activeAction, employee_idx: activeEmployeeIdx, http_status: status,
