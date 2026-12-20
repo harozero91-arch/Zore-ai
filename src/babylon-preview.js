@@ -816,7 +816,7 @@ for(let i=0;i<9;i++){
  const x=-68+i*3.5;
  campusBox("parking bay divider",.09,.025,10.2,x,.085,-34,campusLaneWhite,parkingRoot);
 }
-campusBox("parking accessible bay marking",3.1,.03,.12,-65,.09,-34,campusLaneCyan||campusLaneWhite,parkingRoot);
+campusBox("parking accessible bay marking",3.1,.03,.12,-65,.09,-34,campusLaneWhite,parkingRoot);
 // Six distinct residential plots, each with a unique silhouette and material palette.
 const houseSpecs=[
  {id:"01",name:"Rumah Modern Dua Lantai",x:60,z:-24,w:14,d:12,floors:2,wall:0,roof:0,style:"two"},
@@ -847,7 +847,7 @@ function makeResidence(spec){
   const left=campusBox(spec.name+" pitched roof left",roofW*.53,.24,roofD, -roofW*.235,roofY,0,roofMat,root,-.34);
   const right=campusBox(spec.name+" pitched roof right",roofW*.53,.24,roofD,roofW*.235,roofY,0,roofMat,root,.34);
   campusBox(spec.name+" roof ridge cap",.28,.28,roofD+.15,0,roofY+.55,0,campusFrame,root);
-  left.receiveShadows=true;right.receiveShadows=true;
+  left.rotation.z=.34;right.rotation.z=-.34;left.receiveShadows=true;right.receiveShadows=true;
  }
  // Windows and frames on the street-facing facade.
  const frontY=floors===2?2.2:1.95;
