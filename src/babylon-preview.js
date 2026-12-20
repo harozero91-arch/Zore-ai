@@ -47,10 +47,10 @@ scene.imageProcessingConfiguration.exposure=1.08;
 scene.imageProcessingConfiguration.contrast=1.12;
 scene.environmentIntensity=.72;
 const camera=new ArcRotateCamera("zoreCamera",-Math.PI/4,1.02,35,new Vector3(0,2,0),scene);
-camera.lowerRadiusLimit=22;camera.upperRadiusLimit=110;
+camera.lowerRadiusLimit=22;camera.upperRadiusLimit=180;
 camera.lowerBetaLimit=.72;camera.upperBetaLimit=1.38;
 camera.lowerAlphaLimit=-Math.PI*.82;camera.upperAlphaLimit=Math.PI*.32;
-camera.panningSensibility=95;camera.wheelPrecision=45;camera.pinchPrecision=90;camera.radius=82;camera.setTarget(new Vector3(0,0,0));
+camera.panningSensibility=95;camera.wheelPrecision=45;camera.pinchPrecision=90;camera.radius=112;camera.setTarget(new Vector3(38,2,0));
 camera.attachControl(canvas,true);
 const hemi=new HemisphericLight("softAmbient",new Vector3(0,1,0),scene);hemi.intensity=.72;hemi.diffuse=new Color3(.78,.84,.92);hemi.groundColor=new Color3(.24,.29,.34);
 const sun=new DirectionalLight("warmKey",new Vector3(-.45,-1,.35),scene);sun.position=new Vector3(-22,32,-18);sun.intensity=mobile?.78:.95;sun.diffuse=new Color3(1,.91,.78);sun.specular=new Color3(.45,.52,.62);
@@ -769,6 +769,12 @@ function campusRoad(name,x,z,w,d,rotation=0){
 // Main boulevard and a connected residential loop. All road slabs sit at the same ground datum.
 campusRoad("main two-way boulevard",30,-49,154,10);
 campusRoad("residential east-west connector",88,1,92,8);
+campusRoad("north residential branch 01",60,-37,6,24);
+campusRoad("north residential branch 02",83,-37,6,24);
+campusRoad("north residential branch 03",106,-37,6,24);
+campusRoad("south residential branch 01",60,13,6,24);
+campusRoad("south residential branch 02",83,13,6,24);
+campusRoad("south residential branch 03",106,13,6,24);
 campusRoad("residential north-south spine",132,-23,8,56);
 campusRoad("HQ arrival access",0,-39,10,22);
 campusRoad("parking access spur",-53,-35,24,8);
@@ -1569,7 +1575,7 @@ async function loadBundledOffice(){
    importedOfficeRoot.position.set(-(min.x+max.x)*.5*scale,-min.y*scale,-(min.z+max.z)*.5*scale);
    setupImportedCharacterMovement(result,min,max);
    applyWorkstationIntegration(result);
-   camera.target.set(0,2,0);camera.radius=38;
+   camera.target.set(38,2,0);camera.radius=112;
    restoreButton.hidden=false;
    status.textContent="Kantor GLB ZORE aktif · 12 karyawan · "+importedAnimationGroups.length+" klip animasi";
   }finally{URL.revokeObjectURL(url);}
@@ -1696,7 +1702,7 @@ document.querySelectorAll("[data-campus-zone]").forEach(button=>{
  });
 });
 document.getElementById("layerCameraReset")?.addEventListener("click",()=>{
- camera.setTarget(new Vector3(0,0,0));camera.alpha=-Math.PI/2;camera.beta=1.08;camera.radius=82;
+ camera.setTarget(new Vector3(38,2,0));camera.alpha=-Math.PI/2;camera.beta=1.08;camera.radius=112;
  document.querySelectorAll("[data-campus-zone]").forEach(item=>item.classList.toggle("active",item.dataset.campusZone==="executive"));
  const hint=document.querySelector("#viewport .hint");if(hint)hint.textContent="Kampus ZORE AI · 6 zona kerja · Geser untuk memutar · cubit untuk zoom";
 });
