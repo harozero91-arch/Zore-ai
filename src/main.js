@@ -766,21 +766,13 @@ function renderQuickDownloads(){
 }
 function renderWorkMonitorContent(){
   const tasks=rootWorkTasks();
-  const filters=[
-    {id:"queue",label:"Sedang dikerjakan",count:tasks.filter(t=>taskMatchesFilter(t,"queue")).length},
-    {id:"build_pending",label:"Menunggu / proses build",count:tasks.filter(t=>taskMatchesFilter(t,"build_pending")).length},
-    {id:"build_passed",label:"Build berhasil",count:tasks.filter(t=>taskMatchesFilter(t,"build_passed")).length},
-    {id:"build_failed",label:"Build gagal",count:tasks.filter(t=>taskMatchesFilter(t,"build_failed")).length},
-    {id:"review",label:"Menunggu pemeriksaan",count:tasks.filter(t=>taskMatchesFilter(t,"review")).length},
-    {id:"ready_download",label:"Siap diunduh",count:tasks.filter(t=>taskMatchesFilter(t,"ready_download")).length},
-    {id:"approved",label:"Disetujui pemilik",count:tasks.filter(t=>t.status==="approved").length},
-    {id:"failed",label:"Tugas gagal",count:tasks.filter(t=>t.status==="failed").length}
+  const groups=[
+    {id:"queued",label:"Belum dikerjakan",items:tasks.filter(t=>t.status==="queued")},
+    {id:"working",label:"Sedang dikerjakan",items:tasks.filter(t=>["in_progress","revision"].includes(t.status))},
+    {id:"review",label:"Pemeriksaan hasil",items:tasks.filter(t=>["submitted","failed"].includes(t.status))},
+    {id:"done",label:"Selesai terverifikasi",items:tasks.filter(t=>t.status==="approved")}
   ];
-  const visible=tasks.filter(t=>taskMatchesFilter(t,activeTaskFilter));
-  const pageSize=8, pageCount=Math.max(1,Math.ceil(visible.length/pageSize));
-  activeTaskPage=Math.min(activeTaskPage,pageCount);
-  const shown=visible.slice(0,activeTaskPage*pageSize);
-  return renderQuickDownloads()+'<div class="work-stats">'+filters.map(f=>'<button type="button" class="work-stat-filter '+(activeTaskFilter===f.id?'active':'')+'" data-status-filter="'+f.id+'" aria-pressed="'+(activeTaskFilter===f.id)+'"><strong>'+f.count+'</strong><span>'+f.label+'</span></button>').join("")+'</div><div class="work-list">'+(shown.length?shown.map(taskCard).join(""):'<p class="empty-state">'+(tasks.length?'Tidak ada tugas pada kategori ini.':'Belum ada pekerjaan. Kirim pekerjaan pertama melalui formulir di atas.')+'</p>')+'</div>'+(shown.length<visible.length?'<div class="work-load-more"><span>Menampilkan '+shown.length+' dari '+visible.length+' tugas</span><button type="button" class="secondary" data-load-more-tasks>Muat 8 tugas berikutnya</button></div>':'<p class="work-list-count">'+(visible.length?'Menampilkan '+visible.length+' tugas':'')+'</p>');
+  return '<div class="task-board-live">'+groups.map(group=>'<section class="task-board-column" aria-label="'+group.label+'"><header><span><i class="task-board-dot '+group.id+'"></i>'+group.label+'</span><b>'+group.items.length+'</b></header><div class="task-board-cards">'+(group.items.length?group.items.map(taskCard).join(""):'<p class="empty-state">Belum ada tugas pada tahap ini.</p>')+'</div></section>').join("")+'</div><p class="work-list-count">Menampilkan '+tasks.length+' tugas utama dari sistem ZORE.</p>';
 }
 function bindWorkMonitor(){
   const monitor=document.querySelector(".work-monitor");
