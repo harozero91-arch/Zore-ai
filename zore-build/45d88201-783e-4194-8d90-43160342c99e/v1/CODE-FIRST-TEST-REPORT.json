@@ -1,0 +1,24 @@
+{
+  "schema": "zore.code-first-test-report.v1",
+  "status": "passed",
+  "mode": "code-first",
+  "blender_required": false,
+  "blender_status": "not_required",
+  "files": [
+    {
+      "path": "creative_brief.html",
+      "bytes": 3001
+    }
+  ],
+  "checks": [
+    {
+      "file": "creative_brief.html",
+      "test": "html-parse",
+      "status": "passed"
+    }
+  ],
+  "limitations": [
+    "Static syntax/structure validation is not a visual browser render.",
+    "Blender is optional unless a task explicitly requires it."
+  ]
+}\n
