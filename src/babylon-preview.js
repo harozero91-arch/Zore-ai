@@ -1238,7 +1238,7 @@ async function syncPurchasedOfficeAssets(){
  const catalog=new Map((cr.data||[]).map(item=>[item.item_code,item])),rows=pr.data||[],activeIds=new Set(rows.map(row=>row.id));
  for(const [id,root] of zorePurchasedAssetRoots)if(!activeIds.has(id)){root.dispose(false,true);zorePurchasedAssetRoots.delete(id);}
  let ordinal=0;
- for(const purchase of rows){if(zorePurchasedAssetRoots.has(purchase.id))continue;const item=catalog.get(purchase.item_code)||{item_code:purchase.item_code,asset_key:purchase.metadata?.asset_key,placement_zone:purchase.metadata?.placement_zone};zorePurchasedAssetRoots.set(purchase.id,createPurchasedOfficeAsset(purchase,item,ordinal++));}
+ for(const purchase of rows){const placementIndex=ordinal++;if(zorePurchasedAssetRoots.has(purchase.id))continue;const item=catalog.get(purchase.item_code)||{item_code:purchase.item_code,asset_key:purchase.metadata?.asset_key,placement_zone:purchase.metadata?.placement_zone};zorePurchasedAssetRoots.set(purchase.id,createPurchasedOfficeAsset(purchase,item,placementIndex));}
  window.__zoreOfficeDiagnostics={...(window.__zoreOfficeDiagnostics||{}),coinAssetsPlaced:zorePurchasedAssetRoots.size,coinAssetSyncAt:new Date().toISOString()};
 }
 function startPurchasedAssetRealtime(){
