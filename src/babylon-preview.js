@@ -721,6 +721,231 @@ box("meeting divider",.18,2.4,9,-10,1.2,1,wood);box("divider cap",.28,.12,9,-10,
 // Lighting fixtures and columns.
 for(const x of [-10,0,10]){cylinder("gold column",.16,7,x,3.5,-8,gold,16);cylinder("column base",.42,.16,x,.12,-8,wood,20);}
 for(const x of [-8,0,8]){const fixture=box("ceiling light",3,.08,.55,x,7.5,-2,gold);const diffuser=box("light diffuser",2.7,.04,.42,x,7.43,-2,floorLine);diffuser.material.emissiveColor=new Color3(.24,.29,.34);fixture.material.emissiveColor=new Color3(.12,.09,.04);}
+
+/* ZORE PREMIUM CAMPUS EXPANSION — roads, residences, landscape and six connected zones.
+   Kept outside the existing HQ footprint (x ±39, z ±30); no employee/DB/AI objects are replaced. */
+const campusExpansionRoot=new TransformNode("ZORE premium campus expansion",scene);
+const campusZoneRoots={};
+for(const id of ["B-arrival","C-residential","D-garden","E-parking","F-future"]){
+ campusZoneRoots[id]=new TransformNode("ZORE campus zone "+id,scene);
+ campusZoneRoots[id].parent=campusExpansionRoot;
+}
+const campusRoadMat=mat("campus asphalt fine aggregate","#343a3b",.92,.015);
+const campusRoadEdgeMat=mat("campus asphalt edge","#252b2d",.96,.01);
+const campusLaneWhite=mat("campus road marking white","#f1eee5",.48,.02);
+const campusLaneYellow=mat("campus road marking amber","#e2b64f",.52,.02);
+const campusSidewalkMat=mat("campus sidewalk warm concrete","#b9b6ae",.88,.01);
+const campusCurbMat=mat("campus curb pale granite","#d5d0c5",.78,.01);
+const campusGrassMat=mat("campus lawn varied green","#547b55",.98,0);
+const campusSoilMat=mat("campus planting soil","#4a3b2d",1,0);
+const campusHouseWall=[mat("residence warm sand render","#d5c2a5",.88),mat("residence muted sage render","#9aa58d",.9),mat("residence light concrete render","#b9b7ae",.9),mat("residence warm ivory render","#e2d7c4",.88),mat("residence slate render","#78858a",.86),mat("residence pale terracotta render","#c6a18b",.9)];
+const campusRoofMat=[mat("residence charcoal standing seam roof","#353d42",.5,.24),mat("residence graphite roof tile","#4a4d4b",.76,.06),mat("residence warm clay roof tile","#985f48",.8,.02)];
+const campusTimber=mat("residence exterior timber","#8d6244",.62,.01);
+const campusWindow=mat("residence insulated blue glass","#71969a",.16,.2);
+campusWindow.alpha=.68;campusWindow.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;campusWindow.backFaceCulling=false;
+const campusFrame=mat("residence dark aluminium frames","#30383b",.38,.48);
+const campusStone=mat("residence stone paving","#a9a397",.84,.02);
+const campusMetal=mat("campus street furniture metal","#30383c",.42,.42);
+const campusLampGlow=mat("campus warm lamp diffuser","#ffe0a7",.32,.05);campusLampGlow.emissiveColor=new Color3(.8,.55,.25);
+const campusCyan=mat("ZORE campus cyan signage","#4ab8c0",.3,.32);
+function campusBox(name,w,h,d,x,y,z,material,parent,rotationY=0){
+ const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);
+ m.position.set(x,y,z);m.rotation.y=rotationY;m.material=material;m.parent=parent;return m;
+}
+function campusCylinder(name,diam,height,x,y,z,material,parent,tess=16){
+ const m=MeshBuilder.CreateCylinder(name,{diameter:diam,height,tessellation:tess},scene);
+ m.position.set(x,y,z);m.material=material;m.parent=parent;return m;
+}
+function campusRoad(name,x,z,w,d,rotation=0){
+ const node=new TransformNode("road segment "+name,scene);node.parent=campusZoneRoots["B-arrival"];
+ const asphalt=campusBox(name+" asphalt",w,.12,d,x,.02,z,campusRoadMat,node,rotation);
+ asphalt.receiveShadows=true;
+ campusBox(name+" left curb",w,.22,.32,x,.10,z-d/2-.16,campusCurbMat,node,rotation);
+ campusBox(name+" right curb",w,.22,.32,x,.10,z+d/2+.16,campusCurbMat,node,rotation);
+ campusBox(name+" left sidewalk",w,.12,1.65,x,.16,z-d/2-1.08,campusSidewalkMat,node,rotation);
+ campusBox(name+" right sidewalk",w,.12,1.65,x,.16,z+d/2+1.08,campusSidewalkMat,node,rotation);
+ return node;
+}
+// Main boulevard and a connected residential loop. All road slabs sit at the same ground datum.
+campusRoad("main two-way boulevard",30,-49,154,10);
+campusRoad("residential east-west connector",88,1,92,8);
+campusRoad("residential north-south spine",132,-23,8,56);
+campusRoad("HQ arrival access",0,-39,10,22);
+campusRoad("parking access spur",-53,-35,24,8);
+campusRoad("garden pedestrian access",-50,34,24,7);
+for(let x=-43;x<=103;x+=8){
+ campusBox("main road broken white lane marking",3.1,.025,.16,x,.095,-49,campusLaneWhite,campusZoneRoots["B-arrival"]);
+}
+campusBox("main boulevard double yellow centerline",154,.028,.10,30,.098,-49,campusLaneYellow,campusZoneRoots["B-arrival"]);
+for(let z=-24;z<=24;z+=8)campusBox("residential road broken lane marking",.14,.025,2.8,88,.095,z,campusLaneWhite,campusZoneRoots["B-arrival"]);
+function campusCrossing(x,z,orientation="x"){
+ for(let i=0;i<7;i++){
+  const px=x+(orientation==="x"?(i-3)*.72:0),pz=z+(orientation==="z"?(i-3)*.72:0);
+  campusBox("zebra crossing white stripe",orientation==="x"?.48:4.2,.035,orientation==="x"?4.2:.48,px,.105,pz,campusLaneWhite,campusZoneRoots["B-arrival"]);
+ }
+}
+campusCrossing(0,-49,"x");campusCrossing(88,1,"z");
+function campusStreetLamp(x,z,scale=1){
+ const root=new TransformNode("campus street lamp",scene);root.parent=campusZoneRoots["B-arrival"];root.position.set(x,0,z);
+ campusCylinder("street lamp footing",.48,.18,0,.16,0,campusMetal,root);
+ campusCylinder("street lamp post",.16,5.4,0,2.9,0,campusMetal,root);
+ campusBox("street lamp arm",1.35,.12,.12,.56,5.45,0,campusMetal,root,-.12);
+ campusBox("street lamp LED housing",.68,.14,.36,1.12,5.38,0,campusMetal,root,-.12);
+ campusBox("street lamp warm LED diffuser",.54,.035,.25,1.12,5.29,0,campusLampGlow,root,-.12);
+ root.scaling.setAll(scale);
+ return root;
+}
+for(const [x,z] of [[-38,-49],[-18,-49],[18,-49],[38,-49],[58,-49],[78,-49],[98,-49],[118,-49],[138,-49],[48,1],[68,1],[88,1],[108,1],[128,1],[132,-43],[132,-23],[132,-3]])campusStreetLamp(x,z,x%2===0?1:.94);
+// Gate, security portal, signage and a legible vehicle entrance.
+const gateRoot=new TransformNode("ZORE campus entrance gate",scene);gateRoot.parent=campusZoneRoots["B-arrival"];
+campusBox("gate left stone pier",1.5,5.2,1.5,-7,2.6,-54,campusStone,gateRoot);
+campusBox("gate right stone pier",1.5,5.2,1.5,7,2.6,-54,campusStone,gateRoot);
+campusBox("gate overhead charcoal beam",15,.65,1.1,0,5.05,-54,campusMetal,gateRoot);
+campusBox("gate cyan fascia",10,.09,.12,0,5.02,-53.42,campusCyan,gateRoot);
+campusBox("ZORE AI gate sign",7.2,.9,.16,0,4.35,-53.35,campusMetal,gateRoot);
+campusBox("gate barrier arm",.16,.18,7.2,5.1,1.15,-52,campusLaneWhite,gateRoot,.08);
+campusBox("security booth base",3.2,2.4,2.6,10,1.2,-57,campusHouseWall[2],gateRoot);
+campusBox("security booth glass front",2.4,1.2,.08,10,1.55,-55.65,campusWindow,gateRoot);
+campusBox("security booth roof",3.5,.22,2.9,10,2.48,-57,campusMetal,gateRoot);
+// Parking lot: bounded stalls, accessible aisle and low landscape separators.
+const parkingRoot=campusZoneRoots["E-parking"];
+campusBox("parking asphalt lot",31,.12,25,-54,.0,-34,campusRoadMat,parkingRoot);
+campusBox("parking north curb",31,.20,.28,-54,.1,-46.6,campusCurbMat,parkingRoot);
+campusBox("parking south curb",31,.20,.28,-54,.1,-21.4,campusCurbMat,parkingRoot);
+for(let i=0;i<9;i++){
+ const x=-68+i*3.5;
+ campusBox("parking bay divider",.09,.025,10.2,x,.085,-34,campusLaneWhite,parkingRoot);
+}
+campusBox("parking accessible bay marking",3.1,.03,.12,-65,.09,-34,campusLaneCyan||campusLaneWhite,parkingRoot);
+// Six distinct residential plots, each with a unique silhouette and material palette.
+const houseSpecs=[
+ {id:"01",name:"Rumah Modern Dua Lantai",x:60,z:-24,w:14,d:12,floors:2,wall:0,roof:0,style:"two"},
+ {id:"02",name:"Rumah Minimalis Satu Lantai",x:83,z:-24,w:14,d:12,floors:1,wall:1,roof:1,style:"minimal"},
+ {id:"03",name:"Rumah Modern Balkon",x:106,z:-24,w:14,d:12,floors:2,wall:2,roof:0,style:"balcony"},
+ {id:"04",name:"Rumah dengan Taman Depan",x:60,z:25,w:14,d:12,floors:1,wall:3,roof:2,style:"garden"},
+ {id:"05",name:"Rumah Modern Garasi",x:83,z:25,w:15,d:13,floors:2,wall:4,roof:0,style:"garage"},
+ {id:"06",name:"Rumah Kontemporer Besar",x:108,z:25,w:17,d:14,floors:2,wall:5,roof:1,style:"large"}
+];
+const residenceRoot=campusZoneRoots["C-residential"];
+function makeResidence(spec){
+ const root=new TransformNode("residence "+spec.id+" "+spec.name,scene);root.parent=residenceRoot;root.position.set(spec.x,0,spec.z);
+ const {w,d,floors,style}=spec,wallMat=campusHouseWall[spec.wall],roofMat=campusRoofMat[spec.roof],front=-d/2;
+ // Plot, foundation, lawn and low boundary walls.
+ campusBox(spec.name+" plot lawn",w+5,.12,d+7,0,-.05,0,campusGrassMat,root);
+ campusBox(spec.name+" stone foundation",w,.48,d,0,.24,0,campusStone,root);
+ campusBox(spec.name+" ground floor walls",w,3.1,d,0,2.02,0,wallMat,root);
+ if(floors===2){
+  campusBox(spec.name+" upper floor volume",w*.84,2.8,d*.78,-.35,4.88,-.15,wallMat,root);
+  campusBox(spec.name+" upper floor slab",w*.9,.22,d*.84,-.35,3.55,-.15,campusStone,root);
+ }
+ // Distinct roof geometry: low-profile flat roof or two pitched planes.
+ if(style==="minimal"||style==="garden"){
+  campusBox(spec.name+" broad flat roof",w+1.0,.34,d+1.0,0,3.72,0,roofMat,root);
+  campusBox(spec.name+" roof parapet front",w+1,.52,.22,0,4.05,front-.42,wallMat,root);
+ }else{
+  const roofY=floors===2?6.45:3.85,roofW=w+1.5,roofD=d+1.5;
+  const left=campusBox(spec.name+" pitched roof left",roofW*.53,.24,roofD, -roofW*.235,roofY,0,roofMat,root,-.34);
+  const right=campusBox(spec.name+" pitched roof right",roofW*.53,.24,roofD,roofW*.235,roofY,0,roofMat,root,.34);
+  campusBox(spec.name+" roof ridge cap",.28,.28,roofD+.15,0,roofY+.55,0,campusFrame,root);
+  left.receiveShadows=true;right.receiveShadows=true;
+ }
+ // Windows and frames on the street-facing facade.
+ const frontY=floors===2?2.2:1.95;
+ for(const [wx,wy,ww,wh] of [[-w*.28,frontY,2.25,1.35],[w*.28,frontY,2.25,1.35]]){
+  campusBox(spec.name+" window frame",ww+.18,wh+.18,.12,wx,wy,front-.08,campusFrame,root);
+  campusBox(spec.name+" glazing",ww,wh,.06,wx,wy,front-.16,campusWindow,root);
+  campusBox(spec.name+" window sill",ww+.34,.12,.22,wx,wy-wh/2-.12,front-.12,campusStone,root);
+  campusBox(spec.name+" window lintel",ww+.3,.12,.18,wx,wy+wh/2+.10,front-.12,campusStone,root);
+  campusBox(spec.name+" window mullion",.07,wh,.07,wx,wy,front-.21,campusFrame,root);
+ }
+ // Entrance door, porch, canopy and two entry steps.
+ campusBox(spec.name+" front door frame",1.35,2.35,.16,0,1.55,front-.12,campusTimber,root);
+ campusBox(spec.name+" front door leaf",1.08,2.12,.08,0,1.52,front-.22,campusFrame,root);
+ campusBox(spec.name+" door glass",.48,1.3,.025,0,1.7,front-.27,campusWindow,root);
+ campusCylinder(spec.name+" door handle",.07,.28,.38,1.5,front-.34,campusMetal,root,12);
+ campusBox(spec.name+" front porch",4.6,.18,2.2,0,.42,front-1.05,campusStone,root);
+ campusBox(spec.name+" porch canopy",5.1,.18,2.3,0,3.05,front-1.0,roofMat,root);
+ for(const px of [-2,2])campusBox(spec.name+" porch column",.18,2.5,.18,px,1.75,front-1.85,campusFrame,root);
+ for(let step=0;step<2;step++)campusBox(spec.name+" entry step",3.1,.16,.42,0,.16+step*.15,front-2.15+step*.35,campusStone,root);
+ // Side elevation windows.
+ for(const side of [-1,1]){
+  campusBox(spec.name+" side window frame",.12,1.15,2.1,side*(w/2+.07),2.0,1.4,campusFrame,root);
+  campusBox(spec.name+" side glazing",.06,.98,1.85,side*(w/2+.14),2.0,1.4,campusWindow,root);
+ }
+ // Style-specific articulation so the six silhouettes are not clones.
+ if(style==="two"){
+  campusBox("two-storey residence timber screen",3.5,2.4,.12,-w*.29,4.9,front-.2,campusTimber,root);
+  for(let i=0;i<7;i++)campusBox("two-storey residence screen slat",.07,2.25,.08,-w*.43+i*.48,4.9,front-.29,campusFrame,root);
+ }else if(style==="balcony"){
+  campusBox("balcony slab",5.4,.22,1.65,1.8,3.75,front-.85,campusStone,root);
+  campusBox("balcony glass balustrade",5.3,.9,.08,1.8,4.3,front-1.58,campusWindow,root);
+  for(let i=0;i<7;i++)campusBox("balcony railing post",.06,.96,.10,-.8+i*.86,4.3,front-1.58,campusFrame,root);
+ }else if(style==="garden"){
+  campusBox("garden house timber pergola",5.4,.16,2.4,3.8,2.85,front-1.2,campusTimber,root);
+  for(let i=0;i<6;i++)campusBox("garden house pergola slat",.10,.12,2.4,1.45+i*.9,2.95,front-1.2,campusFrame,root);
+ }else if(style==="garage"){
+  campusBox("garage annex",5.2,2.8,5.8,-w*.27,1.65,d*.23,campusHouseWall[4],root);
+  campusBox("garage door",4.55,2.3,.12,-w*.27,1.55,d*.23-2.96,campusFrame,root);
+  for(let i=0;i<5;i++)campusBox("garage door rib",4.4,.045,.05,-w*.27,.65+i*.4,d*.23-3.04,campusStone,root);
+ }else if(style==="large"){
+  campusBox("large residence cantilever upper wing",w*.72,.24,d*.65,w*.14,6.35,-.2,campusFrame,root);
+  campusBox("large residence panoramic glass",w*.54,1.55,.07,w*.12,5.1,front-.18,campusWindow,root);
+  campusBox("large residence stone chimney",1.3,3.4,1.4,w*.31,5.25,d*.28,campusStone,root);
+ }
+ // Boundary fence, gate, driveway, garden beds and outdoor fixtures.
+ for(const side of [-1,1]){
+  campusBox(spec.name+" boundary side wall",.22,.8,d+5,side*(w/2+2.2),.4,0,campusStone,root);
+  for(let z=-d/2;z<=d/2;z+=2.3)campusBox(spec.name+" fence vertical picket",.055,1.1,.055,side*(w/2+2.2),.9,z,campusFrame,root);
+ }
+ campusBox(spec.name+" rear boundary",w+4.4,.8,.22,0,.4,d/2+2.5,campusStone,root);
+ campusBox(spec.name+" front garden bed",w*.72,.18,1.0,0,.12,front-3.3,campusSoilMat,root);
+ campusBox(spec.name+" driveway paving",4.2,.12,4.2,w*.28,.02,front-4.4,campusStone,root);
+ for(const px of [-w*.34,w*.34]){
+  campusCylinder(spec.name+" garden shrub",.85,.72,px,.48,front-3.35,campusGrassMat,root,12);
+  campusCylinder(spec.name+" exterior bollard",.16,.9,px,.55,front-1.7,campusMetal,root,12);
+  campusBox(spec.name+" warm exterior lantern",.22,.22,.22,px,1.08,front-1.7,campusLampGlow,root);
+ }
+ campusBox(spec.name+" house name plaque",3.2,.55,.12,0,2.9,front-.2,campusFrame,root);
+ return root;
+}
+const residenceRoots=houseSpecs.map(makeResidence);
+// Landscape garden and future development reserve are defined as usable parcels, not empty voids.
+const gardenRoot=campusZoneRoots["D-garden"];
+campusBox("ZORE community garden lawn",32,.12,28,-53,.0,35,campusGrassMat,gardenRoot);
+campusBox("garden central paved plaza",11,.12,9,-53,.08,35,campusSidewalkMat,gardenRoot);
+for(const [x,z] of [[-65,25],[-57,25],[-49,25],[-65,45],[-57,45],[-49,45],[-68,35],[-38,35]]){
+ campusCylinder("garden tree trunk",.42,3.3,x,1.65,z,campusTimber,gardenRoot,12);
+ const crown=MeshBuilder.CreateSphere("garden tree crown",{diameter:3.8,segments:10},scene);crown.position.set(x,4,z);crown.material=campusGrassMat;crown.parent=gardenRoot;
+}
+for(let i=0;i<5;i++){
+ campusBox("garden timber bench seat",2.0,.16,.58,-57+i*2.1, .62,35,campusTimber,gardenRoot);
+ campusBox("garden bench back",2.0,.72,.12,-57+i*2.1,1.0,35.28,campusFrame,gardenRoot);
+}
+campusBox("future expansion parcel lawn",42,.12,34,4,.0,91,campusGrassMat,campusZoneRoots["F-future"]);
+campusBox("future expansion access paving",42,.10,5,4,.08,72,campusSidewalkMat,campusZoneRoots["F-future"]);
+campusBox("future zone information sign",9,2.8,.24,4,1.45,73,campusFrame,campusZoneRoots["F-future"]);
+campusBox("future zone cyan header",8.4,.12,.08,4,2.55,72.85,campusCyan,campusZoneRoots["F-future"]);
+// Zone identity pylons: visible wayfinding for arrival, homes, garden and parking.
+function campusSign(name,x,z,labelMaterial){
+ const node=new TransformNode("campus zone sign "+name,scene);node.parent=campusZoneRoots["B-arrival"];
+ campusBox(name+" sign footing",1.2,.25,.9,x,.14,z,campusStone,node);
+ campusBox(name+" sign post",.16,2.2,.16,x,1.3,z,campusMetal,node);
+ campusBox(name+" sign face",3.6,1.1,.18,x,2.65,z,labelMaterial,node);
+ campusBox(name+" sign cyan stripe",3.3,.07,.08,x,2.18,z-.11,campusCyan,node);
+}
+campusSign("ZONA A KANTOR ZORE",0,-34,campusFrame);
+campusSign("ZONA C RESIDENSIAL",91,10,campusFrame);
+campusSign("ZONA D TAMAN",-53,19,campusFrame);
+campusSign("ZONA E PARKIR",-54,-20,campusFrame);
+campusSign("ZONA F EKSPANSI",4,68,campusFrame);
+// Share tree and streetlight geometry through Babylon instances for repeated campus props.
+const campusTreeMaster=MeshBuilder.CreateSphere("campus instanced tree canopy master",{diameter:3.4,segments:10},scene);
+campusTreeMaster.material=campusGrassMat;campusTreeMaster.isVisible=false;
+for(const [x,z,s] of [[48,-42,1],[54,-8,.9],[73,-42,1.1],[96,-42,.95],[116,-42,1.05],[48,18,.95],[73,18,1.1],[96,18,.9],[118,18,1.05],[145,-12,1.1],[145,15,.95],[-38,-60,.9],[0,-62,1],[38,-62,.9]]){
+ const tree=campusTreeMaster.createInstance("campus tree instance");tree.position.set(x,2.1*s,z);tree.scaling.setAll(s);tree.parent=campusExpansionRoot;
+}
+window.__zoreOfficeDiagnostics={...(window.__zoreOfficeDiagnostics||{}),campusExpansion:{zones:6,residences:residenceRoots.length,roads:6,gate:true,parking:true,garden:true,instancedTrees:14,geometry:"procedural Babylon.js"}};
+
 const generatedOfficeMeshes=new Set(scene.meshes);
 let importedOfficeRoot=null;
 let importedAnimationGroups=[];
