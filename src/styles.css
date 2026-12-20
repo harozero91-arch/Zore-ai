@@ -1594,3 +1594,16 @@ body.zore-task-ui{min-width:320px;background:radial-gradient(ellipse at 72% -8%,
 .zore-task-ui #organization{margin:32px 0}.zore-task-ui .profile-panel{margin:24px 0}.zore-task-ui .activity-feed{margin:24px 0;padding:18px;border:1px solid #243852;border-radius:14px;background:#101d30}.zore-task-ui .activity-feed h2{font-size:17px;color:#edf5ff}.zore-task-ui .activity-feed p{color:#b5c7dc;border-top:1px solid #243852;padding:9px 0}.zore-task-ui .activity-feed p span{color:#6f91aa;font-size:10px;margin-right:10px}.task-footer{padding:18px 4%;border-top:1px solid #243852;color:#71869e;font-size:10px;letter-spacing:.12em}
 @media(max-width:900px){.task-nav{display:none}.task-home-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.zore-task-ui .work-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.zore-task-ui .task-topbar{padding:10px 4%;min-height:62px}.task-topbar-inner{gap:8px}.task-brand{font-size:12px}.task-top-actions{gap:6px}.task-top-actions .signed-in,.task-top-actions #signout{display:none}.task-office-link{font-size:10px;padding:9px}.zore-task-ui .task-home{width:92%;padding-top:18px}.task-home-intro{padding:18px 0}.task-home-actions{flex-wrap:wrap}.task-home-summary{gap:8px}.task-summary-card{padding:12px}.task-summary-card strong{font-size:24px}.zore-task-ui .task-panel,.zore-task-ui .work-monitor{padding:14px}.zore-task-ui .work-list{grid-template-columns:1fr}.zore-task-ui .work-stats{gap:7px}.zore-task-ui .work-stat-filter{padding:10px}.zore-task-ui .section-heading{align-items:flex-start;gap:10px}.zore-task-ui .section-heading h2{font-size:19px}}
+
+/* Four-stage live task board */
+.zore-task-ui .task-board-live{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:11px;align-items:start}
+.zore-task-ui .task-board-column{min-width:0;padding:11px;border:1px solid #263d56;border-radius:12px;background:#0b1828}
+.zore-task-ui .task-board-column>header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:11px;color:#dcecff;font-size:11px;font-weight:800}
+.zore-task-ui .task-board-column>header b{padding:3px 7px;border:1px solid #304862;border-radius:20px;color:#a9bfd5;font-size:10px}
+.task-board-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#5798ff;margin-right:8px}
+.task-board-dot.working{background:#4bd8e8}.task-board-dot.review{background:#f2bd67}.task-board-dot.done{background:#54d6a0}
+.zore-task-ui .task-board-cards{display:grid;gap:9px;min-height:120px}
+.zore-task-ui .task-board-cards .work-card{padding:12px;min-width:0}
+.zore-task-ui .task-board-cards .empty-state{margin:0;padding:22px 10px;font-size:10px;min-height:105px;display:grid;place-items:center}
+@media(max-width:1050px){.zore-task-ui .task-board-live{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.zore-task-ui .task-board-live{grid-template-columns:1fr}.zore-task-ui .task-board-column{padding:10px}.zore-task-ui .task-board-cards{min-height:70px}}
