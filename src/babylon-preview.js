@@ -1619,8 +1619,10 @@ for(const mesh of scene.meshes){if(mesh.name.includes("employee")||mesh.name.inc
 const renderPipeline=new DefaultRenderingPipeline("zorePhotorealPipeline",true,scene,[camera]);
 renderPipeline.fxaaEnabled=true;
 renderPipeline.samples=mobile?1:4;
-renderPipeline.imageProcessingEnabled=false;
-renderPipeline.bloomEnabled=false;
+// Re-enable the scene tone-mapping/contrast configuration for a more natural final image.
+// Keep bloom desktop-only so Android devices avoid an unnecessary full-screen post-process.
+renderPipeline.imageProcessingEnabled=true;
+renderPipeline.bloomEnabled=!mobile;
 function applyQuality(next){
  quality=next;
  const level=next==="high"?(mobile?.9:.75):next==="low"?(mobile?1.5:1.35):(mobile?.9:.85);
