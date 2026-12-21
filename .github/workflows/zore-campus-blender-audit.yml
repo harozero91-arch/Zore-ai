@@ -1,0 +1,41 @@
+name: ZORE Premium Campus — Blender Form Audit
+
+on:
+  push:
+    branches:
+      - feat/zore-campus-build3d-rooms
+    paths:
+      - "scripts/blender_build_zore_premium_campus.py"
+      - ".github/workflows/zore-campus-blender-audit.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  blender-structural-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout isolated rebuild branch
+        uses: actions/checkout@v4
+
+      - name: Install Blender
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y blender
+
+      - name: Build Boolean structural shell and audit meshes
+        run: |
+          mkdir -p artifacts/zore-premium-campus
+          blender --background --factory-startup \
+            --python scripts/blender_build_zore_premium_campus.py -- \
+            --out artifacts/zore-premium-campus
+
+      - name: Upload Blender source, GLB, and geometry audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: zore-premium-campus-blender-form-audit
+          path: artifacts/zore-premium-campus/
+          if-no-files-found: error
+          retention-days: 14
