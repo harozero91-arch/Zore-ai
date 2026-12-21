@@ -19,8 +19,8 @@
     "approvedAt": "",
     "evidence": [
       "form-implementation-notes.md",
-      "../../../../src/babylon-preview.js",
-      "../../../../tests/premium-campus-openings.test.js"
+      "../../../src/babylon-preview.js",
+      "../../../tests/premium-campus-openings.test.js"
     ],
     "strangestElement": "",
     "notes": "Five approved openings are implemented in Babylon.js. GitHub Actions #903 passed Node tests, the existing Deno test, and the Vite production build. Vercel preview returned HTTP 200 and the built bundle contains D-01 through D-05. Live WebGL/Android traversal, collision, camera, mesh/manifold evidence, and official validate_room.py --gate form remain pending."
