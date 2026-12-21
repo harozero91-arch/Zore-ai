@@ -239,8 +239,8 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
         if (!res.ok) {
           const rawBody=await res.text();
           const retryHeader=res.headers.get('retry-after');
-          const retryText=rawBody.match(/Please retry in\\s+([0-9hms.]+)/i)?.[1]||'';
-          const retryParts=retryText.match(/(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+(?:\\.\\d+)?)s)?/i);
+          const retryText=rawBody.match(/Please retry in\s+([0-9hms.]+)/i)?.[1]||'';
+          const retryParts=retryText.match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?/i);
           const bodyRetry=retryParts?(Number(retryParts[1]||0)*3600+Number(retryParts[2]||0)*60+Number(retryParts[3]||0)):0;
           const headerSeconds=Number(retryHeader);
           const headerDate=Date.parse(retryHeader||'');
@@ -1056,7 +1056,7 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
       /storyboard|storybord|shot.?list|papan cerita|panel adegan|film pendek/i.test(sourceContextText);
     const characterDesignTask = emp.idx === 4 && /character design source|character sheet|desain karakter|desain character|turnaround karakter|model sheet karakter/i.test(sourceContextText);
     const expectsSourceFiles = !qaOnlyTask && /\bwebsite\b|\bweb app\b|\bhtml\b|\bcss\b|\bjavascript\b|\bcoding\b|\bsource code\b|\bprogram\b|\bdashboard\b|\baplikasi\b|\bsoftware\b|\bbuild\b|\bblender\b|\bpython\b|\bsvg\b|\bcharacter sheet\b|\bcharacter design\b|\benvironment\b|\bblueprint\b|\b3d asset\b|\basset source\b/i.test(sourceContextText);
-    const mayaHouseModelTask = emp.idx === 9 && /3d modeling|pemodelan|modeling/i.test(sourceContextText) && /blender_required\\s*[:=]\\s*true/i.test(sourceContextText);
+    const mayaHouseModelTask = emp.idx === 9 && /3d modeling|pemodelan|modeling/i.test(sourceContextText) && /blender_required\s*[:=]\s*true/i.test(sourceContextText);
     const mayaShoeModelTask = emp.idx === 9 && /sepatu|shoe|sneaker|footwear/i.test(sourceContextText) && /mesh|topology|topologi|pbr|blender|3d/i.test(sourceContextText);
     const rakaShoeSpecTask = emp.idx === 2 && /sepatu|shoe|sneaker|footwear/i.test(sourceContextText) && /spesifikasi desain teknis|mesh hierarchy/i.test(sourceContextText);
     const sourceFileContract = mayaHouseModelTask
@@ -1185,7 +1185,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
       for (const [index, file] of files.entries()) {
         const path = typeof file?.path === 'string' ? file.path.trim().replace(/\\\\/g, '/') : '';
         const content = typeof file?.content === 'string' ? file.content : '';
-        const encoded = typeof file?.content_base64 === 'string' ? file.content_base64.replace(/^data:[^,]*;base64,/i, '').replace(/\\s+/g, '') : '';
+        const encoded = typeof file?.content_base64 === 'string' ? file.content_base64.replace(/^data:[^,]*;base64,/i, '').replace(/\s+/g, '') : '';
         if (!path) { errors.push('File #' + (index + 1) + ' tidak memiliki path.'); continue; }
         if (path.startsWith('/') || path.split('/').some((part:string) => !part || part === '.' || part === '..')) {
           errors.push('Path file tidak aman: ' + path); continue;
@@ -1194,7 +1194,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
         if (content.trim()) {
           if (content.length < 100) { errors.push(path + ': isi source terlalu pendek (' + content.length + ' karakter).'); continue; }
           if (/\\b(?:insert full|paste full|rest of code|code omitted|content omitted|excerpt only|truncated here|placeholder|TODO: add|TODO: implement|lorem ipsum)\\b/i.test(content) ||
-              /^\\s*(?:\\[.*(?:omitted|excerpt|truncated|placeholder).{0,80}\\]|<\\s*!--\\s*(?:omitted|placeholder|excerpt))/im.test(content)) {
+              /^\s*(?:\\[.*(?:omitted|excerpt|truncated|placeholder).{0,80}\\]|<\s*!--\s*(?:omitted|placeholder|excerpt))/im.test(content)) {
             errors.push(path + ': ditemukan placeholder/potongan, bukan source lengkap.'); continue;
           }
         }
@@ -1306,7 +1306,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
       // Maya's Blender source can be audited deterministically when Gemini/Hermes
       // is unavailable. This is static validation, never a claim Blender was run.
       if (!auditReportReceived && rakaShoeSpecTask) {
-        const specFile = (Array.isArray(out.files)?out.files:[]).find((file:any)=>/\\.(md|markdown)$/i.test(String(file.path||'')) && /aero.?mesh|sepatu|shoe/i.test(String(file.path||'')+' '+String(file.content||'')));
+        const specFile = (Array.isArray(out.files)?out.files:[]).find((file:any)=>/\.(md|markdown)$/i.test(String(file.path||'')) && /aero.?mesh|sepatu|shoe/i.test(String(file.path||'')+' '+String(file.content||'')));
         const specText = typeof specFile?.content==='string' ? specFile.content : '';
         const spec = specText.toLowerCase();
         const checks = [
@@ -1354,8 +1354,8 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
         const mdLower = mdText.toLowerCase();
         const checks = [
           pyText.length >= 1200,
-          /^\\s*import\\s+bpy\\b/m.test(pyText),
-          /bpy\\.data\\.meshes\\.new|bpy\\.ops\\.mesh\\./.test(pyText),
+          /^\s*import\s+bpy\\b/m.test(pyText),
+          /bpy\.data\.meshes\.new|bpy\.ops\.mesh\./.test(pyText),
           /from_pydata|vertices|faces/.test(pyText),
           /principled bsdf|principled/.test(pyLower),
           /roughness/.test(pyLower) && /base color|base_color/.test(pyLower),
@@ -1406,12 +1406,12 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
         let config: any = null;
         try { config = JSON.parse(configText); } catch (_error) { config = null; }
         const requiredFunctions = ['build_site','build_house','build_walls','build_openings','setup_materials','main'];
-        const missingFunctions = requiredFunctions.filter((name) => !new RegExp('\\bdef\\s+' + name + '\\s*\\(').test(pyText));
+        const missingFunctions = requiredFunctions.filter((name) => !new RegExp('\\bdef\s+' + name + '\s*\\(').test(pyText));
         const checks = [
           pyText.length >= 1200,
-          /^\\s*import\\s+bpy\\b/m.test(pyText),
+          /^\s*import\s+bpy\\b/m.test(pyText),
           missingFunctions.length === 0,
-          /if\\s+__name__\\s*==\\s*['"]__main__['"]/.test(pyText),
+          /if\s+__name__\s*==\s*['"]__main__['"]/.test(pyText),
           !!configFile,
           !!config && typeof config === 'object' && !Array.isArray(config),
           !!config?.schema_version && !!config?.scene_settings && !!config?.asset_specifications && !!config?.export_settings
@@ -1910,7 +1910,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     const rawMessage = e instanceof Error ? e.message : String(e);
     // Keep provider diagnostics out of the employee-facing task card when Gemini is quota-limited.
     // Full provider trace remains available in the technical issue report for debugging.
-    const message = /(?:HTTP\\s*429|quota exceeded|resource_exhausted|rate.?limit)/i.test(rawMessage)
+    const message = /(?:HTTP\s*429|quota exceeded|resource_exhausted|rate.?limit)/i.test(rawMessage)
       ? 'Gemini sedang mencapai batas kuota (HTTP 429). Tugas ditahan sementara; ZORE akan mencoba kembali setelah jeda kuota. Tidak ada provider AI alternatif yang digunakan.'
       : rawMessage;
     // Keep the employee's visible state honest when a real worker attempt fails.
@@ -1920,11 +1920,11 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
       updated_at: new Date().toISOString()
     }).eq('owner_id', t.owner_id).eq('employee_idx', t.employee_idx);
     if(trace.length) await db.from('office_reports').insert({owner_id:t.owner_id,task_id:t.id,employee_idx:t.employee_idx,kind:'issue',body:'Provider trace Worker: '+JSON.stringify(trace.slice(-24)).slice(0,5000)});
-    const quotaLimited = /(?:HTTP\\s*429|quota exceeded|resource_exhausted|rate.?limit)/i.test(rawMessage);
+    const quotaLimited = /(?:HTTP\s*429|quota exceeded|resource_exhausted|rate.?limit)/i.test(rawMessage);
     await updateRepairRunForTask(t,{status:quotaLimited?'blocked':'failed',blocked_reason:message.slice(0,1200),test_report:{worker_completion:quotaLimited?'paused_for_provider':'failed',error:message.slice(0,1200),provider_trace:trace.slice(-24)}});
     let failTaskError: { message?: string } | null = null;
     if (quotaLimited) {
-      const retryMatch=rawMessage.match(/retry_after_seconds\\s*=\\s*(\\d+)/i);
+      const retryMatch=rawMessage.match(/retry_after_seconds\s*=\s*(\d+)/i);
       const retrySeconds=Math.max(30,Math.min(86400,Number(retryMatch?.[1]||60)+Math.floor(Math.random()*8)));
       const { error } = await db.from('office_tasks').update({
         status:'queued', attempts:Math.max(0,Number(t.attempts||1)-1),
