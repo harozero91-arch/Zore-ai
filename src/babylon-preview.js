@@ -141,7 +141,14 @@ box("single integrated HQ foundation",78,.55,60,0,-.62,0,campusMat);
 box("continuous HQ main floor",74,.16,56,0,-.27,0,floorMain);
 /* Continuous outer perimeter: no detached satellite buildings. */
 box("HQ north exterior wall",76,9,.8,0,4.25,-27.6,hqFacade);
-box("HQ south exterior wall",76,9,.8,0,4.25,27.6,hqFacade);
+/* D-01: true 4.8 m south arrival aperture; the wall substrate is split around the clear passage. */
+box("D-01 south exterior wall west return",35.6,9,.8,-20.2,4.25,27.6,hqFacade);
+box("D-01 south exterior wall east return",35.6,9,.8,20.2,4.25,27.6,hqFacade);
+box("D-01 south entrance left reveal",.16,3.25,.88,-2.48,1.625,27.6,hqLight);
+box("D-01 south entrance right reveal",.16,3.25,.88,2.48,1.625,27.6,hqLight);
+box("D-01 south entrance upper lintel",5.0,.18,.92,0,3.18,27.6,hqLight);
+box("D-01 south entrance threshold",4.8,.08,1.1,0,.02,27.6,softStone);
+box("D-01 south entrance bronze floor line",4.5,.025,.07,0,.075,27.08,gold);
 box("HQ west exterior wall",.8,9,56,-37.6,4.25,0,hqFacade);
 box("HQ east exterior wall",.8,9,56,37.6,4.25,0,hqFacade);
 /* Four connected department wings share the same foundation and enclosed corridors. */
@@ -153,12 +160,33 @@ function hqWing(name,x,z,w,d,accent,floorMaterial){
  box(name+" studio center runner",1.1,.018,d-4,x,-.19,z,cafeStone);
  /* Waist-high partitions define departments without hiding their work areas. */
  box(name+" rear low divider",w-1,1.25,.28,x,.64,z-d/2,wingMat);
- box(name+" left low divider",.28,1.25,d-1,x-w/2,.64,z,wingMat);
- box(name+" right low divider",.28,1.25,d-1,x+w/2,.64,z,wingMat);
- // Clear upper glazing separates studios while retaining long architectural sightlines.
+ // D-02..D-05: the inward-facing wing partition is split around a real 3.2 m passage.
+ // Keep the passage aligned to the existing employee travel connector at z = +/-8.
+ const inwardSide=x<0?1:-1;
+ const inwardX=x+inwardSide*w/2;
+ const openingCenterZ=z<0?-8:8;
+ const wallStart=z-d/2+.5,wallEnd=z+d/2-.5,openingHalf=1.6;
+ const openingStart=openingCenterZ-openingHalf,openingEnd=openingCenterZ+openingHalf;
+ const leftLength=openingStart-wallStart,rightLength=wallEnd-openingEnd;
+ const leftCenter=(wallStart+openingStart)/2,rightCenter=(openingEnd+wallEnd)/2;
+ // Non-inward side remains a continuous low divider and glass partition.
+ const outerSide=x-inwardSide*w/2;
+ box(name+" outer low divider",.28,1.25,d-1,outerSide,.64,z,wingMat);
+ box(name+" outer upper glass partition",.09,2.25,d-1,outerSide,2.36,z,glassPartition);
+ // Inward wall lower substrate: two returns leave a full-height, 3.2 m clear opening.
+ box(name+" inward low divider before opening",.28,1.25,leftLength,inwardX,.64,leftCenter,wingMat);
+ box(name+" inward low divider after opening",.28,1.25,rightLength,inwardX,.64,rightCenter,wingMat);
+ // Upper glazing is also split; no glass or mullion may occupy the scheduled aperture.
+ box(name+" inward upper glass before opening",.09,2.25,leftLength,inwardX,2.36,leftCenter,glassPartition);
+ box(name+" inward upper glass after opening",.09,2.25,rightLength,inwardX,2.36,rightCenter,glassPartition);
+ for(const jambZ of [openingStart,openingEnd]){
+  box(name+" passage vertical reveal",.16,3.08,.18,inwardX,1.54,jambZ,blackFrame);
+ }
+ box(name+" passage upper reveal",.16,.16,3.36,inwardX,3.0,openingCenterZ,gold);
+ box(name+" passage threshold",.32,.08,3.2,inwardX,.02,openingCenterZ,softStone);
+ // Rear partition remains continuous; the front divider retains its existing central circulation gap.
  box(name+" rear upper glass partition",w-1,2.25,.09,x,2.36,z-d/2,glassPartition);
- box(name+" left upper glass partition",.09,2.25,d-1,x-w/2,2.36,z,glassPartition);
- box(name+" right upper glass partition",.09,2.25,d-1,x+w/2,2.36,z,glassPartition);
+ for(let gx=x-w/2;gx<=x+w/2;gx+=4)box(name+" rear glass mullion",.055,2.3,.12,gx,2.36,z-d/2);
  for(let gx=x-w/2;gx<=x+w/2;gx+=4)box(name+" rear glass mullion",.055,2.3,.12,gx,2.36,z-d/2,blackFrame);
  // Interior-facing feature wall: warm acoustic backing, timber battens and restrained ZORE cyan reveal.
  box(name+" rear acoustic feature backing",Math.min(8,w*.42),.92,.10,x,.70,z-d/2+.20,linen);
