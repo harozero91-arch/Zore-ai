@@ -1,0 +1,205 @@
+"""Build an auditable Blender structural shell for ZORE Premium Campus.
+
+Run:
+  blender --background --factory-startup --python scripts/blender_build_zore_premium_campus.py -- --out artifacts/zore-premium-campus
+
+This is an authoring/audit artifact. It does not replace the live Babylon.js scene.
+"""
+import argparse
+import json
+import os
+import sys
+
+import bpy
+import bmesh
+from mathutils import Vector
+
+
+def arguments():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", default="artifacts/zore-premium-campus")
+    return parser.parse_args(argv)
+
+
+def clear_scene():
+    bpy.ops.object.select_all(action="SELECT")
+    bpy.ops.object.delete(use_global=False)
+    for datablocks in (bpy.data.meshes, bpy.data.curves, bpy.data.materials, bpy.data.cameras, bpy.data.lights):
+        for block in list(datablocks):
+            if block.users == 0:
+                datablocks.remove(block)
+
+
+def material(name, color, roughness=0.72, metallic=0.0):
+    mat = bpy.data.materials.new(name)
+    mat.diffuse_color = (*color, 1.0)
+    mat.use_nodes = True
+    principled = mat.node_tree.nodes.get("Principled BSDF")
+    principled.inputs["Base Color"].default_value = (*color, 1.0)
+    principled.inputs["Roughness"].default_value = roughness
+    principled.inputs["Metallic"].default_value = metallic
+    return mat
+
+
+def cube(name, dimensions, location, mat, collection):
+    bpy.ops.mesh.primitive_cube_add(size=1, location=location)
+    obj = bpy.context.object
+    obj.name = name
+    obj.dimensions = dimensions
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    for col in list(obj.users_collection):
+        col.objects.unlink(obj)
+    collection.objects.link(obj)
+    obj.data.materials.append(mat)
+    return obj
+
+
+def boolean_opening(wall, opening_id, dimensions, location, cutter_collection):
+    cutter = cube(opening_id + "__CUTTER", dimensions, location, None, cutter_collection)
+    cutter.display_type = "WIRE"
+    cutter.hide_render = True
+    modifier = wall.modifiers.new("Boolean_" + opening_id, "BOOLEAN")
+    modifier.operation = "DIFFERENCE"
+    modifier.solver = "EXACT"
+    modifier.object = cutter
+    bpy.context.view_layer.objects.active = wall
+    wall.select_set(True)
+    bpy.ops.object.modifier_apply(modifier=modifier.name)
+    bpy.data.objects.remove(cutter, do_unlink=True)
+
+
+def mesh_audit(obj):
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    non_manifold = sum(1 for edge in bm.edges if not edge.is_manifold)
+    loose = sum(1 for vertex in bm.verts if not vertex.link_edges)
+    bm.free()
+    return {
+        "object": obj.name,
+        "vertices": len(obj.data.vertices),
+        "polygons": len(obj.data.polygons),
+        "nonManifoldEdges": non_manifold,
+        "looseVertices": loose,
+        "passed": non_manifold == 0 and loose == 0,
+    }
+
+
+def add_camera_and_lights(scene, collection):
+    bpy.ops.object.camera_add(location=(94, 78, 92))
+    camera = bpy.context.object
+    camera.name = "ZORE_Campus_Audit_Camera"
+    direction = Vector((0, 1.5, 0)) - camera.location
+    camera.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+    camera.data.lens = 42
+    scene.camera = camera
+    for col in list(camera.users_collection):
+        col.objects.unlink(camera)
+    collection.objects.link(camera)
+
+    bpy.ops.object.light_add(type="AREA", location=(0, 28, 34))
+    key = bpy.context.object
+    key.name = "ZORE_Campus_Soft_Key"
+    key.data.energy = 5200
+    key.data.shape = "DISK"
+    key.data.size = 32
+    key.rotation_euler = (0.25, 0, 3.14159)
+    for col in list(key.users_collection):
+        col.objects.unlink(key)
+    collection.objects.link(key)
+
+
+def main():
+    args = arguments()
+    out_dir = os.path.abspath(args.out)
+    os.makedirs(out_dir, exist_ok=True)
+    clear_scene()
+    scene = bpy.context.scene
+    scene.unit_settings.system = "METRIC"
+    scene.unit_settings.scale_length = 1.0
+    scene.render.engine = "BLENDER_EEVEE_NEXT"
+    scene.render.resolution_x = 1600
+    scene.render.resolution_y = 1000
+    scene.render.resolution_percentage = 100
+
+    shell = bpy.data.collections.new("ZORE_Campus_Structural_Shell")
+    cutters = bpy.data.collections.new("ZORE_Campus_Boolean_Cutters")
+    review = bpy.data.collections.new("ZORE_Campus_Review_Setup")
+    scene.collection.children.link(shell)
+    scene.collection.children.link(cutters)
+    scene.collection.children.link(review)
+
+    concrete = material("Warm limestone substrate", (0.72, 0.69, 0.62), 0.86)
+    oak = material("Natural oak floor", (0.38, 0.23, 0.12), 0.62)
+    glass_frame = material("Dark architectural frame", (0.045, 0.055, 0.055), 0.38, 0.42)
+    brass = material("Champagne brass detail", (0.48, 0.34, 0.16), 0.32, 0.68)
+
+    cube("HQ_Foundation_78x60", (78, 0.55, 60), (0, -0.62, 0), concrete, shell)
+    cube("HQ_Floor_74x56", (74, 0.16, 56), (0, -0.27, 0), oak, shell)
+
+    # Exterior perimeter. D-01 is subtracted from the continuous south wall.
+    north = cube("HQ_North_Exterior_Wall", (76, 9, 0.8), (0, 4.25, -27.6), concrete, shell)
+    south = cube("HQ_South_Exterior_Wall__D01", (76, 9, 0.8), (0, 4.25, 27.6), concrete, shell)
+    west = cube("HQ_West_Exterior_Wall", (0.8, 9, 56), (-37.6, 4.25, 0), concrete, shell)
+    east = cube("HQ_East_Exterior_Wall", (0.8, 9, 56), (37.6, 4.25, 0), concrete, shell)
+    boolean_opening(south, "D-01-main-south-arrival", (4.8, 3.2, 1.4), (0, 1.6, 27.6), cutters)
+
+    # Four inward-facing wing interfaces. These are real 3D apertures, not trim overlays.
+    wing_walls = [
+        ("D-02-northwest-wing", -11, -8, -24.5, -5.5),
+        ("D-03-northeast-wing", 11, -8, -24.5, -5.5),
+        ("D-04-southeast-wing", 11, 8, 5.5, 24.5),
+        ("D-05-southwest-wing", -11, 8, 5.5, 24.5),
+    ]
+    for opening_id, x, center_z, z_start, z_end in wing_walls:
+        wall = cube(opening_id + "__WALL", (0.28, 3.5, z_end - z_start), (x, 1.75, (z_start + z_end) / 2), concrete, shell)
+        boolean_opening(wall, opening_id, (0.8, 3.0, 3.2), (x, 1.5, center_z), cutters)
+
+    # Light architectural surrounds are additive dressing after structural cuts.
+    cube("D01_South_Entrance_Threshold", (4.8, 0.08, 1.1), (0, -0.23, 27.6), brass, shell)
+    for opening_id, x, center_z, _, _ in wing_walls:
+        for z in (center_z - 1.6, center_z + 1.6):
+            cube(opening_id + "_Jamb", (0.16, 3.0, 0.16), (x, 1.5, z), glass_frame, shell)
+        cube(opening_id + "_Header", (0.16, 0.16, 3.36), (x, 3.08, center_z), brass, shell)
+
+    add_camera_and_lights(scene, review)
+    bpy.context.view_layer.update()
+
+    structural = [obj for obj in shell.objects if obj.type == "MESH" and ("WALL" in obj.name or "wall" in obj.name)]
+    audits = [mesh_audit(obj) for obj in structural]
+    report = {
+        "schema": "zore.premium-campus.blender-audit.v1",
+        "roomId": "zore-premium-campus-hq",
+        "units": "meters",
+        "openings": [
+            {"id": "D-01-main-south-arrival", "width": 4.8, "height": 3.2, "wall": "south exterior"},
+            {"id": "D-02-northwest-wing", "width": 3.2, "height": 3.0, "wall": "x=-11"},
+            {"id": "D-03-northeast-wing", "width": 3.2, "height": 3.0, "wall": "x=11"},
+            {"id": "D-04-southeast-wing", "width": 3.2, "height": 3.0, "wall": "x=11"},
+            {"id": "D-05-southwest-wing", "width": 3.2, "height": 3.0, "wall": "x=-11"},
+        ],
+        "meshAudit": audits,
+        "allStructuralWallsManifold": all(item["passed"] for item in audits),
+        "limitations": [
+            "This deliverable is a structural shell audit asset, not a complete furnished campus.",
+            "It is not yet integrated into Babylon.js and does not prove employee navigation or Android runtime behavior.",
+            "Human Form approval remains required after visual and runtime review."
+        ]
+    }
+    with open(os.path.join(out_dir, "geometry-audit.json"), "w", encoding="utf-8") as handle:
+        json.dump(report, handle, indent=2)
+
+    blend_path = os.path.join(out_dir, "zore-premium-campus-structural.blend")
+    bpy.ops.wm.save_as_mainfile(filepath=blend_path)
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in shell.objects:
+        if obj.type == "MESH":
+            obj.select_set(True)
+    bpy.context.view_layer.objects.active = next((o for o in shell.objects if o.type == "MESH"), None)
+    glb_path = os.path.join(out_dir, "zore-premium-campus-structural.glb")
+    bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB", use_selection=True)
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()
