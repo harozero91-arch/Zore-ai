@@ -18,8 +18,8 @@
       "mask": "masks/D-01-main-south-arrival.svg",
       "cutter": "cutters/D-01-main-south-arrival.json",
       "destination": "South entrance apron into the central atrium and reception",
-      "approved": false,
-      "state": "proposed"
+      "approved": true,
+      "state": "approved"
     },
     {
       "id": "D-02-northwest-wing",
@@ -33,8 +33,8 @@
       "destination": "Central atrium to Studio 2D / northwest wing",
       "mask": "masks/D-02-northwest-wing.svg",
       "cutter": "cutters/D-02-northwest-wing.json",
-      "approved": false,
-      "state": "proposed"
+      "approved": true,
+      "state": "approved"
     },
     {
       "id": "D-03-northeast-wing",
@@ -48,8 +48,8 @@
       "destination": "Central atrium to Studio 3D / northeast wing",
       "mask": "masks/D-03-northeast-wing.svg",
       "cutter": "cutters/D-03-northeast-wing.json",
-      "approved": false,
-      "state": "proposed"
+      "approved": true,
+      "state": "approved"
     },
     {
       "id": "D-04-southeast-wing",
@@ -63,8 +63,8 @@
       "destination": "Central atrium to Engineering / southeast wing",
       "mask": "masks/D-04-southeast-wing.svg",
       "cutter": "cutters/D-04-southeast-wing.json",
-      "approved": false,
-      "state": "proposed"
+      "approved": true,
+      "state": "approved"
     },
     {
       "id": "D-05-southwest-wing",
@@ -78,8 +78,8 @@
       "destination": "Central atrium to Research & QA / southwest wing",
       "mask": "masks/D-05-southwest-wing.svg",
       "cutter": "cutters/D-05-southwest-wing.json",
-      "approved": false,
-      "state": "proposed"
+      "approved": true,
+      "state": "approved"
     }
   ]
 }
