@@ -1,0 +1,85 @@
+{
+  "schema": "game-room.opening-schedule.v1",
+  "roomId": "zore-premium-campus-hq",
+  "primaryArrival": {
+    "openingId": "D-01-main-south-arrival",
+    "exception": "The existing source currently builds an uninterrupted south perimeter wall. The proposed 4.8 m aperture is a required Form change; it is not yet present or runtime-verified."
+  },
+  "openings": [
+    {
+      "id": "D-01-main-south-arrival",
+      "kind": "door",
+      "wall": "south-exterior-wall",
+      "widthMeters": 4.8,
+      "heightMeters": 3.2,
+      "sillMeters": 0,
+      "thresholdMeters": 0,
+      "depthMeters": 0.8,
+      "mask": "masks/D-01-main-south-arrival.png",
+      "cutter": "cutters/D-01-main-south-arrival.json",
+      "destination": "South entrance apron into the central atrium and reception",
+      "approved": false,
+      "state": "proposed"
+    },
+    {
+      "id": "D-02-northwest-wing",
+      "kind": "door",
+      "wall": "northwest-wing-hub-interface",
+      "widthMeters": 3.2,
+      "heightMeters": 3,
+      "sillMeters": 0,
+      "thresholdMeters": 0,
+      "depthMeters": 0,
+      "destination": "Central atrium to Studio 2D / northwest wing",
+      "mask": "masks/D-02-northwest-wing.png",
+      "cutter": "cutters/D-02-northwest-wing.json",
+      "approved": false,
+      "state": "proposed"
+    },
+    {
+      "id": "D-03-northeast-wing",
+      "kind": "door",
+      "wall": "northeast-wing-hub-interface",
+      "widthMeters": 3.2,
+      "heightMeters": 3,
+      "sillMeters": 0,
+      "thresholdMeters": 0,
+      "depthMeters": 0,
+      "destination": "Central atrium to Studio 3D / northeast wing",
+      "mask": "masks/D-03-northeast-wing.png",
+      "cutter": "cutters/D-03-northeast-wing.json",
+      "approved": false,
+      "state": "proposed"
+    },
+    {
+      "id": "D-04-southeast-wing",
+      "kind": "door",
+      "wall": "southeast-wing-hub-interface",
+      "widthMeters": 3.2,
+      "heightMeters": 3,
+      "sillMeters": 0,
+      "thresholdMeters": 0,
+      "depthMeters": 0,
+      "destination": "Central atrium to Engineering / southeast wing",
+      "mask": "masks/D-04-southeast-wing.png",
+      "cutter": "cutters/D-04-southeast-wing.json",
+      "approved": false,
+      "state": "proposed"
+    },
+    {
+      "id": "D-05-southwest-wing",
+      "kind": "door",
+      "wall": "southwest-wing-hub-interface",
+      "widthMeters": 3.2,
+      "heightMeters": 3,
+      "sillMeters": 0,
+      "thresholdMeters": 0,
+      "depthMeters": 0,
+      "destination": "Central atrium to Research & QA / southwest wing",
+      "mask": "masks/D-05-southwest-wing.png",
+      "cutter": "cutters/D-05-southwest-wing.json",
+      "approved": false,
+      "state": "proposed"
+    }
+  ]
+}
