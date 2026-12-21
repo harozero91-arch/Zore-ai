@@ -1,0 +1,62 @@
+{
+  "schema": "game-room.room-final-report.v1",
+  "roomId": "zore-premium-campus-hq",
+  "gates": {
+    "function": false,
+    "form": false,
+    "runtime": false
+  },
+  "formChecks": {
+    "floorPlanParity": false,
+    "primaryArrival": false,
+    "symmetry": false,
+    "shell": false,
+    "manifold": false,
+    "booleans": false,
+    "collisions": false,
+    "support": false,
+    "attachmentOrientation": false,
+    "ceilingAttachmentOrientation": false,
+    "seatingOrientation": false,
+    "focalDistribution": false,
+    "heroClearance": false,
+    "colonnades": false,
+    "screenClearance": false,
+    "scale": false,
+    "camera": false,
+    "ceilingCoverage": false,
+    "environmentCoverage": false,
+    "provenance": false
+  },
+  "reviewRenders": {
+    "corners": [],
+    "ceiling": [],
+    "environment": {}
+  },
+  "runtimeChecks": {
+    "vlow": false,
+    "textureTiers": false,
+    "lightmap": false,
+    "lightingManifest": false,
+    "performance": false,
+    "browserCapture": "",
+    "errors": [
+      "No source geometry changes or runtime test have been performed."
+    ]
+  },
+  "postmortem": {
+    "observations": [
+      "Existing Babylon.js scene already has a 78 × 60 world-unit HQ foundation and four department wings.",
+      "Existing source creates a separate campus expansion beyond the HQ footprint.",
+      "The south exterior wall is currently uninterrupted; thresholds elsewhere are decorative and do not prove a usable primary arrival."
+    ],
+    "corrections": [],
+    "remainingRisks": [
+      "World-unit to metre scale has not yet been calibrated against character height and camera.",
+      "Opening cutter masks and exact Boolean evidence are not yet generated.",
+      "Current navigation graph and collision handling need source-level verification before geometry edits.",
+      "Existing architecture PR #103 is non-mergeable and must be reconciled without blind merge."
+    ]
+  },
+  "proposedLessons": []
+}
