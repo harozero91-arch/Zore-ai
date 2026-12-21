@@ -1,0 +1,10 @@
+{
+  "id": "D-03-northeast-wing",
+  "shape": "rectangular-aperture",
+  "units": "meters",
+  "widthMeters": 3.2,
+  "heightMeters": 3,
+  "depthMeters": 0.8,
+  "origin": "wall-local-center",
+  "status": "proposed-not-applied"
+}
