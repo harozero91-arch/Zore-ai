@@ -228,7 +228,14 @@ def main():
             obj.select_set(True)
     bpy.context.view_layer.objects.active = next((o for o in shell.objects if o.type == "MESH"), None)
     glb_path = os.path.join(out_dir, "zore-premium-campus-structural.glb")
+    # Fail loudly if Blender's bundled Python cannot load the exporter dependency.
+    system_packages = "/usr/lib/python3/dist-packages"
+    if os.path.isdir(system_packages) and system_packages not in sys.path:
+        sys.path.append(system_packages)
+    import numpy  # noqa: F401
     bpy.ops.export_scene.gltf(filepath=glb_path, export_format="GLB", use_selection=True)
+    if not os.path.isfile(glb_path) or os.path.getsize(glb_path) < 1024:
+        raise RuntimeError("GLB export did not produce a valid non-empty file")
     print(json.dumps(report, indent=2))
 
 
