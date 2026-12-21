@@ -217,16 +217,8 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
   const trace=task ? (providerTraceByTask.get(task.id)||[]) : [];
   for (const model of models) {
     for (let attempt=0; attempt<1; attempt++) {
-      const started=Date.now();let status=0;let gateAcquired=false;let retryAfterSeconds=60;
+      const started=Date.now();let status=0;
       try {
-        const gate = await db.rpc('office_gemini_acquire',{p_worker: task?.id || 'office-worker'});
-        if (gate.error) throw new Error('GEMINI_GATE_ERROR: '+gate.error.message);
-        if (!gate.data?.granted) {
-          const retryAt = gate.data?.retry_at ? new Date(gate.data.retry_at).getTime() : Date.now()+15000;
-          retryAfterSeconds = Math.max(5,Math.min(86400,Math.ceil((retryAt-Date.now())/1000)));
-          throw new Error('Gemini HTTP 429: shared quota gate '+String(gate.data?.reason||'blocked')+'; retry_after_seconds='+retryAfterSeconds);
-        }
-        gateAcquired=true;
         const requestBody: Record<string, unknown> = {
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
@@ -244,13 +236,6 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
           body: JSON.stringify(requestBody)
         });
         status=res.status;
-        const retryHeader=res.headers.get('retry-after');
-        if (retryHeader) {
-          const seconds=Number(retryHeader);
-          const dateMs=Date.parse(retryHeader);
-          if (Number.isFinite(seconds) && seconds>0) retryAfterSeconds=Math.min(86400,Math.ceil(seconds));
-          else if (Number.isFinite(dateMs)) retryAfterSeconds=Math.max(1,Math.min(86400,Math.ceil((dateMs-Date.now())/1000)));
-        }
         if (!res.ok) {
           const detail = (await res.text()).slice(0, 250);
           lastError = `Gemini ${model} HTTP ${res.status}: ${detail}`;
@@ -298,18 +283,9 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
         const retryable = /HTTP (408|429|500|502|503|504)|timeout|network|fetch failed/i.test(lastError);
         const missingModel = /HTTP 404/.test(lastError);
         trace.push({provider:'gemini',model,attempt:attempt+1,http_status:status||null,duration_ms:Date.now()-started,outcome:'failed',error:lastError.slice(0,400)});
-        if (status===429 || /HTTP 429|quota|rate.?limit/i.test(lastError)) throw e;
-        if (retryable && attempt<1) { await waitForProvider(700*Math.pow(2,attempt)+Math.floor(Math.random()*350)); continue; }
+        if (retryable && attempt<1) { await waitForProvider(700*Math.pow(2,attempt)); continue; }
         if (retryable || missingModel) break;
         throw e;
-      } finally {
-        if (gateAcquired) {
-          const released=await db.rpc('office_gemini_release',{
-            p_status:status||null,p_error:status===429?lastError:null,
-            p_retry_after_seconds:status===429?retryAfterSeconds:null
-          });
-          if (released.error) console.error('Gemini quota gate release failed',released.error.message);
-        }
       }
     }
   }
@@ -1936,20 +1912,20 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
       updated_at: new Date().toISOString()
     }).eq('owner_id', t.owner_id).eq('employee_idx', t.employee_idx);
     if(trace.length) await db.from('office_reports').insert({owner_id:t.owner_id,task_id:t.id,employee_idx:t.employee_idx,kind:'issue',body:'Provider trace Worker: '+JSON.stringify(trace.slice(-24)).slice(0,5000)});
-    await updateRepairRunForTask(t,{status:'failed',blocked_reason:message.slice(0,1200),test_report:{worker_completion:'failed',error:message.slice(0,1200),provider_trace:trace.slice(-24)}});
     const quotaLimited = /(?:HTTP\\s*429|quota exceeded|resource_exhausted|rate.?limit)/i.test(rawMessage);
+    await updateRepairRunForTask(t,{status:quotaLimited?'blocked':'failed',blocked_reason:message.slice(0,1200),test_report:{worker_completion:quotaLimited?'paused_for_provider':'failed',error:message.slice(0,1200),provider_trace:trace.slice(-24)}});
     let failTaskError: { message?: string } | null = null;
     if (quotaLimited) {
-      // Provider outage is not employee work failure: release lease, refund this claim attempt,
-      // and defer the task for 15 minutes without exhausting its three genuine work attempts.
+      const retryMatch=rawMessage.match(/retry_after_seconds\\s*=\\s*(\\d+)/i);
+      const retrySeconds=Math.max(30,Math.min(86400,Number(retryMatch?.[1]||60)+Math.floor(Math.random()*8)));
       const { error } = await db.from('office_tasks').update({
         status:'queued', attempts:Math.max(0,Number(t.attempts||1)-1),
-        locked_by:null, locked_at:null, next_attempt_at:new Date(Date.now()+15*60*1000).toISOString(),
+        locked_by:null, locked_at:null, next_attempt_at:new Date(Date.now()+retrySeconds*1000).toISOString(),
         progress:0, progress_kind:'ai_generated', last_error:message, updated_at:new Date().toISOString()
       }).eq('id',t.id).eq('owner_id',t.owner_id).eq('locked_by',workerId);
       failTaskError = error;
-      await db.from('office_reports').insert({owner_id:t.owner_id,task_id:t.id,employee_idx:t.employee_idx,kind:'issue',body:'Tugas ditunda 15 menit karena Gemini HTTP 429. Jatah percobaan kerja karyawan tidak dikurangi; tidak ada provider alternatif.'});
-      await db.from('office_activity').insert({owner_id:t.owner_id,employee_idx:t.employee_idx,task_id:t.id,kind:'error',message:'Menunggu pemulihan kuota Gemini; percobaan kerja tidak dihitung.'});
+      await db.from('office_reports').insert({owner_id:t.owner_id,task_id:t.id,employee_idx:t.employee_idx,kind:'issue',body:'Tugas ditunda '+retrySeconds+' detik karena Gemini HTTP 429/shared quota gate. Jatah percobaan kerja karyawan tidak dikurangi; tidak ada provider alternatif.'});
+      await db.from('office_activity').insert({owner_id:t.owner_id,employee_idx:t.employee_idx,task_id:t.id,kind:'error',message:'Menunggu pemulihan kuota Gemini selama '+retrySeconds+' detik; percobaan kerja tidak dihitung.'});
     } else {
       const { error } = await db.rpc('office_fail_task', { p_task: t.id, p_worker: workerId, p_error: message });
       failTaskError = error;
@@ -2005,23 +1981,6 @@ Deno.serve(async (req) => {
       return { ...e, ...(mindByIdx.get(e.idx) ?? {}), ai_model: profile.model, ai_system_instructions: profile.system_instructions, ai_temperature: profile.temperature, ai_max_output_tokens: profile.max_output_tokens, ai_enabled: profile.enabled };
     }));
   }
-  const results = await Promise.all(((tasks ?? []) as Task[]).map(async (t) => {
-    const staff=staffByOwner.get(t.owner_id) ?? [];
-    const heartbeat=async(status:string,error:string|null=null)=>{
-      const {error:hbError}=await db.rpc('office_worker_heartbeat',{p_worker:workerId,p_owner:t.owner_id,p_task:t.id,p_status:status,p_error:error});
-      if(hbError) console.error('Worker heartbeat failed',workerId,t.id,hbError.message);
-    };
-    await heartbeat('running');
-    const timer=setInterval(()=>{ void heartbeat('running'); },30000);
-    try {
-      const result=await processTask(t,workerId,staff,secret);
-      const {data:latest}=await db.from('office_tasks').select('status').eq('id',t.id).eq('owner_id',t.owner_id).maybeSingle();
-      await heartbeat(latest?.status==='submitted'||latest?.status==='approved'?'completed':latest?.status==='failed'?'failed':'paused',result?.error?String(result.error).slice(0,900):null);
-      return result;
-    } catch(error) {
-      const message=error instanceof Error?error.message:String(error);
-      await heartbeat('failed',message); throw error;
-    } finally { clearInterval(timer); }
-  }));
+  const results = await Promise.all(((tasks ?? []) as Task[]).map(t => processTask(t, workerId, staffByOwner.get(t.owner_id) ?? [], secret)));
   return json({ worker: workerId, claimed: results.length, results });
 });
