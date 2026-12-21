@@ -6,7 +6,7 @@ import { cinematicPresetInstruction } from './production-presets.ts';
 import { applyEvidenceBasedConfidenceGate } from './confidence-gate.ts';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
 const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
-const MODEL = 'gemini-3.8-flash';
+const MODEL = 'gemini-3.5-flash-lite';
 const providerTraceByTask = new Map<string, Array<Record<string,unknown>>>();
 const waitForProvider = (ms:number) => new Promise(resolve=>setTimeout(resolve,ms));
 const retryableProviderStatus = (status:number) => [408,429,500,502,503,504].includes(status);
@@ -166,7 +166,7 @@ async function askHermesGateway(system: string, prompt: string, employee: Employ
   const gateway = 'https://qbeeohgmqoublysswagq.supabase.co/functions/v1/hermes-gateway';
   let lastError = 'Hermes Gateway tidak mengembalikan isi jawaban.';
   const trace=providerTraceByTask.get(task.id)||[];
-  for (let attempt=0; attempt<2; attempt++) {
+  for (let attempt=0; attempt<1; attempt++) {
     const rawToken = Array.from(crypto.getRandomValues(new Uint8Array(32))).map((b) => b.toString(16).padStart(2, '0')).join('');
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(rawToken));
     const tokenHash = Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -212,19 +212,27 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
   if (!GEMINI_KEY) throw new Error('GEMINI_API_KEY tidak tersedia. Worker hanya menggunakan Gemini; tidak ada fallback ke provider lain.');
   if (useGoogleSearch && !GEMINI_KEY) throw new Error('Google Search grounding memerlukan GEMINI_API_KEY pada office-worker.');
   // Keep each worker request bounded: try the configured model, then two current Flash fallbacks once each.
-  const models = [...new Set([MODEL, 'gemini-3.8-flash', 'gemini-3.5-flash-lite'])];
+  const models = [...new Set([MODEL, 'gemini-3.1-flash-lite'])];
   let lastError = '';
   const trace=task ? (providerTraceByTask.get(task.id)||[]) : [];
   for (const model of models) {
-    for (let attempt=0; attempt<2; attempt++) {
-      const started=Date.now();let status=0;
+    for (let attempt=0; attempt<1; attempt++) {
+      const started=Date.now();let status=0;let gateAcquired=false;let retryAfterSeconds=60;
       try {
+        const gate = await db.rpc('office_gemini_acquire',{p_worker: task?.id || 'office-worker'});
+        if (gate.error) throw new Error('GEMINI_GATE_ERROR: '+gate.error.message);
+        if (!gate.data?.granted) {
+          const retryAt = gate.data?.retry_at ? new Date(gate.data.retry_at).getTime() : Date.now()+15000;
+          retryAfterSeconds = Math.max(5,Math.min(86400,Math.ceil((retryAt-Date.now())/1000)));
+          throw new Error('Gemini HTTP 429: shared quota gate '+String(gate.data?.reason||'blocked')+'; retry_after_seconds='+retryAfterSeconds);
+        }
+        gateAcquired=true;
         const requestBody: Record<string, unknown> = {
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
           generationConfig: {
             temperature: Math.max(0, Math.min(2, system.includes('ZORE_SCRIPT_CREATIVE_MODE') ? Math.max(0.85, Number(employee?.ai_temperature ?? 0.85)) : Number(employee?.ai_temperature ?? 0.35))),
-            maxOutputTokens: Math.max(256, Math.min(8000, Number(employee?.ai_max_output_tokens ?? 6000))),
+            maxOutputTokens: Math.max(256, Math.min(4096, Number(employee?.ai_max_output_tokens ?? 3500))),
             responseMimeType: 'application/json'
           }
         };
@@ -232,10 +240,17 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
-          signal: AbortSignal.timeout(20000),
+          signal: AbortSignal.timeout(55000),
           body: JSON.stringify(requestBody)
         });
         status=res.status;
+        const retryHeader=res.headers.get('retry-after');
+        if (retryHeader) {
+          const seconds=Number(retryHeader);
+          const dateMs=Date.parse(retryHeader);
+          if (Number.isFinite(seconds) && seconds>0) retryAfterSeconds=Math.min(86400,Math.ceil(seconds));
+          else if (Number.isFinite(dateMs)) retryAfterSeconds=Math.max(1,Math.min(86400,Math.ceil((dateMs-Date.now())/1000)));
+        }
         if (!res.ok) {
           const detail = (await res.text()).slice(0, 250);
           lastError = `Gemini ${model} HTTP ${res.status}: ${detail}`;
@@ -283,13 +298,22 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
         const retryable = /HTTP (408|429|500|502|503|504)|timeout|network|fetch failed/i.test(lastError);
         const missingModel = /HTTP 404/.test(lastError);
         trace.push({provider:'gemini',model,attempt:attempt+1,http_status:status||null,duration_ms:Date.now()-started,outcome:'failed',error:lastError.slice(0,400)});
-        if (retryable && attempt<1) { await waitForProvider(700*Math.pow(2,attempt)); continue; }
+        if (status===429 || /HTTP 429|quota|rate.?limit/i.test(lastError)) throw e;
+        if (retryable && attempt<1) { await waitForProvider(700*Math.pow(2,attempt)+Math.floor(Math.random()*350)); continue; }
         if (retryable || missingModel) break;
         throw e;
+      } finally {
+        if (gateAcquired) {
+          const released=await db.rpc('office_gemini_release',{
+            p_status:status||null,p_error:status===429?lastError:null,
+            p_retry_after_seconds:status===429?retryAfterSeconds:null
+          });
+          if (released.error) console.error('Gemini quota gate release failed',released.error.message);
+        }
       }
     }
   }
-  throw new Error(`Semua model Gemini gagal dalam percobaan terbatas (maksimal 20 detik per model): ${lastError}. Tidak ada provider lain yang dipakai. Tugas dikembalikan ke antrean sesuai batas percobaan agar dapat dicoba ulang, bukan ditandai selesai.`);
+  throw new Error(`Semua model Gemini gagal dalam percobaan terbatas (maksimal 55 detik per model): ${lastError}. Tidak ada provider lain yang dipakai. Tugas dikembalikan ke antrean sesuai batas percobaan agar dapat dicoba ulang, bukan ditandai selesai.`);
 }
 const EMPLOYEE_SKILL_CONTRACTS: Record<number, string> = {
   0: "CEO: tetapkan prioritas, risiko, batas biaya, dan keputusan yang memerlukan persetujuan pemilik; jangan mengambil alih implementasi spesialis.",
@@ -1049,8 +1073,14 @@ Jangan mengarang perintah, tes, hasil, file, atau bukti. Jika tes tidak dijalank
     const characterDesignTask = emp.idx === 4 && /character design source|character sheet|desain karakter|desain character|turnaround karakter|model sheet karakter/i.test(sourceContextText);
     const expectsSourceFiles = !qaOnlyTask && /\bwebsite\b|\bweb app\b|\bhtml\b|\bcss\b|\bjavascript\b|\bcoding\b|\bsource code\b|\bprogram\b|\bdashboard\b|\baplikasi\b|\bsoftware\b|\bbuild\b|\bblender\b|\bpython\b|\bsvg\b|\bcharacter sheet\b|\bcharacter design\b|\benvironment\b|\bblueprint\b|\b3d asset\b|\basset source\b/i.test(sourceContextText);
     const mayaHouseModelTask = emp.idx === 9 && /3d modeling|pemodelan|modeling/i.test(sourceContextText) && /blender_required\\s*[:=]\\s*true/i.test(sourceContextText);
+    const mayaShoeModelTask = emp.idx === 9 && /sepatu|shoe|sneaker|footwear/i.test(sourceContextText) && /mesh|topology|topologi|pbr|blender|3d/i.test(sourceContextText);
+    const rakaShoeSpecTask = emp.idx === 2 && /sepatu|shoe|sneaker|footwear/i.test(sourceContextText) && /spesifikasi desain teknis|mesh hierarchy/i.test(sourceContextText);
     const sourceFileContract = mayaHouseModelTask
       ? `\\n\\nKONTRAK FILE MAYA KUSUMA WAJIB: Serahkan tepat dua source file lengkap pada files[]: scripts/build_house_model.py (skrip Blender bpy yang dapat dieksekusi, dengan fungsi build_site, build_house, build_walls, build_openings, setup_materials, main, dan guard __main__) serta config/production-config.json (JSON valid dengan schema_version, scene_settings, asset_specifications, materials, dan export_settings). Kedua file harus memiliki path persis seperti tertulis, content penuh, bukan blok kode di hasil/laporan. Jangan klaim Blender telah dijalankan; tandai eksekusi Blender NOT_RUN jika tidak tersedia.\\nBalas JSON valid dengan files:[{path,content,content_type}].`
+      : rakaShoeSpecTask
+      ? `\n\nKONTRAK FILE RAKA — SPESIFIKASI SEPATU WAJIB: Serahkan satu file source code Markdown lengkap: specs/aero_mesh_urban_runner.md. Wajib memuat tujuan/audiens, asumsi yang ditandai, tabel dimensi dengan unit dan toleransi, proporsi, mesh hierarchy, komponen outsole/midsole/insole/upper/toe cap/heel counter/collar/tongue/lacing/overlays, topology/edge flow, ventilasi knit, UV/material slots, token PBR base color/roughness/metallic/normal, palet off-white/carbon black/electric cyan, target polycount/LOD web, risiko, acceptance checklist, dan handoff Maya. Jangan membuat file 3D/Blender. Balas JSON valid dengan files:[{path,content,content_type}].`
+      : mayaShoeModelTask
+      ? `\n\nKONTRAK FILE MAYA — MODEL SEPATU WAJIB: Serahkan tepat dua file source lengkap di files[]: scripts/blender_shoe_generator.py dan docs/mesh_topology_pbr.md. Skrip harus memakai bpy, membuat mesh terpisah untuk outsole, midsole, upper, heel counter, toe cap, collar/tongue, dan lacing; memiliki hierarki collection/object yang jelas, pembuatan material Principled BSDF dengan token PBR, UV layer, dan entry point main. Dokumen harus menjelaskan hierarki mesh, topology/edge flow, dimensi asumsi, polycount/LOD web, UV, material slots dan token PBR, serta checklist. Jangan klaim Blender runtime atau render telah dijalankan; tandai NOT_RUN. Balas JSON valid dengan files:[{path,content,content_type}].`
       : storyboardSourceTask
       ? `\n\nKONTRAK FILE STORYBOARD WAJIB: Field files TIDAK BOLEH kosong. Serahkan minimal satu file nyata storyboard.svg dengan content_type image/svg+xml dan content berisi SVG mandiri lengkap (viewBox, panel storyboard tersusun, label scene/panel, framing kamera, komposisi, karakter/objek, arah gerak, serta catatan visual). Jangan hanya menulis spesifikasi dalam field hasil. Field hasil tetap memuat rincian lengkap setiap scene: durasi, shot size, angle, blocking, pose/ekspresi, aksi, gerak kamera, dialog/SFX, transisi, continuity, dan prompt visual. Balas JSON valid dengan files:[{path,content,content_type}]. SVG adalah source editable, bukan gambar hasil render.`
       : expectsSourceFiles
@@ -1291,6 +1321,98 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
       }
       // Maya's Blender source can be audited deterministically when Gemini/Hermes
       // is unavailable. This is static validation, never a claim Blender was run.
+      if (!auditReportReceived && rakaShoeSpecTask) {
+        const specFile = (Array.isArray(out.files)?out.files:[]).find((file:any)=>/\\.(md|markdown)$/i.test(String(file.path||'')) && /aero.?mesh|sepatu|shoe/i.test(String(file.path||'')+' '+String(file.content||'')));
+        const specText = typeof specFile?.content==='string' ? specFile.content : '';
+        const spec = specText.toLowerCase();
+        const checks = [
+          specText.length>=1200,
+          /assumption|asumsi/.test(spec),
+          /dimension|dimensi/.test(spec) && /mm|cm/.test(spec),
+          /mesh hierarchy|hierarki mesh|mesh/.test(spec),
+          /outsole/.test(spec) && /midsole/.test(spec) && /upper/.test(spec),
+          /(heel|rear|counter)/.test(spec) && /(toe|forefoot|front)/.test(spec),
+          /topology|topologi|edge flow/.test(spec),
+          /uv/.test(spec),
+          /pbr/.test(spec) && /roughness/.test(spec) && /metallic/.test(spec),
+          /off.?white/.test(spec) && /carbon black/.test(spec) && /electric cyan/.test(spec),
+          /polycount|polygon/.test(spec) && /lod/.test(spec),
+          /toleran|tolerance/.test(spec),
+          /acceptance|checklist/.test(spec),
+          /handoff|serah.?terima/.test(spec)
+        ];
+        if(checks.every(Boolean)){
+          const specPath=String(specFile.path);
+          out.technical_report={
+            schema_version:'zore.employee-work-report.v1',status:'completed',confidence:'medium',
+            objective:'Menyerahkan spesifikasi desain teknis Aero-Mesh Urban Runner sebagai source Markdown untuk Maya.',
+            steps:[
+              {step:'Audit kelengkapan spesifikasi',result:'Dokumen memuat asumsi, dimensi/unit, komponen mesh, topology, UV, PBR, palet, polycount/LOD, risiko dan checklist.',evidence:[specPath]},
+              {step:'Validasi handoff',result:'Dokumen memiliki arahan teknis dan acceptance criteria untuk Maya.',evidence:[specPath]}
+            ],
+            source_files:[{path:specPath,language:'markdown',purpose:'Spesifikasi teknis sepatu untuk pembuatan mesh dan skrip Blender.',verification:'lulus pemeriksaan kelengkapan statis'}],
+            commands:[],tests:[{name:'Static specification completeness',status:'passed',evidence:'Pemeriksaan section dan parameter wajib; bukan verifikasi manufaktur atau uji fisik.'}],
+            decisions:[{decision:'Aero-Mesh Urban Runner',reason:'Mengikuti rekomendasi ide Fajar; semua angka teknis yang belum diberikan pemilik ditandai sebagai asumsi baseline.'}],
+            issues:[],handoff:{next_employee:'Maya Kusuma',next_action:'Bangun mesh dan skrip Blender sesuai spesifikasi ini; tandai setiap deviasi.',warnings:['Dimensi adalah baseline desain, bukan hasil pengukuran produk fisik.']}
+          };
+          auditReportReceived=true;
+        }else{
+          console.warn('Raka shoe specification audit blocked: required sections missing.',{checks,hasFile:!!specFile,path:specFile?.path,length:specText.length});
+        }
+      }
+      if (!auditReportReceived && mayaShoeModelTask) {
+        const shoeFiles = Array.isArray(out.files) ? out.files : [];
+        const pyFile = shoeFiles.find((file:any) => String(file.path || '').replace(/\\\\/g,'/') === 'scripts/blender_shoe_generator.py');
+        const mdFile = shoeFiles.find((file:any) => String(file.path || '').replace(/\\\\/g,'/') === 'docs/mesh_topology_pbr.md');
+        const pyText = typeof pyFile?.content === 'string' ? pyFile.content : '';
+        const mdText = typeof mdFile?.content === 'string' ? mdFile.content : '';
+        const pyLower = pyText.toLowerCase();
+        const mdLower = mdText.toLowerCase();
+        const checks = [
+          pyText.length >= 1200,
+          /^\\s*import\\s+bpy\\b/m.test(pyText),
+          /bpy\\.data\\.meshes\\.new|bpy\\.ops\\.mesh\\./.test(pyText),
+          /from_pydata|vertices|faces/.test(pyText),
+          /principled bsdf|principled/.test(pyLower),
+          /roughness/.test(pyLower) && /base color|base_color/.test(pyLower),
+          /uv_layers|uv layer/.test(pyLower),
+          /outsole/.test(pyLower) && /midsole/.test(pyLower) && /upper/.test(pyLower),
+          /heel/.test(pyLower) && /toe/.test(pyLower),
+          /collection|parent/.test(pyLower),
+          mdText.length >= 1000,
+          /mesh hierarchy|hierarki mesh/.test(mdLower),
+          /topology|topologi|edge flow/.test(mdLower),
+          /pbr/.test(mdLower) && /roughness/.test(mdLower) && /metallic/.test(mdLower),
+          /uv/.test(mdLower) && /dimension|dimensi/.test(mdLower),
+          /polycount|polygon|lod/.test(mdLower)
+        ];
+        if (checks.every(Boolean)) {
+          out.technical_report = {
+            schema_version:'zore.employee-work-report.v1',
+            status:'completed',
+            confidence:'medium',
+            objective:'Menyerahkan skrip Blender Python dan dokumen teknis struktur mesh sepatu Aero-Mesh Urban Runner.',
+            steps:[
+              {step:'Audit struktur skrip Blender',result:'Source memuat bpy, konstruksi mesh, pemisahan komponen outsole/midsole/upper/heel/toe, hierarki collection/parent, UV, dan material Principled/PBR.',evidence:['scripts/blender_shoe_generator.py']},
+              {step:'Audit spesifikasi teknis',result:'Dokumen memuat hierarki mesh, topology/edge flow, dimensi, UV, token PBR, serta polycount/LOD.',evidence:['docs/mesh_topology_pbr.md']},
+              {step:'Validasi statis',result:'Pemeriksaan struktur dan kelengkapan source lulus. Python AST/py_compile belum dijalankan pada worker ini.',evidence:['scripts/blender_shoe_generator.py','docs/mesh_topology_pbr.md']},
+              {step:'Blender runtime',result:'NOT_RUN — skrip diserahkan untuk dijalankan dan diperiksa pemilik di Blender 3.6+; tidak ada klaim scene atau render telah dibuat.',evidence:'Tidak ada klaim runtime/render.'}
+            ],
+            source_files:[
+              {path:'scripts/blender_shoe_generator.py',language:'blender-python',purpose:'Generator mesh sepatu modular dengan material PBR dan UV.',verification:'lulus pemeriksaan struktur statis; runtime belum diuji'},
+              {path:'docs/mesh_topology_pbr.md',language:'markdown',purpose:'Spesifikasi hierarki mesh, topology, dimensi, UV, dan material PBR.',verification:'lulus pemeriksaan kelengkapan statis'}
+            ],
+            commands:[{command:'Blender 3.6+ runtime',result:'NOT_RUN'}],
+            tests:[{name:'Static source structure audit',status:'passed',evidence:'Pemeriksaan struktur Python/Blender dan kelengkapan spesifikasi Markdown; bukan py_compile atau Blender runtime.'},{name:'Blender runtime',status:'not_run',evidence:'Dijalankan oleh pemilik secara eksternal.'}],
+            decisions:[{decision:'Model web-ready berbasis komponen terpisah',reason:'Memudahkan LOD, material slots, dan integrasi GLB/Three.js.'}],
+            issues:[],
+            handoff:{next_employee:'Naufal Pradana — Dukungan coding lintas tim',next_action:'Baca kedua source file, periksa konsistensi parameter dengan spesifikasi Raka, lalu siapkan integrasi viewer web tanpa mengklaim Blender runtime.',warnings:['Python AST/py_compile dan Blender runtime belum dijalankan.']}
+          };
+          auditReportReceived = true;
+        } else {
+          console.warn('Maya shoe deterministic audit blocked: required source structure is incomplete.', {checks,hasPython:!!pyFile,hasMarkdown:!!mdFile});
+        }
+      }
       if (!auditReportReceived && mayaHouseModelTask) {
         const files = Array.isArray(out.files) ? out.files : [];
         const py = files.find((file:any) => String(file.path || '').replace(/\\/g,'/') === 'scripts/build_house_model.py');
@@ -1334,10 +1456,11 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     }
     let hermesDispatch: any = null;
     let hermesDispatchError = '';
+    let hermesQualityReview: any = null;
     try {
       hermesDispatch = await dispatchHermesReview(t, emp, previous);
-      out.hasil += '\n\nSTATUS HERMES AGENT: Workflow pelaksana/reviewer berhasil dikirim melalui Gemini Gateway; hasil belum tersedia sampai callback diterima. Pantau: ' + hermesDispatch.workflow_url;
-      out.laporan = [out.laporan, 'Eksekusi/review Hermes Agent melalui Gemini Gateway berhasil dipicu; menunggu hasil callback.'].filter(Boolean).join(' ');
+      out.hasil += '\n\nSTATUS TINJAUAN HERMES: Workflow Hermes Agent berhasil dikirim melalui Gemini Gateway; hasil belum tersedia sampai callback diterima. Pantau: ' + hermesDispatch.workflow_url;
+      out.laporan = [out.laporan, 'Tinjauan independen Hermes melalui Gemini Gateway berhasil dipicu; menunggu hasil callback.'].filter(Boolean).join(' ');
     } catch (e) {
       hermesDispatchError = e instanceof Error ? e.message : String(e);
       out.kendala = [...(out.kendala || []), 'Hermes/Gemini tidak berhasil dijalankan: ' + hermesDispatchError];
@@ -1522,6 +1645,73 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
         ]
       };
     }
+    // HERMES_MANDATORY_QUALITY_GATE_V1: synchronous independent review via task-scoped Hermes Gateway.
+    // Gemini remains the only model provider; no deliverable may complete if the review is unavailable or rejects it.
+    const hermesReviewFiles = (Array.isArray(out.files) ? out.files : []).slice(0, 8).map((file: any) => ({
+      path: String(file.path || ''),
+      content: typeof file.content === 'string' ? file.content.slice(0, 10000) : '[binary file; metadata only]',
+      // Mark truncation only when the actual content exceeds the amount sent to Hermes.
+      // The previous 3,200-character threshold falsely rejected ordinary complete Markdown files.
+      truncated: typeof file.content === 'string' && file.content.length > 10000
+    }));
+    const hermesReviewPayload = {
+      task: { id: t.id, title: t.title, instructions: String(t.instructions || '').slice(0, 5000), version: t.version, stage_order: t.stage_order },
+      employee: { name: emp.name, role: emp.role, idx: emp.idx },
+      deliverable: String(out.hasil || '').slice(0, 6500),
+      report: out.technical_report || {},
+      files: hermesReviewFiles,
+      deterministic_source_checks: { source_validation_errors: sourceValidationErrors, source_files_count: (out.files || []).length }
+    };
+    try {
+      const hermesRaw = await askHermesGateway(
+        'Kamu adalah HERMES, supervisor dan auditor independen ZORE. Tugasmu mengaudit hasil karyawan, bukan membantu penulis membenarkan hasilnya. Gemini adalah satu-satunya model yang boleh digunakan melalui gateway ini. Periksa kesesuaian instruksi, kelengkapan deliverable, file dan source yang disertakan, konsistensi laporan dengan bukti, risiko keamanan/regresi, serta klaim tes yang tidak memiliki bukti. Jangan menganggap laporan karyawan benar begitu saja. Jika file terpotong atau bukti tidak cukup untuk memutuskan kualitas, pilih revise. Kembalikan SATU JSON valid tanpa markdown dengan schema {"verdict":"approve|revise","summary":"...","blocking_issues":["..."],"non_blocking_notes":["..."],"checked_files":["..."]}. Approve hanya jika deliverable benar-benar memenuhi brief dan tidak ada blocker. Jangan mengklaim tes runtime dijalankan jika tidak ada log.',
+        'AUDIT WAJIB SEBELUM PENYELESAIAN TUGAS. Nilai bukti berikut secara independen. Jika tidak cukup, verdict revise.\n\n' + JSON.stringify(hermesReviewPayload).slice(0, 20500),
+        { ...emp, ai_temperature: 0.1, ai_max_output_tokens: 1400 },
+        t
+      );
+      const parsedHermes = parseJson(hermesRaw);
+      const verdict = String(parsedHermes?.verdict || '').trim().toLowerCase();
+      const blockers = Array.isArray(parsedHermes?.blocking_issues) ? parsedHermes.blocking_issues.map((x: any) => String(x).slice(0, 500)).filter(Boolean).slice(0, 10) : [];
+      const checkedFiles = Array.isArray(parsedHermes?.checked_files) ? parsedHermes.checked_files.map((x: any) => String(x).slice(0, 300)).slice(0, 12) : [];
+      if (!['approve', 'revise'].includes(verdict)) throw new Error('Hermes mengembalikan format audit yang tidak valid; verdict approve/revise tidak ditemukan.');
+      hermesQualityReview = {
+        verdict,
+        summary: String(parsedHermes.summary || '').slice(0, 1800),
+        blocking_issues: blockers,
+        non_blocking_notes: Array.isArray(parsedHermes.non_blocking_notes) ? parsedHermes.non_blocking_notes.map((x: any) => String(x).slice(0, 400)).slice(0, 10) : [],
+        checked_files: checkedFiles,
+        provider: 'Hermes Gateway / Gemini',
+        reviewed_at: new Date().toISOString()
+      };
+      const auditWrite = await db.from('office_reports').insert({
+        owner_id: t.owner_id, task_id: t.id, employee_idx: t.employee_idx, kind: 'progress',
+        body: 'HERMES QUALITY GATE ' + verdict.toUpperCase() + '\n' + JSON.stringify(hermesQualityReview)
+      });
+      if (auditWrite.error) throw new Error('Audit Hermes gagal disimpan: ' + auditWrite.error.message);
+      const activityWrite = await db.from('office_activity').insert({
+        owner_id: t.owner_id, employee_idx: t.employee_idx, task_id: t.id,
+        kind: verdict === 'approve' ? 'hermes_review_approved' : 'hermes_review_rejected',
+        message: 'Hermes ' + (verdict === 'approve' ? 'menyetujui' : 'menolak') + ' hasil ' + emp.name + ': ' + String(parsedHermes.summary || t.title).slice(0, 350)
+      });
+      if (activityWrite.error) throw new Error('Aktivitas audit Hermes gagal disimpan: ' + activityWrite.error.message);
+      if (verdict !== 'approve' || blockers.length) {
+        throw new Error('Hermes menahan penyelesaian tugas. ' + (blockers.join(' | ') || String(parsedHermes.summary || 'Perlu revisi berdasarkan audit Hermes.')).slice(0, 1100));
+      }
+      out.technical_report = {
+        ...(out.technical_report && typeof out.technical_report === 'object' ? out.technical_report : {}),
+        hermes_review: hermesQualityReview
+      };
+      out.laporan = [out.laporan, 'Hermes menyetujui hasil setelah pemeriksaan independen berbasis bukti.'].filter(Boolean).join(' ');
+    } catch (hermesGateError) {
+      const gateMessage = hermesGateError instanceof Error ? hermesGateError.message : String(hermesGateError);
+      if (!hermesQualityReview) {
+        await db.from('office_reports').insert({
+          owner_id: t.owner_id, task_id: t.id, employee_idx: t.employee_idx, kind: 'issue',
+          body: 'HERMES QUALITY GATE BLOCKED: ' + gateMessage.slice(0, 1200)
+        });
+      }
+      throw new Error('HERMES QUALITY GATE: ' + gateMessage.slice(0, 1100));
+    }
     if (reportStatus !== 'completed' || reportConfidence === 'low' || unresolvedReportIssues > 0) {
       const unresolvedIssueDetails = reportIssues
         .filter((issue:any) => issue && !isInfrastructureIssue(issue) && !isNonBlockingFajarResearchLimitation(issue) &&
@@ -1617,6 +1807,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
           issues: Array.isArray(suppliedReport.issues) ? suppliedReport.issues.slice(0,20) : (out.kendala || []).map((issue:string)=>({issue,severity:'medium',resolution:'Belum dinyatakan'})),
           handoff: suppliedReport.handoff && typeof suppliedReport.handoff === 'object' ? suppliedReport.handoff : {next_employee:'Manajer Kreatif / karyawan tahap berikutnya',next_action:'Baca hasil, laporan teknis, dan berkas sumber sebelum melanjutkan.',warnings:['Laporan teknis AI perlu diverifikasi terhadap bukti nyata.']},
           confidence: ['high','medium','low'].includes(String(suppliedReport.confidence)) ? suppliedReport.confidence : 'low',
+          hermes_review: hermesQualityReview,
           provenance: { generated_at:new Date().toISOString(), model:emp.ai_model || MODEL, provider_trace:trace.slice(-24), code_files_attached:(out.files||[]).length, report_origin:suppliedReport.schema_version || 'fallback-normalized' }
         };
         const technicalWrite = await db.from('office_reports').insert({
@@ -1626,9 +1817,9 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
         if (technicalWrite.error) throw new Error('Gagal menyimpan laporan teknis JSON: '+technicalWrite.error.message);
         if (hermesDispatch) {
           await db.from('office_reports').insert({ owner_id:t.owner_id, task_id:t.id, employee_idx:t.employee_idx, kind:'progress',
-            body:'Workflow Hermes Agent (mode eksekusi kode atau review sesuai tugas) berhasil dikirim melalui Gemini Gateway. Hasil akan dicatat terpisah setelah callback. Pantau: '+hermesDispatch.workflow_url });
+            body:'Workflow Hermes Agent berhasil dikirim melalui Gemini Gateway. Hasil akan dicatat terpisah setelah callback. Pantau: '+hermesDispatch.workflow_url });
           await db.from('office_activity').insert({ owner_id:t.owner_id, employee_idx:t.employee_idx, task_id:t.id, kind:'hermes_dispatched',
-            message:'Hermes Agent melalui Gemini Gateway mulai mengeksekusi/meninjau tugas '+t.title+'.' });
+            message:'Hermes Agent melalui Gemini Gateway mulai meninjau tugas '+t.title+'.' });
         }
         if (qaDispatch) {
           const qaWorkflowUrl = 'https://github.com/harozero91-arch/Zore-ai/actions/workflows/' + qaDispatch.workflow_name;
@@ -1732,7 +1923,12 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     }
     return { id: t.id, saved: ok === true, handed_off: ok === true, artifact, artifact_error: artifactError };
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e);
+    const rawMessage = e instanceof Error ? e.message : String(e);
+    // Keep provider diagnostics out of the employee-facing task card when Gemini is quota-limited.
+    // Full provider trace remains available in the technical issue report for debugging.
+    const message = /(?:HTTP\\s*429|quota exceeded|resource_exhausted|rate.?limit)/i.test(rawMessage)
+      ? 'Gemini sedang mencapai batas kuota (HTTP 429). Tugas ditahan sementara; ZORE akan mencoba kembali setelah jeda kuota. Tidak ada provider AI alternatif yang digunakan.'
+      : rawMessage;
     // Keep the employee's visible state honest when a real worker attempt fails.
     await db.from('office_employee_minds').update({
       motivation_state: ('terhambat; worker gagal menjalankan tugas: ' + message).slice(0, 500),
@@ -1741,13 +1937,31 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     }).eq('owner_id', t.owner_id).eq('employee_idx', t.employee_idx);
     if(trace.length) await db.from('office_reports').insert({owner_id:t.owner_id,task_id:t.id,employee_idx:t.employee_idx,kind:'issue',body:'Provider trace Worker: '+JSON.stringify(trace.slice(-24)).slice(0,5000)});
     await updateRepairRunForTask(t,{status:'failed',blocked_reason:message.slice(0,1200),test_report:{worker_completion:'failed',error:message.slice(0,1200),provider_trace:trace.slice(-24)}});
-    const { error: failTaskError } = await db.rpc('office_fail_task', { p_task: t.id, p_worker: workerId, p_error: message });
+    const quotaLimited = /(?:HTTP\\s*429|quota exceeded|resource_exhausted|rate.?limit)/i.test(rawMessage);
+    let failTaskError: { message?: string } | null = null;
+    if (quotaLimited) {
+      // Provider outage is not employee work failure: release lease, refund this claim attempt,
+      // and defer the task for 15 minutes without exhausting its three genuine work attempts.
+      const { error } = await db.from('office_tasks').update({
+        status:'queued', attempts:Math.max(0,Number(t.attempts||1)-1),
+        locked_by:null, locked_at:null, next_attempt_at:new Date(Date.now()+15*60*1000).toISOString(),
+        progress:0, progress_kind:'ai_generated', last_error:message, updated_at:new Date().toISOString()
+      }).eq('id',t.id).eq('owner_id',t.owner_id).eq('locked_by',workerId);
+      failTaskError = error;
+      await db.from('office_reports').insert({owner_id:t.owner_id,task_id:t.id,employee_idx:t.employee_idx,kind:'issue',body:'Tugas ditunda 15 menit karena Gemini HTTP 429. Jatah percobaan kerja karyawan tidak dikurangi; tidak ada provider alternatif.'});
+      await db.from('office_activity').insert({owner_id:t.owner_id,employee_idx:t.employee_idx,task_id:t.id,kind:'error',message:'Menunggu pemulihan kuota Gemini; percobaan kerja tidak dihitung.'});
+    } else {
+      const { error } = await db.rpc('office_fail_task', { p_task: t.id, p_worker: workerId, p_error: message });
+      failTaskError = error;
+    }
+    const { data: failedTaskState } = await db.from('office_tasks').select('status,attempts').eq('id',t.id).eq('owner_id',t.owner_id).maybeSingle();
     let autoRepair: unknown = null;
-    if (!failTaskError && workerSecret) {
+    // Do not invoke Self-Repair while the task is merely queued for a normal retry.
+    if (!failTaskError && failedTaskState?.status === 'failed' && workerSecret) {
       try {
         const repairResponse = await fetch('https://qbeeohgmqoublysswagq.supabase.co/functions/v1/office-self-repair', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-worker-secret': workerSecret },
+          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + workerSecret },
           body: JSON.stringify({ task_id: t.id, trigger: 'worker_failure' }),
           signal: AbortSignal.timeout(60000)
         });
@@ -1791,6 +2005,23 @@ Deno.serve(async (req) => {
       return { ...e, ...(mindByIdx.get(e.idx) ?? {}), ai_model: profile.model, ai_system_instructions: profile.system_instructions, ai_temperature: profile.temperature, ai_max_output_tokens: profile.max_output_tokens, ai_enabled: profile.enabled };
     }));
   }
-  const results = await Promise.all(((tasks ?? []) as Task[]).map(t => processTask(t, workerId, staffByOwner.get(t.owner_id) ?? [], secret)));
+  const results = await Promise.all(((tasks ?? []) as Task[]).map(async (t) => {
+    const staff=staffByOwner.get(t.owner_id) ?? [];
+    const heartbeat=async(status:string,error:string|null=null)=>{
+      const {error:hbError}=await db.rpc('office_worker_heartbeat',{p_worker:workerId,p_owner:t.owner_id,p_task:t.id,p_status:status,p_error:error});
+      if(hbError) console.error('Worker heartbeat failed',workerId,t.id,hbError.message);
+    };
+    await heartbeat('running');
+    const timer=setInterval(()=>{ void heartbeat('running'); },30000);
+    try {
+      const result=await processTask(t,workerId,staff,secret);
+      const {data:latest}=await db.from('office_tasks').select('status').eq('id',t.id).eq('owner_id',t.owner_id).maybeSingle();
+      await heartbeat(latest?.status==='submitted'||latest?.status==='approved'?'completed':latest?.status==='failed'?'failed':'paused',result?.error?String(result.error).slice(0,900):null);
+      return result;
+    } catch(error) {
+      const message=error instanceof Error?error.message:String(error);
+      await heartbeat('failed',message); throw error;
+    } finally { clearInterval(timer); }
+  }));
   return json({ worker: workerId, claimed: results.length, results });
 });
