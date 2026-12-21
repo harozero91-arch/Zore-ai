@@ -147,7 +147,7 @@ box("D-01 south exterior wall east return",35.6,9,.8,20.2,4.25,27.6,hqFacade);
 box("D-01 south entrance left reveal",.16,3.25,.88,-2.48,1.625,27.6,hqLight);
 box("D-01 south entrance right reveal",.16,3.25,.88,2.48,1.625,27.6,hqLight);
 box("D-01 south entrance upper lintel",5.0,.18,.92,0,3.18,27.6,hqLight);
-box("D-01 south entrance threshold",4.8,.08,1.1,0,.02,27.6,softStone);
+box("D-01 south entrance threshold",4.8,.08,1.1,0,.02,27.6,hqLight);
 box("D-01 south entrance bronze floor line",4.5,.025,.07,0,.075,27.08,gold);
 box("HQ west exterior wall",.8,9,56,-37.6,4.25,0,hqFacade);
 box("HQ east exterior wall",.8,9,56,37.6,4.25,0,hqFacade);
@@ -183,7 +183,7 @@ function hqWing(name,x,z,w,d,accent,floorMaterial){
   box(name+" passage vertical reveal",.16,3.08,.18,inwardX,1.54,jambZ,blackFrame);
  }
  box(name+" passage upper reveal",.16,.16,3.36,inwardX,3.0,openingCenterZ,gold);
- box(name+" passage threshold",.32,.08,3.2,inwardX,.02,openingCenterZ,softStone);
+ box(name+" passage threshold",.32,.08,3.2,inwardX,.02,openingCenterZ,hqLight);
  // Rear partition remains continuous; the front divider retains its existing central circulation gap.
  box(name+" rear upper glass partition",w-1,2.25,.09,x,2.36,z-d/2,glassPartition);
  for(let gx=x-w/2;gx<=x+w/2;gx+=4)box(name+" rear glass mullion",.055,2.3,.12,gx,2.36,z-d/2);
