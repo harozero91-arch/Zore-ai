@@ -20,12 +20,15 @@ jobs:
       - name: Checkout isolated rebuild branch
         uses: actions/checkout@v4
 
-      - name: Install Blender
+      - name: Install Blender and headless graphics runtime
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender libegl1 libgl1 libglx0 libxrender1 libxfixes3
 
       - name: Build Boolean structural shell and audit meshes
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          EGL_PLATFORM: "surfaceless"
         run: |
           mkdir -p artifacts/zore-premium-campus
           blender --background --factory-startup \
