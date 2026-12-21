@@ -1,4 +1,5 @@
 name: ZORE Premium Campus — Blender Form Audit
+# Rebuild visual-review renders after camera and lighting calibration.
 
 on:
   push:
