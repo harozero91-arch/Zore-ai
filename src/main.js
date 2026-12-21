@@ -668,7 +668,7 @@ async function performOfficeSync(redraw=false){
   officeData={tasks:data?.tasks||[],reports:data?.reports||[],activity:data?.activity||[]};
   const ids=officeData.tasks.map(t=>t.id).filter(Boolean);
   if(ids.length){
-    const {data:repairRows}=await supabase.from("office_task_repair_runs").select("id,task_id,source_version,target_version,status,diagnosis,root_cause,collaborator_idx,blocked_reason,created_at,updated_at").in("task_id",ids).order("created_at",{ascending:false});
+    const {data:repairRows}=await supabase.from("office_task_repair_runs").select("id,task_id,source_version,target_version,status,diagnosis,root_cause,collaborator_idx,blocked_reason,test_report,created_at,updated_at").in("task_id",ids).order("created_at",{ascending:false});
     repairRuns=repairRows||[];
     const resultQuery=()=>supabase.from("office_task_results")
       .select("id,task_id,version,content,model,created_at,storage_path,file_name,content_type,build_status,build_run_id,build_workflow_url,build_branch,build_commit_sha,build_error,build_updated_at,build_attempt,files_manifest")
