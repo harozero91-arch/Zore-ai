@@ -801,8 +801,23 @@ function bindWorkMonitor(){
     if(event.target.closest("#refresh-work"))syncOffice(false);
   });
 }
+function renderSelfRepairQueue(){
+  const taskMap=new Map(officeData.tasks.map(t=>[String(t.id),t]));
+  const rows=repairRuns.slice().sort((a,b)=>new Date(b.updated_at||b.created_at)-new Date(a.updated_at||a.created_at)).slice(0,12);
+  const labels={analyzing:"Menunggu / menjalankan diagnosis",waiting_for_quota:"Menunggu kuota Gemini",blocked:"Terhambat",repairing:"Sedang diperbaiki karyawan",waiting_division:"Menunggu kolaborasi divisi",testing:"Pemeriksaan hasil",auditing:"Audit hasil",completed:"Selesai",failed:"Gagal"};
+  const active=new Set(["analyzing","waiting_for_quota","repairing","waiting_division","testing","auditing"]);
+  const count=rows.filter(r=>active.has(r.status)).length;
+  return '<section class="self-repair-queue"><div class="section-heading"><div><span>REPAIR PIPELINE</span><h3>Antrean Self-Repair</h3></div><span class="queue-count">'+count+' aktif</span></div>'+
+    (rows.length?'<div class="repair-queue-list">'+rows.map(r=>{
+      const task=taskMap.get(String(r.task_id));
+      const stage=r.test_report?.queue_stage||r.status;
+      const label=labels[stage]||labels[r.status]||r.status;
+      const note=r.status==="blocked"&&r.test_report?.paused_for_provider?"Diagnosis tersimpan; menunggu kuota Gemini. Tekan Self-Repair lagi setelah kuota tersedia.":(r.blocked_reason||r.diagnosis||"Belum ada keterangan tambahan.");
+      return '<article class="repair-queue-item"><div><strong>'+esc(task?.title||("Tugas "+String(r.task_id).slice(0,8)))+'</strong><small>Versi '+esc(r.source_version)+' → '+esc(r.target_version)+' · '+fmt(r.updated_at||r.created_at)+'</small></div><span class="repair-queue-status '+esc(stage)+'">'+esc(label)+'</span><p>'+esc(note.slice(0,360))+'</p></article>';
+    }).join("")+'</div>':'<p class="repair-queue-empty">Belum ada permintaan Self-Repair yang tercatat.</p>')+'</section>';
+}
 function renderWorkspaceSnapshot(){
-  return '<section id="work-monitor" class="work-monitor"><div class="section-heading"><div><span>REAL WORK MONITOR</span><h2>Pemantauan pekerjaan</h2></div><button id="refresh-work" class="secondary">Perbarui</button></div>'+renderWorkMonitorContent()+'</section>';
+  return '<section id="work-monitor" class="work-monitor"><div class="section-heading"><div><span>REAL WORK MONITOR</span><h2>Pemantauan pekerjaan</h2></div><button id="refresh-work" class="secondary">Perbarui</button></div>'+renderSelfRepairQueue()+renderWorkMonitorContent()+'</section>';
 }
 async function assignTask(event){
   event.preventDefault();const button=event.currentTarget.querySelector("button[type=submit]");const msg=document.querySelector("#task-message");
