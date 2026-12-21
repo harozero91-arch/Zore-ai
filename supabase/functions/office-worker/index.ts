@@ -237,8 +237,16 @@ async function askGemini(system: string, prompt: string, employee?: Employee, us
         });
         status=res.status;
         if (!res.ok) {
-          const detail = (await res.text()).slice(0, 250);
-          lastError = `Gemini ${model} HTTP ${res.status}: ${detail}`;
+          const rawBody=await res.text();
+          const retryHeader=res.headers.get('retry-after');
+          const retryText=rawBody.match(/Please retry in\\s+([0-9hms.]+)/i)?.[1]||'';
+          const retryParts=retryText.match(/(?:(\\d+)h)?(?:(\\d+)m)?(?:(\\d+(?:\\.\\d+)?)s)?/i);
+          const bodyRetry=retryParts?(Number(retryParts[1]||0)*3600+Number(retryParts[2]||0)*60+Number(retryParts[3]||0)):0;
+          const headerSeconds=Number(retryHeader);
+          const headerDate=Date.parse(retryHeader||'');
+          const retrySeconds=Number.isFinite(headerSeconds)&&headerSeconds>0?headerSeconds:Number.isFinite(headerDate)?Math.max(1,Math.ceil((headerDate-Date.now())/1000)):bodyRetry;
+          const detail = rawBody.slice(0, 250);
+          lastError = `Gemini ${model} HTTP ${res.status}: ${detail}`+(retrySeconds>0?` retry_after_seconds=${Math.min(86400,Math.ceil(retrySeconds))}`:'');
           trace.push({provider:'gemini',model,attempt:attempt+1,http_status:status,duration_ms:Date.now()-started,outcome:'failed',error:lastError.slice(0,400)});
           if (retryableProviderStatus(status) && attempt<1) { await waitForProvider(700*Math.pow(2,attempt)); continue; }
           if (status===404 || retryableProviderStatus(status)) break;
@@ -1981,6 +1989,23 @@ Deno.serve(async (req) => {
       return { ...e, ...(mindByIdx.get(e.idx) ?? {}), ai_model: profile.model, ai_system_instructions: profile.system_instructions, ai_temperature: profile.temperature, ai_max_output_tokens: profile.max_output_tokens, ai_enabled: profile.enabled };
     }));
   }
-  const results = await Promise.all(((tasks ?? []) as Task[]).map(t => processTask(t, workerId, staffByOwner.get(t.owner_id) ?? [], secret)));
+  const results = await Promise.all(((tasks ?? []) as Task[]).map(async (t) => {
+    const heartbeat=async(status:string,error:string|null=null)=>{
+      const {error:hbError}=await db.rpc('office_worker_heartbeat',{p_worker:workerId,p_owner:t.owner_id,p_task:t.id,p_status:status,p_error:error});
+      if(hbError) console.error('Worker heartbeat failed',workerId,t.id,hbError.message);
+    };
+    await heartbeat('running');
+    const timer=setInterval(()=>{void heartbeat('running');},30000);
+    try {
+      const result=await processTask(t,workerId,staffByOwner.get(t.owner_id)??[],secret);
+      const {data:latest}=await db.from('office_tasks').select('status').eq('id',t.id).eq('owner_id',t.owner_id).maybeSingle();
+      await heartbeat(latest?.status==='submitted'||latest?.status==='approved'?'completed':latest?.status==='failed'?'failed':'paused',null);
+      return result;
+    } catch(error) {
+      const message=error instanceof Error?error.message:String(error);
+      await heartbeat('failed',message);
+      throw error;
+    } finally {clearInterval(timer);}
+  }));
   return json({ worker: workerId, claimed: results.length, results });
 });
