@@ -1607,3 +1607,21 @@ body.zore-task-ui{min-width:320px;background:radial-gradient(ellipse at 72% -8%,
 .zore-task-ui .task-board-cards .empty-state{margin:0;padding:22px 10px;font-size:10px;min-height:105px;display:grid;place-items:center}
 @media(max-width:1050px){.zore-task-ui .task-board-live{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.zore-task-ui .task-board-live{grid-template-columns:1fr}.zore-task-ui .task-board-column{padding:10px}.zore-task-ui .task-board-cards{min-height:70px}}
+
+
+/* Unified Self-Repair queue */
+.self-repair-queue{margin:18px 0 24px;padding:18px;border:1px solid var(--line,rgba(148,163,184,.2));border-radius:18px;background:var(--panel,rgba(15,23,42,.55))}
+.self-repair-queue .section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 14px}
+.self-repair-queue h3{margin:4px 0 0;font-size:1.12rem}
+.queue-count,.repair-queue-status{font-size:.76rem;padding:6px 10px;border-radius:999px;background:rgba(100,116,139,.16);white-space:nowrap}
+.repair-queue-list{display:grid;gap:10px}
+.repair-queue-item{padding:13px 14px;border:1px solid var(--line,rgba(148,163,184,.16));border-radius:13px;background:rgba(2,6,23,.18)}
+.repair-queue-item>div:first-child{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.repair-queue-item strong{font-size:.9rem;line-height:1.4}
+.repair-queue-item small{display:block;color:var(--muted,#94a3b8);font-size:.72rem;margin-top:4px}
+.repair-queue-item p{font-size:.82rem;line-height:1.5;color:var(--muted,#a8b4c7);margin:9px 0 0;overflow-wrap:anywhere}
+.repair-queue-status.waiting_for_quota,.repair-queue-status.blocked{color:#fbbf24;background:rgba(245,158,11,.12)}
+.repair-queue-status.repairing,.repair-queue-status.testing,.repair-queue-status.auditing{color:#67e8f9;background:rgba(6,182,212,.12)}
+.repair-queue-status.completed{color:#86efac;background:rgba(34,197,94,.12)}
+.repair-queue-empty{color:var(--muted,#94a3b8);font-size:.86rem;margin:4px 0}
+@media(max-width:600px){.self-repair-queue{padding:13px}.repair-queue-item>div:first-child{display:block}.repair-queue-status{display:inline-block;margin-top:8px}.self-repair-queue .section-heading{align-items:flex-start}}
