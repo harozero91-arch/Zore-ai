@@ -277,7 +277,7 @@ Deno.serve(async (req: Request) => {
     const dailyQuotaExhausted=/per day limit exceeded|free_tier_requests|daily.{0,20}quota/i.test(reason);
     const retryMatch=reason.match(/coba lagi setelah\s+(\d+)\s+detik/i);
     const retryAfterSeconds=dailyQuotaExhausted?null:Math.max(5,Math.min(3600,Number(retryMatch?.[1]||60)));
-    if(activeRunId) await db.from("office_task_repair_runs").update({status:"failed",blocked_reason:reason,test_report:{provider_trace:providerTrace},updated_at:new Date().toISOString()}).eq("id",activeRunId);
+    if(activeRunId) await db.from("office_task_repair_runs").update({status:rateLimited?"blocked":"failed",blocked_reason:reason,test_report:{provider_trace:providerTrace,paused_for_provider:rateLimited,retry_after_seconds:retryAfterSeconds},updated_at:new Date().toISOString()}).eq("id",activeRunId);
     // Keep the task's visible error synchronized with the latest blocker rather than
     // leaving an obsolete MIME message after the worker has accepted the JS MIME alias.
     if(activeOwnerId&&activeTaskId) await db.from("office_tasks").update({last_error:clamp(reason,1200),updated_at:new Date().toISOString()})
