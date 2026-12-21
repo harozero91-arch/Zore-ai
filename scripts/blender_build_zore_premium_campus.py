@@ -98,33 +98,55 @@ def add_camera_and_lights(scene, collection):
         col.objects.unlink(camera)
     collection.objects.link(camera)
 
-    bpy.ops.object.light_add(type="AREA", location=(0, 28, 34))
+    # Broad architectural lights aimed at the campus; avoid the former dark, mis-aimed setup.
+    bpy.ops.object.light_add(type="AREA", location=(-12, 78, 18))
     key = bpy.context.object
     key.name = "ZORE_Campus_Soft_Key"
-    key.data.energy = 5200
+    key.data.energy = 26000
     key.data.shape = "DISK"
-    key.data.size = 32
-    key.rotation_euler = (0.25, 0, 3.14159)
+    key.data.size = 62
+    key.rotation_euler = (Vector((0, 0, 0)) - key.location).to_track_quat("-Z", "Y").to_euler()
     for col in list(key.users_collection):
         col.objects.unlink(key)
     collection.objects.link(key)
 
+    bpy.ops.object.light_add(type="AREA", location=(52, 42, -38))
+    fill = bpy.context.object
+    fill.name = "ZORE_Campus_Interior_Fill"
+    fill.data.energy = 14500
+    fill.data.shape = "DISK"
+    fill.data.size = 48
+    fill.rotation_euler = (Vector((0, 0, 0)) - fill.location).to_track_quat("-Z", "Y").to_euler()
+    for col in list(fill.users_collection):
+        col.objects.unlink(fill)
+    collection.objects.link(fill)
+
+    world = bpy.data.worlds.new("ZORE_Campus_Review_World") if not bpy.data.worlds else bpy.data.worlds[0]
+    scene.world = world
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.32, 0.36, 0.42, 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.65
+    scene.view_settings.view_transform = "AgX"
+
 
 def render_review_views(scene, camera, out_dir):
     views = [
-        ("corner-northwest", (-48, 42, -48), (0, 1, 0)),
-        ("corner-northeast", (48, 42, -48), (0, 1, 0)),
-        ("corner-southeast", (48, 42, 48), (0, 1, 0)),
-        ("corner-southwest", (-48, 42, 48), (0, 1, 0)),
-        ("center-up", (0, 72, 0), (0, 0, 0)),
-        ("ceiling-oblique-west", (-30, 48, 24), (0, 0, 0)),
-        ("ceiling-oblique-east", (30, 48, -24), (0, 0, 0)),
+        ("corner-northwest", (-88, 76, -88), (0, 1.0, 0)),
+        ("corner-northeast", (88, 76, -88), (0, 1.0, 0)),
+        ("corner-southeast", (88, 76, 88), (0, 1.0, 0)),
+        ("corner-southwest", (-88, 76, 88), (0, 1.0, 0)),
+        ("center-up", (0, 112, 0), (0, 0, 0)),
+        ("ceiling-oblique-west", (-82, 88, 58), (0, 0, 0)),
+        ("ceiling-oblique-east", (82, 88, -58), (0, 0, 0)),
     ]
     original_path = scene.render.filepath
     original_resolution = (scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage)
     scene.render.resolution_x = 1200
     scene.render.resolution_y = 800
     scene.render.resolution_percentage = 100
+    camera.data.lens = 30
+    camera.data.type = "ORTHO"
+    camera.data.ortho_scale = 118
     for name, position, target in views:
         camera.location = position
         direction = Vector(target) - camera.location
