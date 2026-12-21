@@ -29,11 +29,15 @@ async function closeStaleRepairRuns() {
       .select('id,status').eq('task_id',run.task_id).eq('owner_id',run.owner_id)
       .in('status',['queued','in_progress']).limit(1);
     if(buildError) throw buildError;
-    const lockFresh=task?.status==='in_progress'&&task?.locked_at&&new Date(task.locked_at).getTime()>Date.now()-10*60*1000;
-    if(lockFresh||(builds||[]).length) continue;
-    const reason='Self-Repair otomatis ditutup karena tidak ada heartbeat lebih dari 15 menit. Tidak ada build atau worker aktif yang memegang tugas; perlu pemeriksaan CEO.';
+    const {data:heartbeats,error:heartbeatError}=await admin.from('office_worker_heartbeats')
+      .select('worker_id,status,heartbeat_at,lease_until').eq('task_id',run.task_id)
+      .eq('status','running').gt('lease_until',new Date().toISOString()).limit(1);
+    if(heartbeatError) throw heartbeatError;
+    const lockFresh=task?.status==='in_progress'&&task?.locked_at&&new Date(task.locked_at).getTime()>Date.now()-3*60*1000;
+    if(lockFresh||(builds||[]).length||(heartbeats||[]).length) continue;
+    const reason='Self-Repair dijeda otomatis karena lease worker dan heartbeat aktif tidak ditemukan selama lebih dari 15 menit. Checkpoint dan riwayat tugas dipertahankan; dapat dipulihkan tanpa persetujuan CEO.';
     const {data:updated,error:updateError}=await admin.from('office_task_repair_runs')
-      .update({status:'failed_ceo',blocked_reason:reason,updated_at:new Date().toISOString(),
+      .update({status:'blocked',blocked_reason:reason,updated_at:new Date().toISOString(),
         test_report:{timeout:true,timeout_minutes:15,detected_at:new Date().toISOString()}})
       .eq('id',run.id).eq('owner_id',run.owner_id)
       .in('status',['analyzing','waiting_division','repairing','testing','auditing'])
