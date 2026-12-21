@@ -806,7 +806,7 @@ function renderSelfRepairQueue(){
   const rows=repairRuns.slice().sort((a,b)=>new Date(b.updated_at||b.created_at)-new Date(a.updated_at||a.created_at)).slice(0,12);
   const labels={analyzing:"Menunggu / menjalankan diagnosis",waiting_for_quota:"Menunggu kuota Gemini",blocked:"Terhambat",repairing:"Sedang diperbaiki karyawan",waiting_division:"Menunggu kolaborasi divisi",testing:"Pemeriksaan hasil",auditing:"Audit hasil",completed:"Selesai",failed:"Gagal"};
   const active=new Set(["analyzing","waiting_for_quota","repairing","waiting_division","testing","auditing"]);
-  const count=rows.filter(r=>active.has(r.status)).length;
+  const count=rows.filter(r=>active.has(r.test_report?.queue_stage||r.status)).length;
   return '<section class="self-repair-queue"><div class="section-heading"><div><span>REPAIR PIPELINE</span><h3>Antrean Self-Repair</h3></div><span class="queue-count">'+count+' aktif</span></div>'+
     (rows.length?'<div class="repair-queue-list">'+rows.map(r=>{
       const task=taskMap.get(String(r.task_id));
