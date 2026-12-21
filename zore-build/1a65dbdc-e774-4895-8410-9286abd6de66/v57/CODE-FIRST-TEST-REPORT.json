@@ -1,0 +1,18 @@
+{
+  "schema": "zore.code-first-test-report.v1",
+  "status": "passed",
+  "mode": "code-first",
+  "blender_required": false,
+  "blender_status": "not_required",
+  "files": [
+    {
+      "path": "specs/aero_mesh_urban_runner.md",
+      "bytes": 1710
+    }
+  ],
+  "checks": [],
+  "limitations": [
+    "Static syntax/structure validation is not a visual browser render.",
+    "Blender is optional unless a task explicitly requires it."
+  ]
+}\n
