@@ -2,16 +2,16 @@
   "schema": "game-room.milestone-reviews.v1",
   "roomId": "zore-premium-campus-hq",
   "function": {
-    "status": "pending",
-    "approvedBy": "",
-    "approvedAt": "",
+    "status": "approved",
+    "approvedBy": "user (explicit approval in ChatGPT conversation)",
+    "approvedAt": "2026-12-21",
     "evidence": [
       "floor-plan.svg",
       "opening-schedule.json",
       "current-state-audit.md"
     ],
     "strangestElement": "The south facade is currently a continuous wall with no real primary entrance aperture.",
-    "notes": "Concept selected by user: one large integrated building. Exact floorplan and opening contact sheet still require explicit approval."
+    "notes": "The user explicitly approved the technical floor plan and all five opening designs. Human approval is recorded; automated Function validation remains to be run before the gate is reported as passed."
   },
   "form": {
     "status": "pending",
@@ -19,7 +19,7 @@
     "approvedAt": "",
     "evidence": [],
     "strangestElement": "",
-    "notes": ""
+    "notes": "Form implementation is in progress on feat/zore-premium-campus-form. Runtime geometry, opening clearances, and browser evidence are not yet validated."
   },
   "runtime": {
     "status": "pending",
