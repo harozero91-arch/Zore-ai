@@ -51,7 +51,8 @@ def cube(name, dimensions, location, mat, collection):
     for col in list(obj.users_collection):
         col.objects.unlink(obj)
     collection.objects.link(obj)
-    obj.data.materials.append(mat)
+    if mat is not None:
+        obj.data.materials.append(mat)
     return obj
 
 
@@ -165,7 +166,7 @@ def main():
     add_camera_and_lights(scene, review)
     bpy.context.view_layer.update()
 
-    structural = [obj for obj in shell.objects if obj.type == "MESH" and ("WALL" in obj.name or "wall" in obj.name)]
+    structural = [obj for obj in shell.objects if obj.type == "MESH" and "wall" in obj.name.lower()]
     audits = [mesh_audit(obj) for obj in structural]
     report = {
         "schema": "zore.premium-campus.blender-audit.v1",
