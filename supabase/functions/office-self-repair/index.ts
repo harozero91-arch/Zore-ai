@@ -8,78 +8,72 @@ const json = (body: unknown, status = 200, extraHeaders:Record<string,string>={}
 const clamp = (s: unknown, n = 12000) => String(s ?? "").slice(0, n);
 const retryableStatus = (status:number) => [408,429,500,502,503,504].includes(status);
 const wait = (ms:number) => new Promise(resolve=>setTimeout(resolve,ms));
-async function askHermes(ownerId:string,taskId:string,system:string,prompt:string,trace:any[]=[]){
-  const geminiKey=Deno.env.get("GEMINI_API_KEY")||"";
-  let lastError="Gemini dan Hermes Gateway tidak mengembalikan jawaban.";
-  let providerRetryAfterSeconds=30;
-  if(geminiKey){
-    for(let attempt=0;attempt<2;attempt++){
-      const started=Date.now();let status=0;
-      try{
-        const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",{
-          method:"POST",headers:{"content-type":"application/json","x-goog-api-key":geminiKey},
-          body:JSON.stringify({systemInstruction:{parts:[{text:system}]},contents:[{role:"user",parts:[{text:prompt}]}],
-            generationConfig:{temperature:0.2,maxOutputTokens:3500,responseMimeType:"application/json"}}),
-          signal:AbortSignal.timeout(25000)
-        });
-        status=response.status;
-        const body=await response.json().catch(()=>({}));
-        const text=body?.candidates?.[0]?.content?.parts?.map((part:any)=>part.text||"").join("")||"";
-        if(response.ok&&text.trim()){
-          trace.push({provider:"gemini",model:"gemini-3.8-flash",attempt:attempt+1,http_status:status,duration_ms:Date.now()-started,outcome:"success"});
-          return text;
-        }
-        if(status===429){
-          const headerSeconds=Number(response.headers.get("retry-after")||0);
-          const detail=(body?.error?.details||[]).find((item:any)=>item?.retryDelay||item?.retry_delay);
-          const retryText=String(detail?.retryDelay||detail?.retry_delay||"");
-          const parsed=retryText.match(/([0-9]+(?:\\.[0-9]+)?)s/i);
-          providerRetryAfterSeconds=Math.max(5,Math.min(120,headerSeconds||(parsed?Number(parsed[1]):30)));
-        }
-        lastError="Gemini HTTP "+status+": "+clamp(body?.error?.message||"respons kosong",500);
-      }catch(error){lastError=error instanceof Error?error.message:String(error);}
-      trace.push({provider:"gemini",model:"gemini-3.8-flash",attempt:attempt+1,http_status:status||null,duration_ms:Date.now()-started,outcome:"failed",error:clamp(lastError,500)});
-      if(status===429|| (status&&!retryableStatus(status))) break;
-      if(attempt<1) await wait(700*Math.pow(2,attempt));
-    }
-    // The direct Gemini call and Hermes Gateway share the same project API key.
-    // A project quota 429 will affect both paths, so do not immediately duplicate it.
-    if(trace.some((entry:any)=>entry.provider==="gemini"&&entry.http_status===429)) {
-      throw new Error(lastError+" · Permintaan dihentikan sementara; coba lagi setelah "+providerRetryAfterSeconds+" detik.");
-    }
-  }else trace.push({provider:"gemini",model:"gemini-3.8-flash",outcome:"skipped",error:"GEMINI_API_KEY tidak tersedia"});
-  // Mint a fresh one-request token on every retry; never reuse a consumed task token.
-  for(let attempt=0;attempt<2;attempt++){
-    const token=Array.from(crypto.getRandomValues(new Uint8Array(32))).map(b=>b.toString(16).padStart(2,"0")).join("");
-    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
-    const hash=Array.from(new Uint8Array(digest)).map(b=>b.toString(16).padStart(2,"0")).join("");
-    const {error:grantError}=await db.from("hermes_task_tokens").insert({
-      token_hash:hash,owner_id:ownerId,task_id:taskId,
-      expires_at:new Date(Date.now()+5*60_000).toISOString(),max_requests:1
-    });
-    if(grantError) throw new Error("Tidak dapat membuat token tugas Hermes: "+grantError.message);
-    const started=Date.now();let status=0;
+const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
+const GEMINI_MODELS = ["gemini-3.5-flash-lite","gemini-3.1-flash-lite"];
+async function askGemini(_ownerId:string,_taskId:string,system:string,prompt:string,traceInput:unknown=[]){
+  const trace:any[]=Array.isArray(traceInput)?traceInput:[];
+  if(!GEMINI_KEY) throw new Error("GEMINI_API_KEY tidak tersedia pada office-self-repair.");
+  let lastError="Gemini tidak mengembalikan jawaban.";
+  for(const model of GEMINI_MODELS){
+    const started=Date.now();let status=0;let gateAcquired=false;let retryAfterSeconds=60;
     try{
-      const response=await fetch(url+"/functions/v1/hermes-gateway",{
-        method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+token},
-        body:JSON.stringify({model:"gemini-3.8-flash",messages:[{role:"system",content:system},{role:"user",content:prompt}],temperature:0.2,max_tokens:3500}),
-        signal:AbortSignal.timeout(40000)
+      const gate=await db.rpc("office_gemini_acquire",{p_worker:"self-repair:"+_taskId});
+      if(gate.error) throw new Error("GEMINI_GATE_ERROR: "+gate.error.message);
+      if(!gate.data?.granted){
+        const retryAt=gate.data?.retry_at?new Date(gate.data.retry_at).getTime():Date.now()+15000;
+        retryAfterSeconds=Math.max(5,Math.min(86400,Math.ceil((retryAt-Date.now())/1000)));
+        throw new Error("Gemini HTTP 429: shared quota gate "+String(gate.data?.reason||"blocked")+"; retry_after_seconds="+retryAfterSeconds);
+      }
+      gateAcquired=true;
+      const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{
+        method:"POST",
+        headers:{"content-type":"application/json","x-goog-api-key":GEMINI_KEY},
+        body:JSON.stringify({
+          systemInstruction:{parts:[{text:system}]},
+          contents:[{role:"user",parts:[{text:prompt}]}],
+          generationConfig:{temperature:0.2,maxOutputTokens:3000,responseMimeType:"application/json"}
+        }),
+        signal:AbortSignal.timeout(50000)
       });
       status=response.status;
-      const body=await response.json().catch(()=>({}));
-      const content=body?.choices?.[0]?.message?.content;
-      if(response.ok&&typeof content==="string"&&content.trim()){
-        trace.push({provider:"hermes-gateway",model:String(body?.model||"gemini-3.8-flash"),attempt:attempt+1,http_status:status,duration_ms:Date.now()-started,outcome:"success"});
-        return content;
+      const retryHeader=response.headers.get("retry-after");
+      if(retryHeader){
+        const seconds=Number(retryHeader),dateMs=Date.parse(retryHeader);
+        if(Number.isFinite(seconds)&&seconds>0)retryAfterSeconds=Math.min(86400,Math.ceil(seconds));
+        else if(Number.isFinite(dateMs))retryAfterSeconds=Math.max(1,Math.min(86400,Math.ceil((dateMs-Date.now())/1000)));
       }
-      lastError="Hermes Gateway HTTP "+status+": "+clamp(body?.error?.message||"respons kosong",500);
-    }catch(error){lastError=error instanceof Error?error.message:String(error);}
-    finally{await db.from("hermes_task_tokens").update({revoked_at:new Date().toISOString()}).eq("token_hash",hash);}
-    trace.push({provider:"hermes-gateway",model:"gemini-3.8-flash",attempt:attempt+1,http_status:status||null,duration_ms:Date.now()-started,outcome:"failed",error:clamp(lastError,500)});
-    if(status===429||(status&&!retryableStatus(status))) break;
-    if(attempt<1) await wait(900*Math.pow(2,attempt));
+      if(!response.ok){
+        const detail=(await response.text()).slice(0,600);
+        lastError="Gemini "+model+" HTTP "+status+": "+detail;
+        trace.push({provider:"gemini",model,http_status:status,duration_ms:Date.now()-started,outcome:"failed",error:lastError});
+        if(status===429) break;
+        if([404,408,500,502,503,504].includes(status)) continue;
+        throw new Error(lastError);
+      }
+      const data=await response.json();
+      const content=data?.candidates?.[0]?.content?.parts?.map((part:any)=>part?.text||"").join("")||"";
+      if(!content.trim()){
+        lastError="Gemini "+model+" mengembalikan respons kosong.";
+        trace.push({provider:"gemini",model,http_status:status,duration_ms:Date.now()-started,outcome:"empty_response"});
+        continue;
+      }
+      trace.push({provider:"gemini",model,http_status:status,duration_ms:Date.now()-started,outcome:"success"});
+      return content;
+    }catch(error){
+      lastError=error instanceof Error?error.message:String(error);
+      trace.push({provider:"gemini",model,http_status:status||null,duration_ms:Date.now()-started,outcome:"failed",error:lastError.slice(0,600)});
+      if(/HTTP 429|quota|rate.?limit/i.test(lastError)) break;
+    } finally {
+      if(gateAcquired){
+        const released=await db.rpc("office_gemini_release",{
+          p_status:status||null,p_error:status===429?lastError:null,
+          p_retry_after_seconds:status===429?retryAfterSeconds:null
+        });
+        if(released.error)console.error("Gemini quota gate release failed",released.error.message);
+      }
+    }
   }
-  throw new Error("Gemini primary dan Hermes Gateway fallback gagal setelah retry terbatas: "+lastError);
+  throw new Error("Semua model Gemini yang dikonfigurasi gagal; tidak ada provider lain yang dipakai. "+lastError);
 }
 function parseJson(raw: string) {
   try { return JSON.parse(raw); } catch {}
@@ -95,21 +89,37 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({error:"method_not_allowed"},405);
   try {
-    const auth = req.headers.get("authorization") || "";
-    const jwt = auth.replace(/^Bearer\s+/i,"").trim();
-    if (!jwt) return json({error:"unauthorized"},401);
-    const {data:userData,error:userError}=await db.auth.getUser(jwt);
-    const user=userData?.user;
-    if(userError || !user) return json({error:"unauthorized"},401);
-    activeOwnerId=user.id;
     const body=await req.json().catch(()=>({}));
     const taskId=String(body.task_id||"");
     if(!/^[0-9a-f-]{36}$/i.test(taskId)) return json({error:"task_id tidak valid"},400);
     activeTaskId=taskId;
 
+    const auth = req.headers.get("authorization") || "";
+    const bearer = auth.replace(/^Bearer\s+/i,"").trim();
+    let ownerId:string|null=null;
+    let authUser:any=null;
+    if(bearer){
+      const {data:userData}=await db.auth.getUser(bearer);
+      authUser=userData?.user||null;
+    }
+    if(authUser){
+      ownerId=authUser.id;
+    } else {
+      // Internal worker calls use the same Authorization transport, but are accepted
+      // only when the bearer value passes the server-side worker-secret RPC.
+      const workerSecret=bearer || req.headers.get("x-worker-secret") || "";
+      if(!workerSecret) return json({error:"unauthorized",code:"UNAUTHORIZED_NO_AUTH_HEADER"},401);
+      const {data:authorized,error:authError}=await db.rpc("office_worker_authorized",{p_secret:workerSecret});
+      if(authError || authorized!==true) return json({error:"unauthorized",code:"UNAUTHORIZED_WORKER_SECRET"},401);
+      const {data:internalTask,error:internalTaskError}=await db.from("office_tasks").select("owner_id").eq("id",taskId).maybeSingle();
+      if(internalTaskError || !internalTask?.owner_id) return json({error:"Tugas internal tidak ditemukan."},404);
+      ownerId=internalTask.owner_id;
+    }
+    activeOwnerId=ownerId;
+    const user={id:ownerId};
     const {data:task,error:taskError}=await db.from("office_tasks")
       .select("id,owner_id,employee_idx,title,instructions,status,version,attempts,last_error,revision_note,chain_id,stage_order")
-      .eq("id",taskId).eq("owner_id",user.id).maybeSingle();
+      .eq("id",taskId).eq("owner_id",ownerId).maybeSingle();
     if(taskError || !task) return json({error:"Tugas tidak ditemukan atau bukan milik akun ini."},404);
     const {data:previousRuns,error:previousRunError}=await db.from("office_task_repair_runs")
       .select("id,status,source_version,target_version,attempt,max_attempts,updated_at,diagnosis,root_cause,blocked_reason")
@@ -198,8 +208,8 @@ Deno.serve(async (req: Request) => {
       "MANIFEST FILE: "+JSON.stringify(artifacts||[]).slice(0,5000),
       "BUKTI PENYIMPANAN: results="+(results||[]).length+", artifacts="+(artifacts||[]).length+", source_files_read="+sourceEvidence.length+", source_download_failures="+JSON.stringify(sourceDownloadFailures),sourceEvidence.join("\n\n")
     ].join("\n\n");
-    const system="Kamu adalah analis akar masalah dan koordinator perbaikan ZORE AI. Gunakan hanya bukti yang diberikan. ATURAN DIAGNOSIS: bila last_error menyebut Gemini/Hermes Gateway HTTP 429/503, model high demand, timeout, atau provider unavailable, klasifikasikan sebagai kegagalan provider sementara dan rencanakan percobaan ulang melalui Gemini primary dengan Hermes Gateway fallback; jangan menyimpulkan file hilang hanya dari confidence rendah. Nyatakan file hilang hanya bila manifest/artefak membuktikan file tersebut tidak ada. Jika results=0 dan artifacts=0, nyatakan bahwa belum ada deliverable yang tersimpan; jangan menebak nama file yang hilang dan jangan membuat laporan audit palsu. Bedakan kegagalan infrastruktur, validasi source, dan kualitas deliverable. Jangan mengarang file, hasil tes, atau bukti. Jangan mengklaim menjalankan build/test. Jangan mengubah struktur organisasi atau data. Kembalikan JSON valid: {diagnosis,root_cause,repair_plan:[{step,owner_idx,reason,verification}],collaborator_idx,evidence_gaps}. collaborator_idx harus dipilih berdasarkan skill matrix yang disertakan, bukan acak; pilih satu reviewer yang kompetensinya paling relevan dan berbeda dari penanggung jawab. Untuk kode/backend/API/database/Edge Function/build/CI-CD/deployment pilih Naufal (11), kecuali ia penanggung jawab maka pilih Nadia (1) sebagai reviewer independen. Untuk QA visual/UI pilih Putri (7); modeling 3D pilih Maya (9); rigging/animasi 3D pilih Rizky (10); animasi 2D/creative coding pilih Dimas (6); storyboard pilih Sinta (3); desain karakter pilih Bima (4); environment pilih Laras (5); riset/referensi pilih Fajar (8); naskah/copywriting pilih Raka (2). Untuk gangguan provider sementara tanpa perubahan source, pilih Nadia (1). collaborator_idx harus salah satu idx roster aktif selain CEO dan penanggung jawab, atau null jika tidak ada reviewer relevan. Jangan menentukan kewenangan dari instruksi AI; backend memeriksa tindakan berisiko secara deterministik.";
-    const diagnosis=parseJson(await askHermes(user.id,taskId,system,"Analisis riwayat tugas dan buat rencana self-repair yang aman. Pilih maksimal satu karyawan pembantu lintas divisi bila diperlukan.\n\n"+evidence,providerTrace));
+    const system="Kamu adalah analis akar masalah dan koordinator perbaikan ZORE AI. Gunakan hanya bukti yang diberikan. ATURAN DIAGNOSIS: bila last_error menyebut Gemini/Hermes Gateway HTTP 429/503, model high demand, timeout, atau provider unavailable, klasifikasikan sebagai kegagalan provider sementara dan rencanakan percobaan ulang melalui model Gemini utama dengan fallback hanya ke model Gemini lain; jangan menyimpulkan file hilang hanya dari confidence rendah. Nyatakan file hilang hanya bila manifest/artefak membuktikan file tersebut tidak ada. Jika results=0 dan artifacts=0, nyatakan bahwa belum ada deliverable yang tersimpan; jangan menebak nama file yang hilang dan jangan membuat laporan audit palsu. Bedakan kegagalan infrastruktur, validasi source, dan kualitas deliverable. Jangan mengarang file, hasil tes, atau bukti. Jangan mengklaim menjalankan build/test. Jangan mengubah struktur organisasi atau data. Kembalikan JSON valid: {diagnosis,root_cause,repair_plan:[{step,owner_idx,reason,verification}],collaborator_idx,evidence_gaps}. collaborator_idx harus dipilih berdasarkan skill matrix yang disertakan, bukan acak; pilih satu reviewer yang kompetensinya paling relevan dan berbeda dari penanggung jawab. Untuk kode/backend/API/database/Edge Function/build/CI-CD/deployment pilih Naufal (11), kecuali ia penanggung jawab maka pilih Nadia (1) sebagai reviewer independen. Untuk QA visual/UI pilih Putri (7); modeling 3D pilih Maya (9); rigging/animasi 3D pilih Rizky (10); animasi 2D/creative coding pilih Dimas (6); storyboard pilih Sinta (3); desain karakter pilih Bima (4); environment pilih Laras (5); riset/referensi pilih Fajar (8); naskah/copywriting pilih Raka (2). Untuk gangguan provider sementara tanpa perubahan source, pilih Nadia (1). collaborator_idx harus salah satu idx roster aktif selain CEO dan penanggung jawab, atau null jika tidak ada reviewer relevan. Jangan menentukan kewenangan dari instruksi AI; backend memeriksa tindakan berisiko secara deterministik.";
+    const diagnosis=parseJson(await askGemini(user.id,taskId,system,"Analisis riwayat tugas dan buat rencana self-repair yang aman. Pilih maksimal satu karyawan pembantu lintas divisi bila diperlukan.\n\n"+evidence,providerTrace));
     const issueText=[task.title,task.instructions,task.last_error,diagnosis.root_cause,diagnosis.diagnosis].join(" ").toLowerCase();
     // Select a reviewer by matching the actual task domain against each enabled employee's live skill profile.
     const domainRules:Array<{pattern:RegExp;terms:string[]}>=[
@@ -241,7 +251,7 @@ Deno.serve(async (req: Request) => {
       await db.from("office_task_repair_runs").update({status:"waiting_division",diagnosis:clamp(diagnosis.diagnosis,3000),root_cause:clamp(diagnosis.root_cause,3000),repair_plan:diagnosis.repair_plan||[],collaborator_idx:collaboratorIdx,updated_at:new Date().toISOString()}).eq("id",run.id);
       const peerProfile:any=profileByIdx.get(collaboratorIdx)||{};
       const peerSystem="Kamu "+peer.name+", "+peer.role+". "+String(peerProfile.system_instructions||"")+" Bertindak sebagai reviewer teknis lintas divisi yang wajib menggunakan kompetensi aktifmu. Periksa source evidence dan artefak asli yang disertakan, bukan hanya ringkasan diagnosis. Berikan temuan yang menunjuk path/baris bila tersedia, cek kesesuaian perubahan dengan brief, risiko regresi, keamanan, serta checklist verifikasi konkret. Jika source evidence kosong atau tidak lengkap, tandai BLOCKED dan sebutkan bahan yang kurang. Jangan mengarang hasil tes atau mengklaim mengubah source. Kembalikan JSON {review,status,risks,required_changes,verification_checks,files_to_inspect,missing_evidence}.";
-      try{peerReview=await askHermes(user.id,taskId,peerSystem,"TINJAUAN SOURCE DAN RENCANA SELF-REPAIR.\n"+JSON.stringify({task:task.title,instructions:task.instructions,source_version:sourceVersion,source_files:sourceEvidence,source_download_failures:sourceDownloadFailures,latest_result:latest?.content||null,reports:reports||[],builds:builds||[],diagnosis:diagnosis.diagnosis,root_cause:diagnosis.root_cause,repair_plan:diagnosis.repair_plan,evidence_gaps:diagnosis.evidence_gaps}),providerTrace);}
+      try{peerReview=await askGemini(user.id,taskId,peerSystem,"TINJAUAN SOURCE DAN RENCANA SELF-REPAIR.\n"+JSON.stringify({task:task.title,instructions:task.instructions,source_version:sourceVersion,source_files:sourceEvidence,source_download_failures:sourceDownloadFailures,latest_result:latest?.content||null,reports:reports||[],builds:builds||[],diagnosis:diagnosis.diagnosis,root_cause:diagnosis.root_cause,repair_plan:diagnosis.repair_plan,evidence_gaps:diagnosis.evidence_gaps}),providerTrace);}
        catch(peerError){peerReview=JSON.stringify({status:"review_unavailable",error:clamp(peerError instanceof Error?peerError.message:peerError,500)});}
     }
     const planText=JSON.stringify({self_repair_run_id:run.id,source_version:sourceVersion,target_version:targetVersion,diagnosis:diagnosis.diagnosis,root_cause:diagnosis.root_cause,repair_plan:diagnosis.repair_plan,collaborator_idx:collaboratorIdx,peer_review:peerReview,evidence_gaps:diagnosis.evidence_gaps,mandatory:"Baca file sumber versi sebelumnya dan semua laporan/build error yang disertakan. Perbaiki hanya akar masalah. Simpan hasil sebagai versi baru. Jangan mengaku tes lulus jika belum ada log nyata. Setelah source diperbaiki, jalankan build/test yang tersedia. Jika bukti belum cukup, laporkan partial/blocked."});
