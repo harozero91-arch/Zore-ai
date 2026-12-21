@@ -162,6 +162,7 @@ function hqWing(name,x,z,w,d,accent,floorMaterial){
  box(name+" rear low divider",w-1,1.25,.28,x,.64,z-d/2,wingMat);
  // D-02..D-05: the inward-facing wing partition is split around a real 3.2 m passage.
  // Keep the passage aligned to the existing employee travel connector at z = +/-8.
+ const openingId=x<0?(z<0?"D-02-northwest-wing":"D-05-southwest-wing"):(z<0?"D-03-northeast-wing":"D-04-southeast-wing");
  const inwardSide=x<0?1:-1;
  const inwardX=x+inwardSide*w/2;
  const openingCenterZ=z<0?-8:8;
@@ -174,16 +175,16 @@ function hqWing(name,x,z,w,d,accent,floorMaterial){
  box(name+" outer low divider",.28,1.25,d-1,outerSide,.64,z,wingMat);
  box(name+" outer upper glass partition",.09,2.25,d-1,outerSide,2.36,z,glassPartition);
  // Inward wall lower substrate: two returns leave a full-height, 3.2 m clear opening.
- box(name+" inward low divider before opening",.28,1.25,leftLength,inwardX,.64,leftCenter,wingMat);
- box(name+" inward low divider after opening",.28,1.25,rightLength,inwardX,.64,rightCenter,wingMat);
+ box(openingId+" inward low divider before opening",.28,1.25,leftLength,inwardX,.64,leftCenter,wingMat);
+ box(openingId+" inward low divider after opening",.28,1.25,rightLength,inwardX,.64,rightCenter,wingMat);
  // Upper glazing is also split; no glass or mullion may occupy the scheduled aperture.
- box(name+" inward upper glass before opening",.09,2.25,leftLength,inwardX,2.36,leftCenter,glassPartition);
- box(name+" inward upper glass after opening",.09,2.25,rightLength,inwardX,2.36,rightCenter,glassPartition);
+ box(openingId+" inward upper glass before opening",.09,2.25,leftLength,inwardX,2.36,leftCenter,glassPartition);
+ box(openingId+" inward upper glass after opening",.09,2.25,rightLength,inwardX,2.36,rightCenter,glassPartition);
  for(const jambZ of [openingStart,openingEnd]){
-  box(name+" passage vertical reveal",.16,3.08,.18,inwardX,1.54,jambZ,blackFrame);
+  box(openingId+" passage vertical reveal",.16,3.08,.18,inwardX,1.54,jambZ,blackFrame);
  }
- box(name+" passage upper reveal",.16,.16,3.36,inwardX,3.0,openingCenterZ,gold);
- box(name+" passage threshold",.32,.08,3.2,inwardX,.02,openingCenterZ,hqLight);
+ box(openingId+" passage upper reveal",.16,.16,3.36,inwardX,3.0,openingCenterZ,gold);
+ box(openingId+" passage threshold",.32,.08,3.2,inwardX,.02,openingCenterZ,hqLight);
  // Rear partition remains continuous; the front divider retains its existing central circulation gap.
  box(name+" rear upper glass partition",w-1,2.25,.09,x,2.36,z-d/2,glassPartition);
  for(let gx=x-w/2;gx<=x+w/2;gx+=4)box(name+" rear glass mullion",.055,2.3,.12,gx,2.36,z-d/2);
