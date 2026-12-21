@@ -110,6 +110,32 @@ def add_camera_and_lights(scene, collection):
     collection.objects.link(key)
 
 
+def render_review_views(scene, camera, out_dir):
+    views = [
+        ("corner-northwest", (-48, 42, -48), (0, 1, 0)),
+        ("corner-northeast", (48, 42, -48), (0, 1, 0)),
+        ("corner-southeast", (48, 42, 48), (0, 1, 0)),
+        ("corner-southwest", (-48, 42, 48), (0, 1, 0)),
+        ("center-up", (0, 72, 0), (0, 0, 0)),
+        ("ceiling-oblique-west", (-30, 48, 24), (0, 0, 0)),
+        ("ceiling-oblique-east", (30, 48, -24), (0, 0, 0)),
+    ]
+    original_path = scene.render.filepath
+    original_resolution = (scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage)
+    scene.render.resolution_x = 1200
+    scene.render.resolution_y = 800
+    scene.render.resolution_percentage = 100
+    for name, position, target in views:
+        camera.location = position
+        direction = Vector(target) - camera.location
+        camera.rotation_euler = direction.to_track_quat("-Z", "Y").to_euler()
+        scene.camera = camera
+        scene.render.filepath = os.path.join(out_dir, name + ".png")
+        bpy.ops.render.render(write_still=True)
+    scene.render.filepath = original_path
+    scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage = original_resolution
+
+
 def main():
     args = arguments()
     out_dir = os.path.abspath(args.out)
@@ -118,7 +144,8 @@ def main():
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
     scene.unit_settings.scale_length = 1.0
-    scene.render.engine = "BLENDER_EEVEE"
+    available_engines = {item.identifier for item in scene.render.bl_rna.properties["engine"].enum_items}
+    scene.render.engine = next((name for name in ("BLENDER_EEVEE_NEXT", "BLENDER_EEVEE", "BLENDER_WORKBENCH") if name in available_engines), "BLENDER_WORKBENCH")
     scene.render.resolution_x = 1600
     scene.render.resolution_y = 1000
     scene.render.resolution_percentage = 100
@@ -164,6 +191,7 @@ def main():
         cube(opening_id + "_Header", (0.16, 0.16, 3.36), (x, 3.08, center_z), brass, shell)
 
     add_camera_and_lights(scene, review)
+    camera = next(obj for obj in review.objects if obj.type == "CAMERA")
     bpy.context.view_layer.update()
 
     structural = [obj for obj in shell.objects if obj.type == "MESH" and "wall" in obj.name.lower()]
@@ -189,6 +217,8 @@ def main():
     }
     with open(os.path.join(out_dir, "geometry-audit.json"), "w", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2)
+
+    render_review_views(scene, camera, out_dir)
 
     blend_path = os.path.join(out_dir, "zore-premium-campus-structural.blend")
     bpy.ops.wm.save_as_mainfile(filepath=blend_path)
