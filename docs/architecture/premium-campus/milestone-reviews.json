@@ -2,24 +2,28 @@
   "schema": "game-room.milestone-reviews.v1",
   "roomId": "zore-premium-campus-hq",
   "function": {
-    "status": "pending",
-    "approvedBy": "",
-    "approvedAt": "",
+    "status": "approved",
+    "approvedBy": "user (explicit approval in ChatGPT conversation)",
+    "approvedAt": "2026-12-21",
     "evidence": [
       "floor-plan.svg",
       "opening-schedule.json",
       "current-state-audit.md"
     ],
     "strangestElement": "The south facade is currently a continuous wall with no real primary entrance aperture.",
-    "notes": "Concept selected by user: one large integrated building. Exact floorplan and opening contact sheet still require explicit approval."
+    "notes": "The user explicitly approved the technical floor plan and all five opening designs. Human approval is recorded; automated Function validation remains to be run before the gate is reported as passed."
   },
   "form": {
     "status": "pending",
     "approvedBy": "",
     "approvedAt": "",
-    "evidence": [],
+    "evidence": [
+      "form-implementation-notes.md",
+      "../../../src/babylon-preview.js",
+      "../../../tests/premium-campus-openings.test.js"
+    ],
     "strangestElement": "",
-    "notes": ""
+    "notes": "Five approved openings are implemented in Babylon.js. GitHub Actions #903 passed Node tests, the existing Deno test, and the Vite production build. Vercel preview returned HTTP 200 and the built bundle contains D-01 through D-05. Live WebGL/Android traversal, collision, camera, mesh/manifold evidence, and official validate_room.py --gate form remain pending."
   },
   "runtime": {
     "status": "pending",
