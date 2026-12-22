@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - feat/zore-campus-build3d-rooms
+      - feat/zore-premium-campus-form
     paths:
       - "scripts/blender_build_zore_premium_campus.py"
       - ".github/workflows/zore-campus-blender-audit.yml"
