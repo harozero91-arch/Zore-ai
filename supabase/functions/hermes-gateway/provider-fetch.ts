@@ -30,7 +30,7 @@ export function parseRetryAfterSeconds(value: string | null, nowMs = Date.now())
 /** Parse RetryInfo.retryDelay values such as "12s" or "1.5s". */
 export function parseGoogleRetryDelaySeconds(value: unknown): number | null {
   if (typeof value !== "string") return null;
-  const match = value.trim().match(/^(\\d+(?:\\.\\d+)?)s$/i);
+  const match = value.trim().match(/^(\d+(?:\.\d+)?)s$/i);
   if (!match) return null;
   const seconds = Number(match[1]);
   return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : null;
