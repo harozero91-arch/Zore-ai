@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { fetchUpstream } from "./provider-fetch.ts";
+import { fetchUpstream, parseGoogleRetryDelaySeconds, parseRetryAfterSeconds } from "./provider-fetch.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -58,7 +58,11 @@ Deno.serve(async (req) => {
   if (requestPath.endsWith("/result")) {
     let callback: any;
     try { callback = await req.json(); } catch { return json({ error: { message: "Invalid callback JSON" } }, 400); }
-    const output = String(callback?.output ?? "").slice(0, 25000);
+    let output = String(callback?.output ?? "").slice(0, 25000);
+    // Keep quota diagnostics concise in employee-facing reports; never expose raw provider payloads.
+    if (/HTTP\\s*429|quota exceeded|resource_exhausted|rate.?limit/i.test(output)) {
+      output = "Gemini API sedang mencapai batas kuota (HTTP 429). ZORE menghentikan permintaan tambahan dan menunggu jendela kuota berikutnya. Tidak ada penyedia AI alternatif yang digunakan.";
+    }
     const runStatus = callback?.status === "success" ? "success" : "failed";
     if (!output.trim()) return json({ error: { message: "Hermes output is empty" } }, 400);
     const { data: task } = await db.from("office_tasks").select("employee_idx,title")
@@ -100,6 +104,7 @@ Deno.serve(async (req) => {
     temperature: Math.max(0, Math.min(2, Number(payload.temperature ?? 0.35))),
     maxOutputTokens: Math.max(256, Math.min(8000, Number(payload.max_tokens ?? 4000)))
   };
+  const useGoogleSearch = payload.google_search === true;
   let data: any = null;
   let modelUsed = model;
   let lastUpstreamError = "";
@@ -109,12 +114,26 @@ Deno.serve(async (req) => {
   // Deduplicate so a selected fallback is never called twice in the same pass.
   const models = [...new Set(["gemini-3.8-flash", model, "gemini-3.5-flash-lite"])];
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  // Share one database quota/concurrency gate with office-self-repair.
+  const gate = await db.rpc("office_gemini_acquire", { p_worker: "hermes-gateway:" + grant.task_id });
+  if (gate.error) {
+    console.error("[hermes] gemini_quota_gate_error", gate.error.message);
+    return json({ error: { message: "Gemini quota manager tidak dapat diperiksa; permintaan ditahan agar tidak membanjiri API.", type: "quota_gate_unavailable" } }, 503, { "retry-after": "5" });
+  }
+  if (!gate.data?.granted) {
+    const retryAt = gate.data?.retry_at ? new Date(gate.data.retry_at).getTime() : Date.now() + 15000;
+    const retrySeconds = Math.max(5, Math.min(86400, Math.ceil((retryAt - Date.now()) / 1000)));
+    return json({ error: { message: "Antrean Gemini sedang dibatasi (" + String(gate.data?.reason || "busy") + "). Coba lagi setelah jeda yang disarankan.", type: "rate_limit", retry_after_seconds: retrySeconds } }, 429, { "retry-after": String(retrySeconds) });
+  }
+
+  try {
   for (const candidate of models) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const response = await fetchUpstream(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": geminiKey },
-        body: JSON.stringify({ systemInstruction: system ? { parts: [{ text: system }] } : undefined, contents, generationConfig }),
+        body: JSON.stringify({ systemInstruction: system ? { parts: [{ text: system }] } : undefined, contents, generationConfig, ...(useGoogleSearch ? { tools: [{ googleSearch: {} }] } : {}) }),
       }, 25000, (error) => {
         console.error("[hermes] gemini_fetch_failed", { model: candidate, attempt: attempt + 1, name: error?.name ?? "Error", message: String(error?.message ?? error).slice(0, 300) });
         lastUpstreamError = `Gemini ${candidate} network/timeout error: ${String(error?.message ?? error).slice(0, 300)}`;
@@ -137,28 +156,45 @@ Deno.serve(async (req) => {
       if (response.status === 429) {
         // A project quota limit usually affects every model using the same API key.
         // Do not fan out into more Gemini calls; respect Google's suggested retry delay.
-        const headerSeconds = Number(response.headers.get("retry-after") || 0);
+        const headerSeconds = parseRetryAfterSeconds(response.headers.get("retry-after"));
         const detail = (upstreamBody?.error?.details || []).find((item: any) => item?.retryDelay || item?.retry_delay);
-        const retryText = String(detail?.retryDelay || detail?.retry_delay || "");
-        const parsedSeconds = retryText.match(/([0-9]+(?:\\.[0-9]+)?)s/i);
-        quotaRetryAfterSeconds = Math.max(5, Math.min(120, headerSeconds || (parsedSeconds ? Number(parsedSeconds[1]) : 30)));
+        const parsedSeconds = parseGoogleRetryDelaySeconds(detail?.retryDelay || detail?.retry_delay);
+        quotaRetryAfterSeconds = Math.max(5, Math.min(86400, headerSeconds ?? parsedSeconds ?? 30));
         break;
       }
       if (![404, 408, 500, 502, 503, 504].includes(response.status)) {
         return json({ error: { message: lastUpstreamError, type: "upstream_error" } }, response.status >= 500 ? 502 : response.status);
       }
-      const retryAfter = Math.min(3000, Math.max(0, Number(response.headers.get("retry-after") || 0) * 1000));
+      const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get("retry-after")) ?? 0;
+      const retryAfter = Math.min(3000, Math.max(0, retryAfterSeconds * 1000));
       if (attempt === 0) await wait(Math.max(900, retryAfter));
     }
     if (data || lastUpstreamStatus === 429) break;
+  }
+  } finally {
+    const release = await db.rpc("office_gemini_release", {
+      p_status: lastUpstreamStatus || null,
+      p_error: lastUpstreamStatus === 429 ? lastUpstreamError : null,
+      p_retry_after_seconds: lastUpstreamStatus === 429 ? quotaRetryAfterSeconds : null,
+    });
+    if (release.error) console.error("[hermes] gemini_quota_gate_release_error", release.error.message);
   }
   if (!data) {
     const rateLimited = lastUpstreamStatus === 429;
     const unavailable = lastUpstreamStatus === 503;
     const status = rateLimited ? 429 : unavailable ? 503 : 502;
-    return json({ error: { message: rateLimited ? "Kuota Gemini sedang membatasi permintaan. ZORE menghentikan percobaan model tambahan agar tidak memperparah limit; coba lagi setelah jeda yang disarankan. " + lastUpstreamError : "All configured Gemini fallback models failed after bounded retries: " + lastUpstreamError, type: rateLimited ? "rate_limit" : unavailable ? "model_unavailable" : "upstream_error" } }, status, status === 502 ? {} : { "retry-after": rateLimited ? String(quotaRetryAfterSeconds) : "15" });
+    return json({ error: { message: rateLimited ? "Kuota Gemini sedang membatasi permintaan (HTTP 429). ZORE menghentikan percobaan model tambahan dan akan menunggu jeda kuota sebelum mencoba lagi." : "All configured Gemini fallback models failed after bounded retries: " + lastUpstreamError, type: rateLimited ? "rate_limit" : unavailable ? "model_unavailable" : "upstream_error" } }, status, status === 502 ? {} : { "retry-after": rateLimited ? String(quotaRetryAfterSeconds) : "15" });
   }
-  const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("");
+  let text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("");
+  if (useGoogleSearch) {
+    const grounding = data?.candidates?.[0]?.groundingMetadata ?? data?.candidates?.[0]?.grounding_metadata ?? {};
+    const queries = Array.isArray(grounding.webSearchQueries) ? grounding.webSearchQueries : [];
+    const chunks = Array.isArray(grounding.groundingChunks) ? grounding.groundingChunks : [];
+    const sources = [...new Map(chunks.map((chunk: any) => chunk?.web).filter((web: any) => web && typeof web.uri === "string").map((web: any) => [web.uri, { title: String(web.title || web.uri), uri: web.uri }])).values()];
+    if (sources.length || queries.length) {
+      text += "\\n\\n## CATATAN RISET GOOGLE SEARCH\\n" + (queries.length ? "Kueri: " + queries.join(" | ") + "\\n" : "") + (sources.length ? "Sumber Google: " + sources.map((s: any) => "[" + s.title + "](" + s.uri + ")").join("; ") : "Google tidak mengembalikan URL sumber.");
+    }
+  }
   if (!text) return json({ error: { message: "Gemini returned no text", type: "empty_response" } }, 502);
   const id = "chatcmpl-zore-" + crypto.randomUUID();
   const created = Math.floor(Date.now() / 1000);
