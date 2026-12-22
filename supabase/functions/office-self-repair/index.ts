@@ -277,17 +277,36 @@ Deno.serve(async (req: Request) => {
     const dailyQuotaExhausted=/per day limit exceeded|free_tier_requests|daily.{0,20}quota/i.test(reason);
     const retryMatch=reason.match(/retry_after_seconds=(\d+)/i)||reason.match(/coba lagi setelah\s+(\d+)\s+detik/i);
     const retryAfterSeconds=dailyQuotaExhausted?null:Math.max(5,Math.min(86400,Number(retryMatch?.[1]||60)));
-    if(activeRunId) await db.from("office_task_repair_runs").update({status:rateLimited?"blocked":"failed",blocked_reason:reason,test_report:{provider_trace:providerTrace,paused_for_provider:rateLimited,retry_after_seconds:retryAfterSeconds},updated_at:new Date().toISOString()}).eq("id",activeRunId);
+    if(activeRunId) {
+      const queueStage=rateLimited?"waiting_for_quota":"diagnosis_failed";
+      await db.from("office_task_repair_runs").update({
+        status:rateLimited?"blocked":"failed",
+        blocked_reason:reason,
+        test_report:{provider_trace:providerTrace,paused_for_provider:rateLimited,retry_after_seconds:retryAfterSeconds,queue_stage:queueStage,automatic_retry:false,operator_message:rateLimited?"Permintaan Self-Repair tersimpan. Diagnosis menunggu kuota Gemini; jalankan ulang setelah kuota tersedia.":"Diagnosis Self-Repair gagal."},
+        updated_at:new Date().toISOString()
+      }).eq("id",activeRunId);
+      if(rateLimited && activeOwnerId && activeTaskId) {
+        await db.from("office_activity").insert({
+          owner_id:activeOwnerId,task_id:activeTaskId,kind:"self_repair_waiting_for_quota",
+          message:"Permintaan Self-Repair tersimpan dan menunggu kuota Gemini. Tidak ada provider alternatif atau retry tanpa batas."
+        });
+      }
+    }
     // Keep the task's visible error synchronized with the latest blocker rather than
     // leaving an obsolete MIME message after the worker has accepted the JS MIME alias.
     if(activeOwnerId&&activeTaskId) await db.from("office_tasks").update({last_error:clamp(reason,1200),updated_at:new Date().toISOString()})
       .eq("owner_id",activeOwnerId).eq("id",activeTaskId);
-    return json({
-      error:dailyQuotaExhausted?"Kuota harian Gemini Free Tier telah habis. Tidak ada retry otomatis; tunggu reset kuota atau periksa batas di Google AI Studio. "+reason:reason,
-      run_id:activeRunId,
-      retryable:rateLimited&&!dailyQuotaExhausted,
+    return rateLimited ? json({
+      ok:true,queued:true,run_id:activeRunId,status:"waiting_for_quota",
+      queue_stage:"waiting_for_quota",automatic_retry:false,
       quota_exhausted:dailyQuotaExhausted,
-      retry_after_seconds:rateLimited&&!dailyQuotaExhausted?retryAfterSeconds:undefined
-    },rateLimited?429:500,rateLimited&&!dailyQuotaExhausted?{"retry-after":String(retryAfterSeconds)}:{});
+      retry_after_seconds:dailyQuotaExhausted?undefined:retryAfterSeconds,
+      message:dailyQuotaExhausted
+        ?"Permintaan Self-Repair tersimpan. Diagnosis menunggu reset kuota harian Gemini; setelah kuota tersedia, tekan Self-Repair lagi untuk melanjutkan."
+        :"Permintaan Self-Repair tersimpan. Diagnosis menunggu jendela kuota Gemini; setelah waktu tunggu, tekan Self-Repair lagi untuk melanjutkan.",
+      detail:reason
+    },202,dailyQuotaExhausted?{}:{"retry-after":String(retryAfterSeconds)}) : json({
+      error:reason,run_id:activeRunId,retryable:false
+    },500);
   }
 });
