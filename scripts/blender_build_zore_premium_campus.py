@@ -85,7 +85,8 @@ def mesh_audit(obj):
         "passed": non_manifold == 0 and loose == 0,
     }
 
-\n
+
+
 def build_wing_interiors(shell, concrete, oak, glass_frame, brass):
     """Build four enclosed, connected work wings around the central hub."""
     wing_specs = [
@@ -283,7 +284,9 @@ def main():
             cube(opening_id + "_Jamb", (0.16, 3.0, 0.16), (x, 1.5, z), glass_frame, shell)
         cube(opening_id + "_Header", (0.16, 0.16, 3.36), (x, 3.08, center_z), brass, shell)
 
-    build_wing_interiors(shell, concrete, oak, glass_frame, brass)\n\n    add_camera_and_lights(scene, review)
+    build_wing_interiors(shell, concrete, oak, glass_frame, brass)
+
+    add_camera_and_lights(scene, review)
     camera = next(obj for obj in review.objects if obj.type == "CAMERA")
     bpy.context.view_layer.update()
 
@@ -301,7 +304,8 @@ def main():
             {"id": "D-05-southwest-wing", "width": 3.2, "height": 3.0, "wall": "x=-11"},
         ],
         "meshAudit": audits,
-        "allStructuralWallsManifold": all(item["passed"] for item in audits),\n        "wingInteriors": {"count": 4, "workstations": 12, "collaborationTables": 4, "ceilings": 4},
+        "allStructuralWallsManifold": all(item["passed"] for item in audits),
+        "wingInteriors": {"count": 4, "workstations": 12, "collaborationTables": 4, "ceilings": 4},
         "limitations": [
             "This deliverable includes the four wing interiors and basic workstations, but is not yet a fully dressed final campus.",
             "It is not yet integrated into Babylon.js and does not prove employee navigation or Android runtime behavior.",
