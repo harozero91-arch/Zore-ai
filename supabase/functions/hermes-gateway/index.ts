@@ -58,7 +58,11 @@ Deno.serve(async (req) => {
   if (requestPath.endsWith("/result")) {
     let callback: any;
     try { callback = await req.json(); } catch { return json({ error: { message: "Invalid callback JSON" } }, 400); }
-    const output = String(callback?.output ?? "").slice(0, 25000);
+    let output = String(callback?.output ?? "").slice(0, 25000);
+    // Keep quota diagnostics concise in employee-facing reports; never expose raw provider payloads.
+    if (/HTTP\\s*429|quota exceeded|resource_exhausted|rate.?limit/i.test(output)) {
+      output = "Gemini API sedang mencapai batas kuota (HTTP 429). ZORE menghentikan permintaan tambahan dan menunggu jendela kuota berikutnya. Tidak ada penyedia AI alternatif yang digunakan.";
+    }
     const runStatus = callback?.status === "success" ? "success" : "failed";
     if (!output.trim()) return json({ error: { message: "Hermes output is empty" } }, 400);
     const { data: task } = await db.from("office_tasks").select("employee_idx,title")
@@ -110,8 +114,7 @@ Deno.serve(async (req) => {
   const models = [...new Set(["gemini-3.8-flash", model, "gemini-3.5-flash-lite"])];
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-  // One shared database gate serializes every Hermes Gateway request with Self-Repair.
-  // A denied lease must never call Gemini or consume an upstream request.
+  // Share one database quota/concurrency gate with office-self-repair.
   const gate = await db.rpc("office_gemini_acquire", { p_worker: "hermes-gateway:" + grant.task_id });
   if (gate.error) {
     console.error("[hermes] gemini_quota_gate_error", gate.error.message);
@@ -179,7 +182,7 @@ Deno.serve(async (req) => {
     const rateLimited = lastUpstreamStatus === 429;
     const unavailable = lastUpstreamStatus === 503;
     const status = rateLimited ? 429 : unavailable ? 503 : 502;
-    return json({ error: { message: rateLimited ? "Kuota Gemini sedang membatasi permintaan. ZORE menghentikan percobaan model tambahan agar tidak memperparah limit; coba lagi setelah jeda yang disarankan. " + lastUpstreamError : "All configured Gemini fallback models failed after bounded retries: " + lastUpstreamError, type: rateLimited ? "rate_limit" : unavailable ? "model_unavailable" : "upstream_error" } }, status, status === 502 ? {} : { "retry-after": rateLimited ? String(quotaRetryAfterSeconds) : "15" });
+    return json({ error: { message: rateLimited ? "Kuota Gemini sedang membatasi permintaan (HTTP 429). ZORE menghentikan percobaan model tambahan dan akan menunggu jeda kuota sebelum mencoba lagi." : "All configured Gemini fallback models failed after bounded retries: " + lastUpstreamError, type: rateLimited ? "rate_limit" : unavailable ? "model_unavailable" : "upstream_error" } }, status, status === 502 ? {} : { "retry-after": rateLimited ? String(quotaRetryAfterSeconds) : "15" });
   }
   const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("");
   if (!text) return json({ error: { message: "Gemini returned no text", type: "empty_response" } }, 502);
