@@ -85,6 +85,77 @@ def mesh_audit(obj):
         "passed": non_manifold == 0 and loose == 0,
     }
 
+\n
+def build_wing_interiors(shell, concrete, oak, glass_frame, brass):
+    """Build four enclosed, connected work wings around the central hub."""
+    wing_specs = [
+        ("Studio_2D", -23, -15, -1, -1),
+        ("Studio_3D", 23, -15, 1, -1),
+        ("Engineering", 23, 15, 1, 1),
+        ("Research_QA", -23, 15, -1, 1),
+    ]
+    # Low internal partitions define each wing while preserving its central-hub door.
+    for wing_name, cx, cz, sx, sz in wing_specs:
+        boundary_z = -5 if sz < 0 else 5
+        partition = cube(wing_name + "_Hub_Partition", (26.0, 3.5, 0.28),
+                         (cx, 1.75, boundary_z), concrete, shell)
+        boolean_opening(partition, wing_name + "_Hub_Door",
+                        (3.2, 3.0, 0.8), (cx, 1.5, boundary_z),
+                        bpy.data.collections.get("ZORE_Campus_Boolean_Cutters"))
+        # A translucent upper band makes the partition legible without closing sightlines.
+        cube(wing_name + "_Glazed_Transom", (26.0, 1.0, 0.12),
+             (cx, 4.0, boundary_z), glass_frame, shell)
+        cube(wing_name + "_Ceiling_Panel", (23.0, 0.24, 18.0),
+             (cx, 8.55, cz), concrete, shell)
+        # Warm perimeter lighting and a restrained central ceiling fixture.
+        bpy.ops.object.light_add(type="AREA", location=(cx, 7.95, cz))
+        light = bpy.context.object
+        light.name = wing_name + "_Ceiling_Light"
+        light.data.energy = 1800
+        light.data.shape = "RECTANGLE"
+        light.data.size = 8
+        light.data.size_y = 5
+        light.rotation_euler = (0, 0, 0)
+        for col in list(light.users_collection):
+            col.objects.unlink(light)
+        bpy.data.collections["ZORE_Campus_Review_Setup"].objects.link(light)
+
+        # Three functional workstations per wing, with a chair and monitor at each desk.
+        for index, offset in enumerate((-6.0, 0.0, 6.0), start=1):
+            desk_x = cx + offset
+            desk_z = cz + (4.0 if sz < 0 else -4.0)
+            cube(f"{wing_name}_Desk_{index}_Top", (2.0, 0.14, 0.9),
+                 (desk_x, 1.05, desk_z), oak, shell)
+            for leg_x in (-0.82, 0.82):
+                for leg_z in (-0.32, 0.32):
+                    cube(f"{wing_name}_Desk_{index}_Leg",
+                         (0.10, 0.95, 0.10),
+                         (desk_x + leg_x, 0.52, desk_z + leg_z),
+                         glass_frame, shell)
+            cube(f"{wing_name}_Desk_{index}_Monitor", (0.95, 0.58, 0.10),
+                 (desk_x, 1.55, desk_z - (0.30 if sz < 0 else -0.30)),
+                 glass_frame, shell)
+            cube(f"{wing_name}_Desk_{index}_Screen", (0.82, 0.44, 0.025),
+                 (desk_x, 1.56, desk_z - (0.245 if sz < 0 else -0.245)),
+                 brass, shell)
+            chair_z = desk_z + (1.25 if sz < 0 else -1.25)
+            cube(f"{wing_name}_Chair_{index}_Seat", (0.58, 0.16, 0.58),
+                 (desk_x, 0.78, chair_z), glass_frame, shell)
+            cube(f"{wing_name}_Chair_{index}_Back", (0.58, 0.72, 0.14),
+                 (desk_x, 1.16, chair_z + (0.22 if sz < 0 else -0.22)),
+                 glass_frame, shell)
+            cube(f"{wing_name}_Chair_{index}_Pedestal", (0.12, 0.62, 0.12),
+                 (desk_x, 0.40, chair_z), brass, shell)
+
+        # A shared discussion table and four seats near the outer side of each wing.
+        meeting_z = cz + (-7.0 if sz < 0 else 7.0)
+        cube(wing_name + "_Collaboration_Table", (3.2, 0.14, 1.4),
+             (cx, 0.92, meeting_z), oak, shell)
+        for seat_offset in (-1.0, 1.0):
+            cube(wing_name + "_Collaboration_Seat", (0.62, 0.16, 0.62),
+                 (cx + seat_offset, 0.48, meeting_z + (1.25 if sz < 0 else -1.25)),
+                 glass_frame, shell)
+
 
 def add_camera_and_lights(scene, collection):
     bpy.ops.object.camera_add(location=(94, 78, 92))
@@ -212,7 +283,7 @@ def main():
             cube(opening_id + "_Jamb", (0.16, 3.0, 0.16), (x, 1.5, z), glass_frame, shell)
         cube(opening_id + "_Header", (0.16, 0.16, 3.36), (x, 3.08, center_z), brass, shell)
 
-    add_camera_and_lights(scene, review)
+    build_wing_interiors(shell, concrete, oak, glass_frame, brass)\n\n    add_camera_and_lights(scene, review)
     camera = next(obj for obj in review.objects if obj.type == "CAMERA")
     bpy.context.view_layer.update()
 
@@ -230,9 +301,9 @@ def main():
             {"id": "D-05-southwest-wing", "width": 3.2, "height": 3.0, "wall": "x=-11"},
         ],
         "meshAudit": audits,
-        "allStructuralWallsManifold": all(item["passed"] for item in audits),
+        "allStructuralWallsManifold": all(item["passed"] for item in audits),\n        "wingInteriors": {"count": 4, "workstations": 12, "collaborationTables": 4, "ceilings": 4},
         "limitations": [
-            "This deliverable is a structural shell audit asset, not a complete furnished campus.",
+            "This deliverable includes the four wing interiors and basic workstations, but is not yet a fully dressed final campus.",
             "It is not yet integrated into Babylon.js and does not prove employee navigation or Android runtime behavior.",
             "Human Form approval remains required after visual and runtime review."
         ]
