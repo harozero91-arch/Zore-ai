@@ -737,6 +737,14 @@ const campusLaneYellow=mat("campus road marking amber","#e2b64f",.52,.02);
 const campusSidewalkMat=mat("campus sidewalk warm concrete","#b9b6ae",.88,.01);
 const campusCurbMat=mat("campus curb pale granite","#d5d0c5",.78,.01);
 const campusGrassMat=mat("campus lawn varied green","#547b55",.98,0);
+ // Continuous landscape surrounds the existing HQ footprint without covering its foundation.
+ // Four terrain strips preserve the HQ's existing floor datum while grounding the campus expansion.
+ const campusTerrainMat=mat("continuous campus landscape turf","#587b58",.98,0);
+ const campusTerrainRoot=campusZoneRoots["B-arrival"];
+ campusBox("campus terrain north",320,.12,100,30,-.12,-80,campusTerrainMat,campusTerrainRoot);
+ campusBox("campus terrain south",320,.12,180,30,-.12,120,campusTerrainMat,campusTerrainRoot);
+ campusBox("campus terrain west",80,.12,60,-79,-.12,0,campusTerrainMat,campusTerrainRoot);
+ campusBox("campus terrain east",150,.12,60,115,-.12,0,campusTerrainMat,campusTerrainRoot);
 const campusSoilMat=mat("campus planting soil","#4a3b2d",1,0);
 const campusHouseWall=[mat("residence warm sand render","#d5c2a5",.88),mat("residence muted sage render","#9aa58d",.9),mat("residence light concrete render","#b9b7ae",.9),mat("residence warm ivory render","#e2d7c4",.88),mat("residence slate render","#78858a",.86),mat("residence pale terracotta render","#c6a18b",.9)];
 const campusRoofMat=[mat("residence charcoal standing seam roof","#353d42",.5,.24),mat("residence graphite roof tile","#4a4d4b",.76,.06),mat("residence warm clay roof tile","#985f48",.8,.02)];
