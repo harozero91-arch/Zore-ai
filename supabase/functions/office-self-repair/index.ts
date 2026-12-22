@@ -275,7 +275,7 @@ Deno.serve(async (req: Request) => {
     const reason=clamp(e instanceof Error?e.message:e,1200);
     const rateLimited=/HTTP 429|quota|rate.?limit|coba lagi setelah/i.test(reason);
     const dailyQuotaExhausted=/per day limit exceeded|free_tier_requests|daily.{0,20}quota/i.test(reason);
-    const retryMatch=reason.match(/retry_after_seconds=(\\d+)/i)||reason.match(/coba lagi setelah\\s+(\\d+)\\s+detik/i);
+    const retryMatch=reason.match(/retry_after_seconds=(\d+)/i)||reason.match(/coba lagi setelah\s+(\d+)\s+detik/i);
     const retryAfterSeconds=dailyQuotaExhausted?null:Math.max(5,Math.min(86400,Number(retryMatch?.[1]||60)));
     if(activeRunId) await db.from("office_task_repair_runs").update({status:rateLimited?"blocked":"failed",blocked_reason:reason,test_report:{provider_trace:providerTrace,paused_for_provider:rateLimited,retry_after_seconds:retryAfterSeconds},updated_at:new Date().toISOString()}).eq("id",activeRunId);
     // Keep the task's visible error synchronized with the latest blocker rather than
