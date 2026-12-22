@@ -1,5 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { fetchUpstream } from "./provider-fetch.ts";
+import { fetchUpstream, parseGoogleRetryDelaySeconds, parseRetryAfterSeconds } from "./provider-fetch.ts";
 
 const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
 const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -109,6 +109,21 @@ Deno.serve(async (req) => {
   // Deduplicate so a selected fallback is never called twice in the same pass.
   const models = [...new Set(["gemini-3.8-flash", model, "gemini-3.5-flash-lite"])];
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  // One shared database gate serializes every Hermes Gateway request with Self-Repair.
+  // A denied lease must never call Gemini or consume an upstream request.
+  const gate = await db.rpc("office_gemini_acquire", { p_worker: "hermes-gateway:" + grant.task_id });
+  if (gate.error) {
+    console.error("[hermes] gemini_quota_gate_error", gate.error.message);
+    return json({ error: { message: "Gemini quota manager tidak dapat diperiksa; permintaan ditahan agar tidak membanjiri API.", type: "quota_gate_unavailable" } }, 503, { "retry-after": "5" });
+  }
+  if (!gate.data?.granted) {
+    const retryAt = gate.data?.retry_at ? new Date(gate.data.retry_at).getTime() : Date.now() + 15000;
+    const retrySeconds = Math.max(5, Math.min(86400, Math.ceil((retryAt - Date.now()) / 1000)));
+    return json({ error: { message: "Antrean Gemini sedang dibatasi (" + String(gate.data?.reason || "busy") + "). Coba lagi setelah jeda yang disarankan.", type: "rate_limit", retry_after_seconds: retrySeconds } }, 429, { "retry-after": String(retrySeconds) });
+  }
+
+  try {
   for (const candidate of models) {
     for (let attempt = 0; attempt < 2; attempt++) {
       const response = await fetchUpstream(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`, {
@@ -137,11 +152,10 @@ Deno.serve(async (req) => {
       if (response.status === 429) {
         // A project quota limit usually affects every model using the same API key.
         // Do not fan out into more Gemini calls; respect Google's suggested retry delay.
-        const headerSeconds = Number(response.headers.get("retry-after") || 0);
+        const headerSeconds = parseRetryAfterSeconds(response.headers.get("retry-after"));
         const detail = (upstreamBody?.error?.details || []).find((item: any) => item?.retryDelay || item?.retry_delay);
-        const retryText = String(detail?.retryDelay || detail?.retry_delay || "");
-        const parsedSeconds = retryText.match(/([0-9]+(?:\\.[0-9]+)?)s/i);
-        quotaRetryAfterSeconds = Math.max(5, Math.min(120, headerSeconds || (parsedSeconds ? Number(parsedSeconds[1]) : 30)));
+        const parsedSeconds = parseGoogleRetryDelaySeconds(detail?.retryDelay || detail?.retry_delay);
+        quotaRetryAfterSeconds = Math.max(5, Math.min(86400, headerSeconds ?? parsedSeconds ?? 30));
         break;
       }
       if (![404, 408, 500, 502, 503, 504].includes(response.status)) {
@@ -151,6 +165,14 @@ Deno.serve(async (req) => {
       if (attempt === 0) await wait(Math.max(900, retryAfter));
     }
     if (data || lastUpstreamStatus === 429) break;
+  }
+  } finally {
+    const release = await db.rpc("office_gemini_release", {
+      p_status: lastUpstreamStatus || null,
+      p_error: lastUpstreamStatus === 429 ? lastUpstreamError : null,
+      p_retry_after_seconds: lastUpstreamStatus === 429 ? quotaRetryAfterSeconds : null,
+    });
+    if (release.error) console.error("[hermes] gemini_quota_gate_release_error", release.error.message);
   }
   if (!data) {
     const rateLimited = lastUpstreamStatus === 429;
