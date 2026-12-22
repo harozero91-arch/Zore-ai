@@ -5,7 +5,6 @@ import { buildPrimaryProduct } from './final-product.ts';
 import { cinematicPresetInstruction } from './production-presets.ts';
 import { applyEvidenceBasedConfidenceGate } from './confidence-gate.ts';
 const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-const GEMINI_KEY = Deno.env.get('GEMINI_API_KEY') ?? '';
 const MODEL = 'gemini-3.5-flash-lite';
 const providerTraceByTask = new Map<string, Array<Record<string,unknown>>>();
 const waitForProvider = (ms:number) => new Promise(resolve=>setTimeout(resolve,ms));
