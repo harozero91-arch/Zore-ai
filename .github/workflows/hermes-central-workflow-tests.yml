@@ -1,0 +1,29 @@
+name: Hermes Central Workflow Contract Tests
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "supabase/functions/office-worker/**"
+      - "docs/architecture/hermes-central-workflow.md"
+      - ".github/workflows/hermes-central-workflow-tests.yml"
+  push:
+    branches: [feat/hermes-central-workflow]
+    paths:
+      - "supabase/functions/office-worker/**"
+      - "docs/architecture/hermes-central-workflow.md"
+      - ".github/workflows/hermes-central-workflow-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  workflow-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Test central handoff contract
+        run: deno test --allow-read supabase/functions/office-worker/workflow-contract_test.ts
