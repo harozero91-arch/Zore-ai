@@ -1,5 +1,5 @@
 import { assertEquals, assertInstanceOf } from "jsr:@std/assert@1";
-import { fetchUpstream } from "./provider-fetch.ts";
+import { fetchUpstream, parseGoogleRetryDelaySeconds, parseRetryAfterSeconds } from "./provider-fetch.ts";
 
 Deno.test("fetchUpstream returns successful upstream response", async () => {
   const response = await fetchUpstream("https://provider.test", {}, 1000, () => {
@@ -30,8 +30,6 @@ Deno.test("fetchUpstream aborts a stalled provider request at its timeout", asyn
   assertEquals((reported as DOMException).name, "TimeoutError");
 });
 
-
-import { parseGoogleRetryDelaySeconds, parseRetryAfterSeconds } from "./provider-fetch.ts";
 
 Deno.test("parseRetryAfterSeconds accepts delta seconds", () => {
   assertEquals(parseRetryAfterSeconds("12"), 12);
