@@ -40,7 +40,7 @@ canvas.addEventListener("webglcontextrestored",()=>{
  requestAnimationFrame(()=>{if(!disposed){engine.resize();engine.runRenderLoop(render);}});
 });
 const scene=new Scene(engine);
-scene.clearColor=new Color4(0,0,0,0);
+scene.clearColor=new Color4(.50,.62,.69,1);
 scene.ambientColor=new Color3(.28,.27,.24);
 scene.imageProcessingConfiguration.toneMappingEnabled=true;
 scene.imageProcessingConfiguration.exposure=1.08;
