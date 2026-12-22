@@ -140,7 +140,14 @@ const planterMat=mat("matte sand ceramic planters","#c8bba6",.68,.0);
 box("single integrated HQ foundation",78,.55,60,0,-.62,0,campusMat);
 box("continuous HQ main floor",74,.16,56,0,-.27,0,floorMain);
 /* Continuous outer perimeter: no detached satellite buildings. */
-box("HQ north exterior wall",76,9,.8,0,4.25,-27.6,hqFacade);
+// Main arrival facade is deliberately opened at the center for a clear, legible public entrance.
+box("HQ north exterior wall left",32.5,9,.8,-21.75,4.25,-27.6,hqFacade);
+box("HQ north exterior wall right",32.5,9,.8,21.75,4.25,-27.6,hqFacade);
+box("HQ north entrance upper glass transom",11,2.4,.22,0,7.55,-27.6,hqFacade);
+box("HQ north entrance left glass sidelight",2.7,5.8,.18,-4.15,3.0,-27.6,hqFacade);
+box("HQ north entrance right glass sidelight",2.7,5.8,.18,4.15,3.0,-27.6,hqFacade);
+box("HQ north entrance left mullion",.12,5.8,.24,-5.55,3,-27.6,blackFrame);
+box("HQ north entrance right mullion",.12,5.8,.24,5.55,3,-27.6,blackFrame);
 box("HQ south exterior wall",76,9,.8,0,4.25,27.6,hqFacade);
 box("HQ west exterior wall",.8,9,56,-37.6,4.25,0,hqFacade);
 box("HQ east exterior wall",.8,9,56,37.6,4.25,0,hqFacade);
@@ -609,6 +616,55 @@ box("Executive award plinth",1.45,.9,.95,-8.5,.45,5.4,decorMat);
 box("Executive award top",1.52,.10,1.02,-8.5,.95,5.4,decorWarm);
 const executiveAward=sphere("Executive award sculpture",.55,-8.5,1.35,5.4,decorWarm);
 executiveAward.scaling.y=1.45;
+
+// ZORE GRAND FRONT OFFICE — public arrival, entrance canopy, reception and waiting lounge.
+// Additive to the existing integrated HQ: no employee, task, database or room systems are replaced.
+const frontOfficeStone=mat("ZORE arrival plaza warm limestone","#c9c4b8",.86,.02);
+const frontOfficeDark=mat("ZORE reception graphite","#293236",.48,.28);
+const frontOfficeOak=mat("ZORE reception natural oak","#9b704b",.62,.02);
+const frontOfficeCyan=mat("ZORE reception cyan identity","#48c2c8",.3,.34);
+const frontOfficeGlass=mat("ZORE entrance door clear glass","#a9d1d0",.12,.12);
+frontOfficeGlass.alpha=.38;frontOfficeGlass.transparencyMode=PBRMaterial.PBRMATERIAL_ALPHABLEND;frontOfficeGlass.backFaceCulling=false;
+box("ZORE front arrival forecourt",25,.16,12,0,-.12,-35.4,frontOfficeStone);
+box("ZORE front arrival central walkway",8,.08,9,0,-.015,-30.6,campusSidewalkMat);
+for(const x of [-10.2,10.2]){
+ box("ZORE front garden planter",4.1,.42,3.4,x,.12,-35.1,planterMat);
+ for(let i=0;i<3;i++){const shrub=sphere("ZORE front garden shrub",1.25,x-1.15+i*1.15,.85,-35.1,leafMat);shrub.scaling.set(.9,1,.9);}
+ box("ZORE front bollard base",.42,.16,.42,x,.08,-30.4,frontOfficeDark);
+ cylinder("ZORE front bollard",.16,.9,x,.58,-30.4,frontOfficeDark,16);
+ box("ZORE front bollard light",.18,.12,.18,x,1.02,-30.4,frontOfficeCyan);
+}
+box("ZORE main entrance canopy soffit",17,.28,5.2,0,6.15,-30.05,frontOfficeDark);
+box("ZORE main entrance canopy cyan reveal",16.6,.09,.12,0,6.0,-32.62,frontOfficeCyan);
+for(const x of [-7.7,7.7]){box("ZORE entrance canopy support",.28,5.9,.28,x,3.15,-31.9,hqLight);box("ZORE entrance canopy footing",.72,.18,.72,x,.12,-31.9,frontOfficeStone);}
+box("ZORE entrance door left leaf",2.05,3.25,.12,-1.08,1.68,-27.72,frontOfficeGlass);
+box("ZORE entrance door right leaf",2.05,3.25,.12,1.08,1.68,-27.72,frontOfficeGlass);
+for(const x of [-2.05,2.05]){box("ZORE entrance door vertical frame",.09,3.35,.16,x,1.68,-27.82,blackFrame);box("ZORE entrance door pull handle",.055,.82,.08,x*.52,1.62,-27.92,frontOfficeDark);}
+box("ZORE entrance door top frame",4.2,.12,.18,0,3.36,-27.82,blackFrame);
+const zoreFrontSignTexture=new DynamicTexture("ZORE main entrance illuminated sign",{width:1024,height:256},scene,false);
+zoreFrontSignTexture.hasAlpha=true;
+zoreFrontSignTexture.drawText("ZORE AI",null,174,"bold 132px Arial","#f4f7f5","rgba(25,34,37,0)",true,true);
+const zoreFrontSignMat=new StandardMaterial("ZORE main entrance sign material",scene);
+zoreFrontSignMat.diffuseTexture=zoreFrontSignTexture;zoreFrontSignMat.emissiveColor=new Color3(.32,.48,.5);zoreFrontSignMat.specularColor=Color3.Black();
+const zoreFrontSign=MeshBuilder.CreatePlane("ZORE AI main entrance sign",{width:6.4,height:1.6},scene);
+zoreFrontSign.position.set(0,4.65,-27.98);zoreFrontSign.material=zoreFrontSignMat;
+box("ZORE entrance sign backing",7.2,1.9,.22,0,4.65,-27.78,frontOfficeDark);
+box("ZORE lobby reception desk plinth",5.8,1.05,1.25,0,.55,-17.0,frontOfficeDark);
+box("ZORE lobby reception oak counter",6.05,.16,1.38,0,1.12,-17.0,frontOfficeOak);
+box("ZORE lobby reception cyan front inset",4.6,.42,.045,0,.66,-17.66,frontOfficeCyan);
+box("ZORE lobby reception worktop",5.9,.10,1.42,0,1.24,-17.0,frontOfficeStone);
+for(const x of [-2.4,2.4])box("ZORE lobby reception desk end panel",.12,.88,1.18,x,.62,-17.0,frontOfficeOak);
+for(const x of [-6.2,6.2]){
+ box("ZORE lobby waiting sofa base",3.5,.42,1.18,x,.38,-20.0,cafeFabric);
+ box("ZORE lobby waiting sofa back",3.5,1.05,.28,x,.92,-20.48,cafeFabric);
+ for(const sx of [-1.42,1.42])box("ZORE lobby waiting sofa arm",.34,.72,1.18,x+sx,.65,-20.0,frontOfficeOak);
+ box("ZORE lobby side table top",1.15,.12,.9,x,.72,-17.75,frontOfficeStone);
+ cylinder("ZORE lobby side table stem",.12,.62,x,.38,-17.75,frontOfficeDark,12);
+}
+for(const x of [-10.2,10.2]){box("ZORE lobby indoor planter",1.5,.48,1.5,x,.12,-15.1,planterMat);const plant=sphere("ZORE lobby indoor plant canopy",1.9,x,1.25,-15.1,leafMat);plant.scaling.y=1.25;}
+box("ZORE lobby welcome feature plinth",1.8,.22,.9,0,.11,-22.4,frontOfficeStone);
+box("ZORE lobby welcome feature cyan column",.18,2.1,.18,0,1.25,-22.4,frontOfficeCyan);
+
 
 // Sembunyikan furnitur demo lama agar tidak menumpuk dengan 12 workstation baru.
 for(const mesh of scene.meshes){if(/^(executive desk top|desk gold edge|desk pedestal|desk blotter|monitor body|monitor screen|monitor stand|chair base|chair post|chair seat|chair back|meeting table|meeting gold rim|meeting table support|meeting chair seat|meeting chair back|meeting chair stem|meeting divider|divider cap)$/i.test(mesh.name))mesh.setEnabled(false);}
