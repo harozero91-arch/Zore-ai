@@ -29,3 +29,29 @@ Deno.test("fetchUpstream aborts a stalled provider request at its timeout", asyn
   assertInstanceOf(reported, DOMException);
   assertEquals((reported as DOMException).name, "TimeoutError");
 });
+
+
+import { parseGoogleRetryDelaySeconds, parseRetryAfterSeconds } from "./provider-fetch.ts";
+
+Deno.test("parseRetryAfterSeconds accepts delta seconds", () => {
+  assertEquals(parseRetryAfterSeconds("12"), 12);
+});
+
+Deno.test("parseRetryAfterSeconds accepts an HTTP date", () => {
+  assertEquals(parseRetryAfterSeconds("Thu, 01 Jan 1970 00:01:40 GMT", 0), 100);
+});
+
+Deno.test("parseRetryAfterSeconds rejects invalid or expired values", () => {
+  assertEquals(parseRetryAfterSeconds("not-a-date", 0), null);
+  assertEquals(parseRetryAfterSeconds("Thu, 01 Jan 1970 00:00:01 GMT", 0), 1);
+});
+
+Deno.test("parseGoogleRetryDelaySeconds accepts decimal duration", () => {
+  assertEquals(parseGoogleRetryDelaySeconds("1.5s"), 2);
+  assertEquals(parseGoogleRetryDelaySeconds("30s"), 30);
+});
+
+Deno.test("parseGoogleRetryDelaySeconds rejects unsupported values", () => {
+  assertEquals(parseGoogleRetryDelaySeconds("30"), null);
+  assertEquals(parseGoogleRetryDelaySeconds(""), null);
+});
