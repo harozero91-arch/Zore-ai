@@ -207,9 +207,11 @@ def render_review_views(scene, camera, out_dir):
         ("corner-northeast", (88, 76, -88), (0, 1.0, 0)),
         ("corner-southeast", (88, 76, 88), (0, 1.0, 0)),
         ("corner-southwest", (-88, 76, 88), (0, 1.0, 0)),
-        ("center-up", (0, 112, 0), (0, 0, 0)),
-        ("ceiling-oblique-west", (-82, 88, 58), (0, 0, 0)),
-        ("ceiling-oblique-east", (82, 88, -58), (0, 0, 0)),
+        # Ceiling views are captured from inside the Studio 2D wing, looking at
+        # the actual underside. The previous high-altitude cameras looked down.
+        ("center-up", (-23, 1.2, -15), (-23, 12.0, -15)),
+        ("ceiling-oblique-west", (-31, 2.0, -15), (-23, 8.55, -15)),
+        ("ceiling-oblique-east", (-15, 2.0, -15), (-23, 8.55, -15)),
     ]
     original_path = scene.render.filepath
     original_resolution = (scene.render.resolution_x, scene.render.resolution_y, scene.render.resolution_percentage)
@@ -290,7 +292,11 @@ def main():
     camera = next(obj for obj in review.objects if obj.type == "CAMERA")
     bpy.context.view_layer.update()
 
-    structural = [obj for obj in shell.objects if obj.type == "MESH" and "wall" in obj.name.lower()]
+    structural = [
+        obj for obj in shell.objects
+        if obj.type == "MESH"
+        and ("wall" in obj.name.lower() or "partition" in obj.name.lower())
+    ]
     audits = [mesh_audit(obj) for obj in structural]
     report = {
         "schema": "zore.premium-campus.blender-audit.v1",
@@ -305,6 +311,11 @@ def main():
         ],
         "meshAudit": audits,
         "allStructuralWallsManifold": all(item["passed"] for item in audits),
+        "auditCoverage": {
+            "exteriorAndWingWalls": sum("wall" in item["object"].lower() for item in audits),
+            "hubPartitions": sum("partition" in item["object"].lower() for item in audits),
+            "note": "Includes all four Boolean-cut hub partitions as well as perimeter and wing-interface walls."
+        },
         "wingInteriors": {"count": 4, "workstations": 12, "collaborationTables": 4, "ceilings": 4},
         "limitations": [
             "This deliverable includes the four wing interiors and basic workstations, but is not yet a fully dressed final campus.",
