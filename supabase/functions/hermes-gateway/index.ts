@@ -104,6 +104,7 @@ Deno.serve(async (req) => {
     temperature: Math.max(0, Math.min(2, Number(payload.temperature ?? 0.35))),
     maxOutputTokens: Math.max(256, Math.min(8000, Number(payload.max_tokens ?? 4000)))
   };
+  const useGoogleSearch = payload.google_search === true;
   let data: any = null;
   let modelUsed = model;
   let lastUpstreamError = "";
@@ -132,7 +133,7 @@ Deno.serve(async (req) => {
       const response = await fetchUpstream(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(candidate)}:generateContent`, {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": geminiKey },
-        body: JSON.stringify({ systemInstruction: system ? { parts: [{ text: system }] } : undefined, contents, generationConfig }),
+        body: JSON.stringify({ systemInstruction: system ? { parts: [{ text: system }] } : undefined, contents, generationConfig, ...(useGoogleSearch ? { tools: [{ googleSearch: {} }] } : {}) }),
       }, 25000, (error) => {
         console.error("[hermes] gemini_fetch_failed", { model: candidate, attempt: attempt + 1, name: error?.name ?? "Error", message: String(error?.message ?? error).slice(0, 300) });
         lastUpstreamError = `Gemini ${candidate} network/timeout error: ${String(error?.message ?? error).slice(0, 300)}`;
@@ -184,7 +185,16 @@ Deno.serve(async (req) => {
     const status = rateLimited ? 429 : unavailable ? 503 : 502;
     return json({ error: { message: rateLimited ? "Kuota Gemini sedang membatasi permintaan (HTTP 429). ZORE menghentikan percobaan model tambahan dan akan menunggu jeda kuota sebelum mencoba lagi." : "All configured Gemini fallback models failed after bounded retries: " + lastUpstreamError, type: rateLimited ? "rate_limit" : unavailable ? "model_unavailable" : "upstream_error" } }, status, status === 502 ? {} : { "retry-after": rateLimited ? String(quotaRetryAfterSeconds) : "15" });
   }
-  const text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("");
+  let text = (data?.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("");
+  if (useGoogleSearch) {
+    const grounding = data?.candidates?.[0]?.groundingMetadata ?? data?.candidates?.[0]?.grounding_metadata ?? {};
+    const queries = Array.isArray(grounding.webSearchQueries) ? grounding.webSearchQueries : [];
+    const chunks = Array.isArray(grounding.groundingChunks) ? grounding.groundingChunks : [];
+    const sources = [...new Map(chunks.map((chunk: any) => chunk?.web).filter((web: any) => web && typeof web.uri === "string").map((web: any) => [web.uri, { title: String(web.title || web.uri), uri: web.uri }])).values()];
+    if (sources.length || queries.length) {
+      text += "\\n\\n## CATATAN RISET GOOGLE SEARCH\\n" + (queries.length ? "Kueri: " + queries.join(" | ") + "\\n" : "") + (sources.length ? "Sumber Google: " + sources.map((s: any) => "[" + s.title + "](" + s.uri + ")").join("; ") : "Google tidak mengembalikan URL sumber.");
+    }
+  }
   if (!text) return json({ error: { message: "Gemini returned no text", type: "empty_response" } }, 502);
   const id = "chatcmpl-zore-" + crypto.randomUUID();
   const created = Math.floor(Date.now() / 1000);
