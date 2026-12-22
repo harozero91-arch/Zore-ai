@@ -162,7 +162,7 @@ if __name__=="__main__":
 function isFajarIdeationTask(task: Task, employeeIdx: number) {
   return employeeIdx === 8 && /(?:fajar|riset|research|ideasi|ideation|pusat ide|creative intelligence|inovasi)/i.test(task.title + ' ' + task.instructions);
 }
-async function askHermesGateway(system: string, prompt: string, employee: Employee | undefined, task: Task) {
+async function askHermesGateway(system: string, prompt: string, employee: Employee | undefined, task: Task, useGoogleSearch = false) {
   const gateway = 'https://qbeeohgmqoublysswagq.supabase.co/functions/v1/hermes-gateway';
   let lastError = 'Hermes Gateway tidak mengembalikan isi jawaban.';
   const trace=providerTraceByTask.get(task.id)||[];
@@ -184,7 +184,8 @@ async function askHermesGateway(system: string, prompt: string, employee: Employ
           model: employee?.ai_model || MODEL,
           messages: [{ role: 'system', content: system }, { role: 'user', content: prompt }],
           temperature: Number(employee?.ai_temperature ?? 0.35),
-          max_tokens: Math.max(256, Math.min(8000, Number(employee?.ai_max_output_tokens ?? 6000)))
+          max_tokens: Math.max(256, Math.min(8000, Number(employee?.ai_max_output_tokens ?? 6000))),
+          google_search: useGoogleSearch
         }),
         signal: AbortSignal.timeout(45000)
       });
@@ -208,96 +209,13 @@ async function askHermesGateway(system: string, prompt: string, employee: Employ
   throw new Error(lastError);
 }
 async function askGemini(system: string, prompt: string, employee?: Employee, useGoogleSearch = false, task?: Task) {
-  // Gemini is the only worker inference provider. Fallbacks are Gemini models only.
-  if (!GEMINI_KEY) throw new Error('GEMINI_API_KEY tidak tersedia. Worker hanya menggunakan Gemini; tidak ada fallback ke provider lain.');
-  if (useGoogleSearch && !GEMINI_KEY) throw new Error('Google Search grounding memerlukan GEMINI_API_KEY pada office-worker.');
-  // Keep each worker request bounded: try the configured model, then two current Flash fallbacks once each.
-  const models = [...new Set([MODEL, 'gemini-3.1-flash-lite'])];
-  let lastError = '';
-  const trace=task ? (providerTraceByTask.get(task.id)||[]) : [];
-  for (const model of models) {
-    for (let attempt=0; attempt<1; attempt++) {
-      const started=Date.now();let status=0;
-      try {
-        const requestBody: Record<string, unknown> = {
-          systemInstruction: { parts: [{ text: system }] },
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: Math.max(0, Math.min(2, system.includes('ZORE_SCRIPT_CREATIVE_MODE') ? Math.max(0.85, Number(employee?.ai_temperature ?? 0.85)) : Number(employee?.ai_temperature ?? 0.35))),
-            maxOutputTokens: Math.max(256, Math.min(4096, Number(employee?.ai_max_output_tokens ?? 3500))),
-            responseMimeType: 'application/json'
-          }
-        };
-        if (useGoogleSearch) requestBody.tools = [{ googleSearch: {} }];
-        const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GEMINI_KEY },
-          signal: AbortSignal.timeout(55000),
-          body: JSON.stringify(requestBody)
-        });
-        status=res.status;
-        if (!res.ok) {
-          const rawBody=await res.text();
-          const retryHeader=res.headers.get('retry-after');
-          const retryText=rawBody.match(/Please retry in\s+([0-9hms.]+)/i)?.[1]||'';
-          const retryParts=retryText.match(/(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?/i);
-          const bodyRetry=retryParts?(Number(retryParts[1]||0)*3600+Number(retryParts[2]||0)*60+Number(retryParts[3]||0)):0;
-          const headerSeconds=Number(retryHeader);
-          const headerDate=Date.parse(retryHeader||'');
-          const retrySeconds=Number.isFinite(headerSeconds)&&headerSeconds>0?headerSeconds:Number.isFinite(headerDate)?Math.max(1,Math.ceil((headerDate-Date.now())/1000)):bodyRetry;
-          const detail = rawBody.slice(0, 250);
-          lastError = `Gemini ${model} HTTP ${res.status}: ${detail}`+(retrySeconds>0?` retry_after_seconds=${Math.min(86400,Math.ceil(retrySeconds))}`:'');
-          trace.push({provider:'gemini',model,attempt:attempt+1,http_status:status,duration_ms:Date.now()-started,outcome:'failed',error:lastError.slice(0,400)});
-          if (retryableProviderStatus(status) && attempt<1) { await waitForProvider(700*Math.pow(2,attempt)); continue; }
-          if (status===404 || retryableProviderStatus(status)) break;
-          throw new Error(lastError);
-        }
-        const data = await res.json();
-        const candidate = data?.candidates?.[0];
-        let out = candidate?.content?.parts?.map((p: { text?: string }) => p.text ?? '').join('') ?? '';
-        if (!out.trim()) {
-          lastError = `Gemini ${model} tidak mengembalikan teks`;
-          trace.push({provider:'gemini',model,attempt:attempt+1,http_status:status,duration_ms:Date.now()-started,outcome:'empty_response',error:lastError});
-          break;
-        }
-        if (useGoogleSearch) {
-          const grounding = candidate?.groundingMetadata ?? candidate?.grounding_metadata ?? {};
-          const queries = Array.isArray(grounding.webSearchQueries) ? grounding.webSearchQueries : [];
-          const chunks = Array.isArray(grounding.groundingChunks) ? grounding.groundingChunks : [];
-          const sources = chunks.map((chunk: any) => chunk?.web).filter((web: any) => web && typeof web.uri === 'string')
-            .map((web: any) => ({ title: String(web.title || web.uri), uri: web.uri }));
-          const uniqueSources = [...new Map(sources.map((source: any) => [source.uri, source])).values()];
-          if (uniqueSources.length || queries.length) {
-            const researchAppendix = [
-              '## CATATAN RISET GOOGLE SEARCH',
-              queries.length ? 'Kueri penelusuran: ' + queries.map(String).join(' | ') : '',
-              uniqueSources.length ? 'Sumber yang dikembalikan Google: ' + uniqueSources.map((source: any) => '[' + source.title + '](' + source.uri + ')').join('; ') : 'Google Search tidak mengembalikan URL sumber yang dapat dicantumkan.',
-              'Gunakan sumber ini sebagai referensi fakta/inspirasi; jangan menyalin tulisan, karakter, atau alur sumber.'
-            ].filter(Boolean).join('\\n');
-            try {
-              const parsed = parseJson(out);
-              parsed.hasil = String(parsed.hasil || '') + '\\n\\n' + researchAppendix;
-              parsed.laporan = [String(parsed.laporan || ''), 'Tahap ini menggunakan Google Search grounding; sumber dicantumkan di hasil.'].filter(Boolean).join(' ');
-              out = JSON.stringify(parsed);
-            } catch {
-              out = JSON.stringify({ hasil: out + '\\n\\n' + researchAppendix, laporan: 'Hasil riset Google Search disertakan; format keluaran awal perlu ditinjau.', kendala: [], files: [] });
-            }
-          }
-        }
-        trace.push({provider:'gemini',model,attempt:attempt+1,http_status:status,duration_ms:Date.now()-started,outcome:'success'});
-        return out;
-      } catch (e) {
-        lastError = e instanceof Error ? e.message : String(e);
-        const retryable = /HTTP (408|429|500|502|503|504)|timeout|network|fetch failed/i.test(lastError);
-        const missingModel = /HTTP 404/.test(lastError);
-        trace.push({provider:'gemini',model,attempt:attempt+1,http_status:status||null,duration_ms:Date.now()-started,outcome:'failed',error:lastError.slice(0,400)});
-        if (retryable && attempt<1) { await waitForProvider(700*Math.pow(2,attempt)); continue; }
-        if (retryable || missingModel) break;
-        throw e;
-      }
-    }
-  }
-  throw new Error(`Semua model Gemini gagal dalam percobaan terbatas (maksimal 55 detik per model): ${lastError}. Tidak ada provider lain yang dipakai. Tugas dikembalikan ke antrean sesuai batas percobaan agar dapat dicoba ulang, bukan ditandai selesai.`);
+  // All employee inference is routed through Hermes Gateway so every request
+  // shares the same Gemini quota/concurrency gate. No direct Gemini API calls.
+  if (!task) throw new Error("Task context wajib tersedia untuk inferensi melalui Hermes Gateway.");
+  const gatewayPrompt = useGoogleSearch
+    ? prompt + "\\n\\nRISET WEB WAJIB: gunakan Google Search grounding melalui Hermes Gateway. Sertakan URL sumber yang benar-benar dikembalikan Google; jangan mengarang sumber."
+    : prompt;
+  return await askHermesGateway(system, gatewayPrompt, employee, task, useGoogleSearch);
 }
 const EMPLOYEE_SKILL_CONTRACTS: Record<number, string> = {
   0: "CEO: tetapkan prioritas, risiko, batas biaya, dan keputusan yang memerlukan persetujuan pemilik; jangan mengambil alih implementasi spesialis.",
