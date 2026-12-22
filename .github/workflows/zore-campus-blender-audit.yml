@@ -9,6 +9,12 @@ on:
     paths:
       - "scripts/blender_build_zore_premium_campus.py"
       - ".github/workflows/zore-campus-blender-audit.yml"
+  pull_request:
+    branches:
+      - feat/zore-premium-campus-form
+    paths:
+      - "scripts/blender_build_zore_premium_campus.py"
+      - ".github/workflows/zore-campus-blender-audit.yml"
   workflow_dispatch:
 
 permissions:
