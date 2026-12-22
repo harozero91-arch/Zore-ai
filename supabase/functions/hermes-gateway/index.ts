@@ -161,7 +161,8 @@ Deno.serve(async (req) => {
       if (![404, 408, 500, 502, 503, 504].includes(response.status)) {
         return json({ error: { message: lastUpstreamError, type: "upstream_error" } }, response.status >= 500 ? 502 : response.status);
       }
-      const retryAfter = Math.min(3000, Math.max(0, Number(response.headers.get("retry-after") || 0) * 1000));
+      const retryAfterSeconds = parseRetryAfterSeconds(response.headers.get("retry-after")) ?? 0;
+      const retryAfter = Math.min(3000, Math.max(0, retryAfterSeconds * 1000));
       if (attempt === 0) await wait(Math.max(900, retryAfter));
     }
     if (data || lastUpstreamStatus === 429) break;
