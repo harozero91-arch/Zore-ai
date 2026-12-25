@@ -1,0 +1,10 @@
+{
+  "id": "D-01-main-south-arrival",
+  "shape": "rectangular-aperture",
+  "units": "meters",
+  "widthMeters": 4.8,
+  "heightMeters": 3.2,
+  "depthMeters": 0.8,
+  "origin": "wall-local-center",
+  "status": "proposed-not-applied"
+}

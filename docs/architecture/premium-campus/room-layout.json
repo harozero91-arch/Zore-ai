@@ -1,0 +1,195 @@
+{
+  "schema": "game-room.layout.v1",
+  "roomId": "zore-premium-campus-hq",
+  "units": "meters",
+  "surfaces": [
+    {
+      "id": "main-floor",
+      "kind": "floor",
+      "dimensionsMeters": [
+        74,
+        0.16,
+        56
+      ],
+      "location": [
+        0,
+        -0.27,
+        0
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        0
+      ],
+      "material": {
+        "baseColor": [
+          0.72,
+          0.55,
+          0.38,
+          1
+        ],
+        "metallic": 0.01,
+        "roughness": 0.62
+      }
+    },
+    {
+      "id": "north-wall",
+      "kind": "wall",
+      "dimensionsMeters": [
+        76,
+        9,
+        0.8
+      ],
+      "location": [
+        0,
+        4.25,
+        -27.6
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        0
+      ],
+      "material": {
+        "baseColor": [
+          0.62,
+          0.73,
+          0.72,
+          1
+        ],
+        "metallic": 0.12,
+        "roughness": 0.16
+      }
+    },
+    {
+      "id": "west-wall",
+      "kind": "wall",
+      "dimensionsMeters": [
+        0.8,
+        9,
+        56
+      ],
+      "location": [
+        -37.6,
+        4.25,
+        0
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        0
+      ],
+      "material": {
+        "baseColor": [
+          0.62,
+          0.73,
+          0.72,
+          1
+        ],
+        "metallic": 0.12,
+        "roughness": 0.16
+      }
+    },
+    {
+      "id": "east-wall",
+      "kind": "wall",
+      "dimensionsMeters": [
+        0.8,
+        9,
+        56
+      ],
+      "location": [
+        37.6,
+        4.25,
+        0
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        0
+      ],
+      "material": {
+        "baseColor": [
+          0.62,
+          0.73,
+          0.72,
+          1
+        ],
+        "metallic": 0.12,
+        "roughness": 0.16
+      }
+    },
+    {
+      "id": "south-wall-west-return",
+      "kind": "wall",
+      "dimensionsMeters": [
+        35.6,
+        9,
+        0.8
+      ],
+      "location": [
+        -20.2,
+        4.25,
+        27.6
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        0
+      ],
+      "material": {
+        "baseColor": [
+          0.62,
+          0.73,
+          0.72,
+          1
+        ],
+        "metallic": 0.12,
+        "roughness": 0.16
+      }
+    },
+    {
+      "id": "south-wall-east-return",
+      "kind": "wall",
+      "dimensionsMeters": [
+        35.6,
+        9,
+        0.8
+      ],
+      "location": [
+        20.2,
+        4.25,
+        27.6
+      ],
+      "rotationDegrees": [
+        0,
+        0,
+        0
+      ],
+      "material": {
+        "baseColor": [
+          0.62,
+          0.73,
+          0.72,
+          1
+        ],
+        "metallic": 0.12,
+        "roughness": 0.16
+      }
+    }
+  ],
+  "instances": [],
+  "productionCamera": {
+    "location": [
+      26,
+      70,
+      163
+    ],
+    "target": [
+      0,
+      2,
+      0
+    ],
+    "verticalFovDegrees": 60
+  }
+}

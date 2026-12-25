@@ -1,0 +1,26 @@
+{
+  "schema": "game-room.plan-metadata.v1",
+  "roomId": "zore-premium-campus-hq",
+  "style": "monochrome-engineering",
+  "projectionSource": "source-geometry-coordinates",
+  "layers": [
+    "lower-room",
+    "reflected-ceiling"
+  ],
+  "semanticLabelsOutsideImage": true,
+  "aiInspirationIncluded": false,
+  "aiInspirationReason": "",
+  "coverage": [
+    "room-outline",
+    "cutouts",
+    "openings",
+    "exterior-apron",
+    "main-sign",
+    "ingress-props",
+    "floor-markers",
+    "barriers",
+    "columns",
+    "circulation",
+    "placed-features"
+  ]
+}

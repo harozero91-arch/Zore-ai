@@ -1,0 +1,32 @@
+{
+  "schema": "game-room.milestone-reviews.v1",
+  "roomId": "zore-premium-campus-hq",
+  "function": {
+    "status": "pending",
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": [
+      "floor-plan.svg",
+      "opening-schedule.json",
+      "current-state-audit.md"
+    ],
+    "strangestElement": "The south facade is currently a continuous wall with no real primary entrance aperture.",
+    "notes": "Concept selected by user: one large integrated building. Exact floorplan and opening contact sheet still require explicit approval."
+  },
+  "form": {
+    "status": "pending",
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": [],
+    "strangestElement": "",
+    "notes": ""
+  },
+  "runtime": {
+    "status": "pending",
+    "approvedBy": "",
+    "approvedAt": "",
+    "evidence": [],
+    "strangestElement": "",
+    "notes": ""
+  }
+}
