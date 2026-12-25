@@ -31,5 +31,7 @@ jobs:
         uses: denoland/setup-deno@v2
       - name: Test ZORE Cinematic production preset
         run: deno test supabase/functions/office-worker/production-presets.test.ts
+      - name: Type-check Hermes recovery Edge Functions
+        run: deno check supabase/functions/hermes-gateway/index.ts supabase/functions/office-worker/index.ts supabase/functions/office-self-repair/index.ts
       - name: Build website
         run: npm run build
