@@ -963,6 +963,9 @@ for(const [x,z,s] of [[48,-42,1],[54,-8,.9],[73,-42,1.1],[96,-42,.95],[116,-42,1
 window.__zoreOfficeDiagnostics={...(window.__zoreOfficeDiagnostics||{}),campusExpansion:{zones:6,residences:residenceRoots.length,roads:14,roadSegments:14,gate:true,parking:true,garden:true,instancedTrees:14,geometry:"procedural Babylon.js"}};
 
 const generatedOfficeMeshes=new Set(scene.meshes);
+const officeSeatAnchors=scene.meshes.filter(mesh=>/^(workstation chair seat|meeting chair seat|cafe stool seat|.* lounge chair)$/i.test(mesh.name)&&mesh.isEnabled()&&mesh.isVisible&&mesh.visibility>.9).map((mesh,index)=>{const p=mesh.getAbsolutePosition();return {id:"office-seat-"+index,x:p.x,z:p.z,seatY:p.y,face:Math.PI,zone:null,mesh,reservedBy:null};}).filter(seat=>Number.isFinite(seat.x)&&Number.isFinite(seat.z)&&seat.seatY>.45);
+function releaseOfficeSeat(walker){const seat=walker?.seatAnchor;if(seat&&seat.reservedBy===walker.idx)seat.reservedBy=null;if(walker)walker.seatAnchor=null;}
+function reserveOfficeSeat(walker){releaseOfficeSeat(walker);const here=walker.node.position,zone=walker.destinationZone||nearestCampusZone(here);const candidates=officeSeatAnchors.filter(seat=>!seat.reservedBy);candidates.sort((a,b)=>{const az=a.zone||(a.zone=nearestCampusZone(new Vector3(a.x,0,a.z))),bz=b.zone||(b.zone=nearestCampusZone(new Vector3(b.x,0,b.z)));return (az===zone?0:1)-(bz===zone?0:1)||Math.hypot(a.x-here.x,a.z-here.z)-Math.hypot(b.x-here.x,b.z-here.z);});const seat=candidates[0];if(!seat)return null;seat.reservedBy=walker.idx;walker.seatAnchor=seat;return seat;}
 let importedOfficeRoot=null;
 let importedAnimationGroups=[];
 let importedWalkers=[];
@@ -978,7 +981,7 @@ function restoreEmployeeMotionState(walker,idx,home){
   // Save and restore in the same local coordinate space used by advance() and route waypoints.
   walker.node.position.set(v.x,Number.isFinite(v.y)?v.y:home.y,v.z);
   if(Number.isFinite(v.rotationY))walker.node.rotation.y=v.rotationY;
-  if(["roam","return","work","travel","social","respond"].includes(v.behaviorMode))walker.behaviorMode=v.behaviorMode==="return"?"travel":v.behaviorMode;
+  if(["roam","return","work","travel","social","respond"].includes(v.behaviorMode))walker.behaviorMode=v.behaviorMode==="return"?"travel":(v.behaviorMode==="work"?"roam":v.behaviorMode);releaseOfficeSeat(walker);
   if(Number.isFinite(v.behaviorClock))walker.behaviorClock=Math.max(0,Math.min(v.behaviorClock,120));
   if(Number.isFinite(v.routeIndex)&&walker.route?.length)walker.routeIndex=((v.routeIndex%walker.route.length)+walker.route.length)%walker.route.length;
   else if(Number.isFinite(v.officeRouteIndex)&&walker.route?.length)walker.routeIndex=((v.officeRouteIndex%walker.route.length)+walker.route.length)%walker.route.length;
@@ -1082,10 +1085,10 @@ function setupImportedCharacterMovement(result,boundsMin,boundsMax){
   walker.clips=scoped;
   const walkSource=importedAnimationGroups.find(g=>/walk|locomotion|move/i.test(g.name||""))||null;
   const workSource=importedAnimationGroups.find(g=>/sit|sitting|typing|working|computer|desk/i.test(g.name||""))||null;
-  const idleSources=importedAnimationGroups.filter(g=>/idle|stand|rest/i.test(g.name||""));
-  walker.walkClip=scoped.find(item=>/walk|locomotion|move/i.test(item.source.name||""))?.clip||walkSource;
-  walker.workClip=scoped.find(item=>/sit|sitting|typing|working|computer|desk/i.test(item.source.name||""))?.clip||workSource;
-  walker.idleClips=scoped.filter(item=>/idle|stand|rest/i.test(item.source.name||"")).map(item=>item.clip);
+  const idleSources=importedAnimationGroups.filter(g=>/idle|stand|breath/i.test(g.name||"")&&!/sit|rest|sleep|kneel|crouch/i.test(g.name||""));
+  walker.walkClip=scoped.find(item=>/walk|locomotion|move/i.test(item.source.name||""))?.clip||null;
+  walker.workClip=scoped.find(item=>/sit|sitting|typing|working|computer|desk/i.test(item.source.name||""))?.clip||null;
+  walker.idleClips=scoped.filter(item=>/idle|stand|breath/i.test(item.source.name||"")&&!/sit|rest|sleep|kneel|crouch/i.test(item.source.name||"")).map(item=>item.clip);
   if(!walker.idleClips.length)walker.idleClips=idleSources;
   // Never start a sitting/typing clip at an arbitrary campus position. Employees
   // spawn standing; work animation is enabled only after reaching a real workstation.
@@ -1140,6 +1143,8 @@ function updateImportedCharacterMovement(now){
   }}).then(({data,error})=>{
    if(error||data?.error){console.warn("ZORE social conversation:",data?.message||error?.message);initiator.socialChatStarted=false;partner.socialChatStarted=false;return;}
    if(data?.success&&Array.isArray(data.messages)){
+    // Allow these two employees to initiate another genuine exchange later.
+    setTimeout(()=>{initiator.socialChatStarted=false;partner.socialChatStarted=false;},60000);
     const panel=document.getElementById("aiNaturalChatResult");
     if(panel)panel.innerHTML=data.messages.map(m=>'<div class="ai-natural-message"><b>'+safeText(m.name)+' · '+safeText(m.role)+'</b><br>'+safeText(m.content)+'</div>').join("");
     showConversationSpeechBubbles(data.messages,[]);
@@ -1227,8 +1232,9 @@ function updateImportedCharacterMovement(now){
   if(socialInitiativeDue&&!["social","respond"].includes(walker.behaviorMode)&&now>=(walker.socialCooldownUntil||0)&&!behavior.waiting){
    const partner=findSocialPartner(walker,idx,behavior);
    if(partner){
+    releaseOfficeSeat(walker);releaseOfficeSeat(partner);
     walker.socialPartnerIdx=partner.idx;walker.socialModeStarted=now;walker.socialArrivedAt=0;walker.behaviorMode="social";walker.behaviorClock=0;
-    walker.socialReservedUntil=now+35;partner.socialPartnerIdx=idx;partner.socialModeStarted=now;partner.socialArrivedAt=0;partner.behaviorMode="respond";partner.behaviorClock=0;partner.socialReservedUntil=now+35;
+    walker.socialReservedUntil=now+45;partner.socialPartnerIdx=idx;partner.socialModeStarted=now;partner.socialArrivedAt=0;partner.behaviorMode="respond";partner.behaviorClock=0;partner.socialReservedUntil=now+45;
     const toward=partner.node.position.subtract(walker.node.position);toward.y=0;const distance=Math.max(.001,toward.length());
     walker.target=partner.node.position.subtract(toward.scale(1.35/distance));walker.target.y=home.y;
     const reply=walker.node.position.subtract(partner.node.position);reply.y=0;const replyDistance=Math.max(.001,reply.length());
@@ -1237,8 +1243,8 @@ function updateImportedCharacterMovement(now){
   }
   if(["social","respond"].includes(walker.behaviorMode)){
    const partner=allWalkers.find(other=>other!==walker&&Number(other.idx)===Number(walker.socialPartnerIdx));
-   if(!partner||now-(walker.socialModeStarted||now)>35){
-    walker.behaviorMode="travel";walker.behaviorClock=0;walker.destinationZone=walker.destinationZone||zoneForIntent(walker,behavior);walker.campusRoute=buildCampusTravelRoute(walker,walker.destinationZone);walker.campusRouteIndex=0;walker.target=(walker.campusRoute[0]||campusTravelNodes[walker.destinationZone].target).clone();walker.socialCooldownUntil=now+480;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;
+   if(!partner||now-(walker.socialModeStarted||now)>42){
+    walker.behaviorMode="travel";walker.behaviorClock=0;walker.destinationZone=walker.destinationZone||zoneForIntent(walker,behavior);walker.campusRoute=buildCampusTravelRoute(walker,walker.destinationZone);walker.campusRouteIndex=0;walker.target=(walker.campusRoute[0]||campusTravelNodes[walker.destinationZone].target).clone();walker.socialCooldownUntil=now+150;if(partner){partner.socialCooldownUntil=now+150;partner.socialChatStarted=false;}walker.socialPartnerIdx=null;walker.socialReservedUntil=0;
    }else{
     const delta=partner.node.position.subtract(walker.node.position);delta.y=0;
     if(delta.length()<1.7){
@@ -1246,8 +1252,19 @@ function updateImportedCharacterMovement(now){
      partner.node.rotation.y=Math.atan2(-delta.x,-delta.z);
      if(!walker.socialArrivedAt)walker.socialArrivedAt=now;
      if(!walker.socialChatStarted&&!partner.socialChatStarted)triggerSynchronizedConversation(walker,partner);
-     if(now-walker.socialArrivedAt>28){walker.behaviorMode="travel";walker.behaviorClock=0;walker.destinationZone=walker.destinationZone||zoneForIntent(walker,behavior);walker.campusRoute=buildCampusTravelRoute(walker,walker.destinationZone);walker.campusRouteIndex=0;walker.target=(walker.campusRoute[0]||campusTravelNodes[walker.destinationZone].target).clone();walker.socialCooldownUntil=now+480;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;walker.socialArrivedAt=0;}
+     if(now-walker.socialArrivedAt>38){walker.behaviorMode="travel";walker.behaviorClock=0;walker.destinationZone=walker.destinationZone||zoneForIntent(walker,behavior);walker.campusRoute=buildCampusTravelRoute(walker,walker.destinationZone);walker.campusRouteIndex=0;walker.target=(walker.campusRoute[0]||campusTravelNodes[walker.destinationZone].target).clone();walker.socialCooldownUntil=now+480;walker.socialPartnerIdx=null;walker.socialReservedUntil=0;walker.socialArrivedAt=0;}
     }
+   }
+  }
+  // A restored/legacy "work" state is not proof that the character is seated.
+  // Require an individually reserved chair and exact proximity before allowing any sit pose.
+  if(walker.behaviorMode==="work"){
+   const seat=walker.seatAnchor;
+   const trulyAtSeat=!!seat&&seat.reservedBy===walker.idx&&Math.hypot(walker.node.position.x-seat.x,walker.node.position.z-seat.z)<.45;
+   if(!trulyAtSeat){
+    const nextSeat=reserveOfficeSeat(walker);
+    if(nextSeat){walker.behaviorMode="seatTravel";walker.behaviorClock=0;walker.target=new Vector3(nextSeat.x,0,nextSeat.z);}
+    else{walker.behaviorMode="roam";walker.behaviorClock=0;walker.target=nextOfficeWaypoint(walker);}
    }
   }
   if(walker.behaviorMode==="roam"){
@@ -1269,6 +1286,7 @@ function updateImportedCharacterMovement(now){
     walker.workDuration=randomFor(idx,4,8)*taskBias;
    }
   }else if(walker.behaviorMode==="work"&&walker.behaviorClock>=walker.workDuration){
+   releaseOfficeSeat(walker);
    // Setelah satu siklus kerja, otak memilih lokasi berikutnya. Tidak ada perintah
    // otomatis kembali ke studio asal; karyawan bebas berpindah antarzona kantor.
    const currentZone=nearestCampusZone(walker.node.position);
@@ -1285,7 +1303,7 @@ function updateImportedCharacterMovement(now){
    walker.behaviorMode="travel";walker.behaviorClock=0;
    walker.target=(walker.campusRoute[0]||campusTravelNodes[destination].target).clone();
   }
-  const moving=walker.behaviorMode==="roam"||walker.behaviorMode==="return"||walker.behaviorMode==="travel"||walker.behaviorMode==="social"||walker.behaviorMode==="respond";
+  const moving=walker.behaviorMode==="roam"||walker.behaviorMode==="return"||walker.behaviorMode==="travel"||walker.behaviorMode==="seatTravel"||walker.behaviorMode==="social"||walker.behaviorMode==="respond";
   if(moving){
    const delta=walker.target.subtract(walker.node.position);delta.y=0;
    const distance=delta.length();
@@ -1297,25 +1315,23 @@ function updateImportedCharacterMovement(now){
     smoothEmployeeTurn(walker.node,Math.atan2(direction.x,direction.z),dt);
    }else if(walker.behaviorMode==="travel"){
     const route=walker.campusRoute||[];
-    if(walker.campusRouteIndex<route.length-1){
-     walker.campusRouteIndex++;
-     walker.target=route[walker.campusRouteIndex].clone();
-    }else{
-     walker.behaviorMode="work";walker.behaviorClock=0;
-     walker.lastVisitedZone=walker.destinationZone||nearestCampusZone(walker.node.position);
-     walker.workDuration=randomFor(idx,7,13)*(behavior.focused?1.3:1);
-     walker.target=walker.node.position.clone();
-    }
+    if(walker.campusRouteIndex<route.length-1){walker.campusRouteIndex++;walker.target=route[walker.campusRouteIndex].clone();}
+    else{const seat=reserveOfficeSeat(walker);walker.lastVisitedZone=walker.destinationZone||nearestCampusZone(walker.node.position);if(seat){walker.behaviorMode="seatTravel";walker.behaviorClock=0;walker.target=new Vector3(seat.x,0,seat.z);}else{walker.behaviorMode="work";walker.behaviorClock=0;walker.workDuration=randomFor(idx,7,13)*(behavior.focused?1.3:1);walker.target=walker.node.position.clone();}}
+   }else if(walker.behaviorMode==="seatTravel"){
+    const seat=walker.seatAnchor;
+    if(!seat||seat.reservedBy!==walker.idx){walker.behaviorMode="roam";walker.behaviorClock=0;walker.target=nextOfficeWaypoint(walker);}
+    else{walker.node.position.x=seat.x;walker.node.position.z=seat.z;walker.node.rotation.y=seat.face;walker.behaviorMode="work";walker.behaviorClock=0;walker.workDuration=randomFor(idx,7,13)*(behavior.focused?1.3:1);walker.target=walker.node.position.clone();}
    }
   }
-  return walker.behaviorMode==="work";
+  const finalSeat=walker.seatAnchor;
+  return walker.behaviorMode==="work"&&!!finalSeat&&finalSeat.reservedBy===walker.idx&&Math.hypot(walker.node.position.x-finalSeat.x,walker.node.position.z-finalSeat.z)<.45;
  };
  // Procedural employees: each has their own work/rest cycle and a real seated pose.
  for(let wi=0;wi<generatedWalkers.length;wi++){
   const walker=generatedWalkers[wi],behavior=employeeBehaviorFor(wi),home=walker.home;
   const seated=advance(walker,wi,behavior,home);
   if(seated){
-   walker.node.position.y=-.52;
+   walker.node.position.y=0;
    if(walker.legs?.length>=2){walker.legs[0].rotation.x=-1.02;walker.legs[1].rotation.x=-1.02;}
    if(walker.knees?.length>=2){walker.knees[0].rotation.x=1.18;walker.knees[1].rotation.x=1.18;}
    if(walker.arms?.length>=2){const pulse=Math.sin(now*1.7+walker.phase)*.035;walker.arms[0].rotation.x=-1.05+pulse;walker.arms[1].rotation.x=-1.12-pulse;}
@@ -1341,9 +1357,9 @@ function updateImportedCharacterMovement(now){
   const behavior=employeeBehaviorFor(walker.idx),home=walker.origin;
   const reachedWork=advance(walker,walker.idx,behavior,home);
   const anchor=workstationAnchors[Number(walker.idx)];
-  const atRealWorkstation=!!anchor&&Math.hypot(walker.node.position.x-anchor.x,walker.node.position.z-anchor.seatZ)<2.15;
-  // A character may sit/type only beside its assigned desk and chair, never in a corridor.
-  const seated=reachedWork&&atRealWorkstation;
+  const seat=walker.seatAnchor;
+  const atAnyRealChair=!!seat&&seat.reservedBy===walker.idx&&Math.hypot(walker.node.position.x-seat.x,walker.node.position.z-seat.z)<.45;
+  const seated=reachedWork&&atAnyRealChair;
   const walk=walker.walkClip||null;
   const work=walker.workClip||walker.idleClips?.[0]||null;
   if(seated){
@@ -2076,14 +2092,14 @@ function startAutonomousEmployeeMind(){
   if(data?.success&&data.results?.length)console.info("ZORE employee intentions refreshed",data.results);
  };
  void runMindCycle();
- employeeMindTimer=setInterval(runMindCycle,5*60*1000);
+ employeeMindTimer=setInterval(runMindCycle,3*60*1000);
 }
 function setNaturalChatMode(enabled){
  const button=document.getElementById("aiAutoChatToggle"),status=document.getElementById("aiNaturalChatStatus");
  if(naturalChatTimer)clearInterval(naturalChatTimer);naturalChatTimer=null;
  localStorage.setItem("zoreNaturalChatEnabled",enabled?"1":"0");
  if(button)button.textContent=enabled?"Matikan interaksi spontan":"Aktifkan interaksi spontan saat kantor terbuka";
- if(status)status.textContent=enabled?"Percakapan harian aktif. Pemeriksaan setiap 5 menit; jeda global minimal 10 menit, jeda tiap karyawan minimal 30 menit, maksimal 8 sesi spontan per karyawan per hari.":"Percakapan harian nonaktif.";
+ if(status)status.textContent=enabled?"Interaksi spontan aktif. Niat sosial diperbarui setiap 3 menit; karyawan dapat memulai obrolan saat ada kesempatan. Batas frekuensi AI tetap mengikuti aturan server.":"Percakapan harian nonaktif.";
  if(enabled){
   const runTick=async()=>{
    if(document.visibilityState!=="visible"||!gameUser)return;
