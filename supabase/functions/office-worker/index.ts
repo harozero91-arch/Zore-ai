@@ -195,7 +195,8 @@ async function askHermesGateway(system: string, prompt: string, employee: Employ
         trace.push({provider:'hermes-gateway',model:String(payload?.model||employee?.ai_model||MODEL),attempt:attempt+1,http_status:status,duration_ms:Date.now()-started,outcome:'success'});
         return content;
       }
-      lastError = 'Hermes Gateway gagal (' + response.status + '): ' + String(payload?.error?.message || 'Permintaan gagal').slice(0, 500);
+      const retryHint = Number(payload?.error?.retry_after_seconds ?? response.headers.get('retry-after') ?? 0);
+      lastError = 'Hermes Gateway gagal (' + response.status + '): ' + String(payload?.error?.message || 'Permintaan gagal').slice(0, 500) + (Number.isFinite(retryHint) && retryHint > 0 ? '; retry_after_seconds=' + Math.min(86400, Math.ceil(retryHint)) : '');
     } catch (error) {
       lastError = error instanceof Error ? error.message : String(error);
     } finally {
@@ -1842,7 +1843,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     let failTaskError: { message?: string } | null = null;
     if (quotaLimited) {
       const retryMatch=rawMessage.match(/retry_after_seconds\s*=\s*(\d+)/i);
-      const retrySeconds=Math.max(30,Math.min(86400,Number(retryMatch?.[1]||60)+Math.floor(Math.random()*8)));
+      const retrySeconds=Math.max(5,Math.min(86400,Number(retryMatch?.[1]||60)+Math.floor(Math.random()*5)));
       const { error } = await db.from('office_tasks').update({
         status:'queued', attempts:Math.max(0,Number(t.attempts||1)-1),
         locked_by:null, locked_at:null, next_attempt_at:new Date(Date.now()+retrySeconds*1000).toISOString(),

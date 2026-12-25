@@ -6,74 +6,62 @@ const db = createClient(url, serviceKey, { auth: { persistSession: false } });
 const corsHeaders = { "access-control-allow-origin": "*", "access-control-allow-headers": "authorization, apikey, content-type, x-client-info", "access-control-allow-methods": "POST, OPTIONS", "content-type": "application/json", "cache-control": "no-store" };
 const json = (body: unknown, status = 200, extraHeaders:Record<string,string>={}) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, ...extraHeaders } });
 const clamp = (s: unknown, n = 12000) => String(s ?? "").slice(0, n);
-const retryableStatus = (status:number) => [408,429,500,502,503,504].includes(status);
-const wait = (ms:number) => new Promise(resolve=>setTimeout(resolve,ms));
-const GEMINI_KEY = Deno.env.get("GEMINI_API_KEY") ?? "";
-const GEMINI_MODELS = ["gemini-3.5-flash-lite","gemini-3.1-flash-lite"];
-async function askGemini(_ownerId:string,_taskId:string,system:string,prompt:string,traceInput:unknown=[]){
+const HERMES_GATEWAY_URL = url + "/functions/v1/hermes-gateway";
+function retryAfterSeconds(value:unknown, fallback=15){
+  const raw=String(value??"").trim();
+  const seconds=Number(raw);
+  if(Number.isFinite(seconds)&&seconds>0)return Math.min(86400,Math.ceil(seconds));
+  const dateMs=Date.parse(raw);
+  if(Number.isFinite(dateMs))return Math.max(1,Math.min(86400,Math.ceil((dateMs-Date.now())/1000)));
+  return fallback;
+}
+async function askGemini(ownerId:string,taskId:string,system:string,prompt:string,traceInput:unknown=[]){
   const trace:any[]=Array.isArray(traceInput)?traceInput:[];
-  if(!GEMINI_KEY) throw new Error("GEMINI_API_KEY tidak tersedia pada office-self-repair.");
-  let lastError="Gemini tidak mengembalikan jawaban.";
-  for(const model of GEMINI_MODELS){
-    const started=Date.now();let status=0;let gateAcquired=false;let retryAfterSeconds=60;
-    try{
-      const gate=await db.rpc("office_gemini_acquire",{p_worker:"self-repair:"+_taskId});
-      if(gate.error) throw new Error("GEMINI_GATE_ERROR: "+gate.error.message);
-      if(!gate.data?.granted){
-        const retryAt=gate.data?.retry_at?new Date(gate.data.retry_at).getTime():Date.now()+15000;
-        retryAfterSeconds=Math.max(5,Math.min(86400,Math.ceil((retryAt-Date.now())/1000)));
-        throw new Error("Gemini HTTP 429: shared quota gate "+String(gate.data?.reason||"blocked")+"; retry_after_seconds="+retryAfterSeconds);
-      }
-      gateAcquired=true;
-      const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+model+":generateContent",{
-        method:"POST",
-        headers:{"content-type":"application/json","x-goog-api-key":GEMINI_KEY},
-        body:JSON.stringify({
-          systemInstruction:{parts:[{text:system}]},
-          contents:[{role:"user",parts:[{text:prompt}]}],
-          generationConfig:{temperature:0.2,maxOutputTokens:3000,responseMimeType:"application/json"}
-        }),
-        signal:AbortSignal.timeout(50000)
-      });
-      status=response.status;
-      const retryHeader=response.headers.get("retry-after");
-      if(retryHeader){
-        const seconds=Number(retryHeader),dateMs=Date.parse(retryHeader);
-        if(Number.isFinite(seconds)&&seconds>0)retryAfterSeconds=Math.min(86400,Math.ceil(seconds));
-        else if(Number.isFinite(dateMs))retryAfterSeconds=Math.max(1,Math.min(86400,Math.ceil((dateMs-Date.now())/1000)));
-      }
-      if(!response.ok){
-        const detail=(await response.text()).slice(0,600);
-        lastError="Gemini "+model+" HTTP "+status+": "+detail;
-        trace.push({provider:"gemini",model,http_status:status,duration_ms:Date.now()-started,outcome:"failed",error:lastError});
-        if(status===429) break;
-        if([404,408,500,502,503,504].includes(status)) continue;
-        throw new Error(lastError);
-      }
-      const data=await response.json();
-      const content=data?.candidates?.[0]?.content?.parts?.map((part:any)=>part?.text||"").join("")||"";
-      if(!content.trim()){
-        lastError="Gemini "+model+" mengembalikan respons kosong.";
-        trace.push({provider:"gemini",model,http_status:status,duration_ms:Date.now()-started,outcome:"empty_response"});
-        continue;
-      }
-      trace.push({provider:"gemini",model,http_status:status,duration_ms:Date.now()-started,outcome:"success"});
-      return content;
-    }catch(error){
-      lastError=error instanceof Error?error.message:String(error);
-      trace.push({provider:"gemini",model,http_status:status||null,duration_ms:Date.now()-started,outcome:"failed",error:lastError.slice(0,600)});
-      if(/HTTP 429|quota|rate.?limit/i.test(lastError)) break;
-    } finally {
-      if(gateAcquired){
-        const released=await db.rpc("office_gemini_release",{
-          p_status:status||null,p_error:status===429?lastError:null,
-          p_retry_after_seconds:status===429?retryAfterSeconds:null
-        });
-        if(released.error)console.error("Gemini quota gate release failed",released.error.message);
-      }
+  const rawToken=Array.from(crypto.getRandomValues(new Uint8Array(32))).map((b)=>b.toString(16).padStart(2,"0")).join("");
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(rawToken));
+  const tokenHash=Array.from(new Uint8Array(digest)).map((b)=>b.toString(16).padStart(2,"0")).join("");
+  const {error:grantError}=await db.from("hermes_task_tokens").insert({
+    token_hash:tokenHash,owner_id:ownerId,task_id:taskId,
+    expires_at:new Date(Date.now()+5*60*1000).toISOString(),max_requests:1
+  });
+  if(grantError)throw new Error("Tidak dapat membuat token Self-Repair untuk Hermes Gateway: "+grantError.message);
+  const started=Date.now();
+  let status=0;
+  try{
+    const response=await fetch(HERMES_GATEWAY_URL,{
+      method:"POST",
+      headers:{"content-type":"application/json",authorization:"Bearer "+rawToken},
+      body:JSON.stringify({
+        model:"gemini-3.8-flash",
+        messages:[{role:"system",content:system},{role:"user",content:prompt}],
+        temperature:0.2,max_tokens:3000,response_mime_type:"application/json"
+      }),
+      signal:AbortSignal.timeout(65000)
+    });
+    status=response.status;
+    const payload=await response.json().catch(()=>({}));
+    const content=payload?.choices?.[0]?.message?.content;
+    if(!response.ok||typeof content!=="string"||!content.trim()){
+      const retry=retryAfterSeconds(payload?.error?.retry_after_seconds??response.headers.get("retry-after"),status===429?30:15);
+      const detail=String(payload?.error?.message||"Hermes Gateway tidak mengembalikan konten JSON.").slice(0,700);
+      const error= new Error("Hermes Gateway HTTP "+(status||502)+": "+detail+(retry>0?"; retry_after_seconds="+retry:""));
+      Object.assign(error,{httpStatus:status||502,retryAfter:retry});
+      trace.push({provider:"hermes-gateway",model:String(payload?.model||"gemini"),http_status:status||null,duration_ms:Date.now()-started,outcome:"failed",error:detail});
+      throw error;
     }
+    trace.push({provider:"hermes-gateway",model:String(payload?.model||"gemini"),http_status:status,duration_ms:Date.now()-started,outcome:"success"});
+    return content;
+  }catch(error){
+    if((error as any)?.httpStatus)throw error;
+    const detail=error instanceof Error?error.message:String(error);
+    const wrapped=new Error("Hermes Gateway tidak dapat dihubungi: "+detail+"; retry_after_seconds=15");
+    Object.assign(wrapped,{httpStatus:503,retryAfter:15});
+    trace.push({provider:"hermes-gateway",model:"gemini",http_status:null,duration_ms:Date.now()-started,outcome:"failed",error:detail.slice(0,600)});
+    throw wrapped;
+  }finally{
+    const {error:revokeError}=await db.from("hermes_task_tokens").update({revoked_at:new Date().toISOString()}).eq("token_hash",tokenHash);
+    if(revokeError)console.error("Self-Repair Hermes token revoke failed",revokeError.message);
   }
-  throw new Error("Semua model Gemini yang dikonfigurasi gagal; tidak ada provider lain yang dipakai. "+lastError);
 }
 function parseJson(raw: string) {
   try { return JSON.parse(raw); } catch {}
