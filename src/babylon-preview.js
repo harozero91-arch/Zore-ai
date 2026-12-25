@@ -86,7 +86,7 @@ function proceduralTexture(name,kind,base,seed=1){
  }
  texture.wrapU=texture.wrapV=1;texture.uScale=kind==="plaster"?1:2.5;texture.vScale=kind==="plaster"?1:2.5;texture.update(false);return texture;
 }
-function applyTexture(material,texture){material.albedoTexture=texture;material.albedoColor=Color3.White();material.useAlphaFromAlbedoTexture=false;texture.wrapU=Texture.WRAP_ADDRESSMODE;texture.wrapV=Texture.WRAP_ADDRESSMODE;texture.anisotropicFilteringLevel=mobile?8:8;}
+function applyTexture(material,texture){material.albedoTexture=texture;material.albedoColor=Color3.White();material.useAlphaFromAlbedoTexture=false;texture.wrapU=Texture.WRAP_ADDRESSMODE;texture.wrapV=Texture.WRAP_ADDRESSMODE;texture.anisotropicFilteringLevel=mobile?4:8;}
 function proceduralSurfaceMaps(name,kind,seed=1){
  const size=512,height=new Float32Array(size*size);let state=seed>>>0;
  const rand=()=>{state=(state*1664525+1013904223)>>>0;return state/4294967296;};
@@ -110,7 +110,7 @@ function proceduralSurfaceMaps(name,kind,seed=1){
  for(const t of [normal,rough]){t.wrapU=Texture.WRAP_ADDRESSMODE;t.wrapV=Texture.WRAP_ADDRESSMODE;t.anisotropicFilteringLevel=mobile?4:8;}
  return {normal,rough};
 }
-function applySurfaceMaps(material,maps){material.bumpTexture=maps.normal;material.metallicTexture=maps.rough;material.useRoughnessFromMetallicTextureGreen=false;material.useRoughnessFromMetallicTextureBlue=false;material.useMetallnessFromMetallicTextureBlue=false;material.invertNormalMapY=false;}
+function applySurfaceMaps(material,maps){material.bumpTexture=maps.normal;material.bumpTexture.level=.22;material.metallicTexture=maps.rough;material.useRoughnessFromMetallicTextureGreen=true;material.useRoughnessFromMetallicTextureBlue=false;material.useMetallnessFromMetallicTextureBlue=false;material.invertNormalMapY=false;}
 const stoneTexture=proceduralTexture("procedural ivory stone grain","stone","#d4cfc4",12);
 const oakTexture=proceduralTexture("procedural natural oak grain","oak","#b38b62",24);
 const plasterTexture=proceduralTexture("procedural limestone plaster","plaster","#eee9df",36);
@@ -1627,8 +1627,16 @@ for(const mesh of scene.meshes){if(mesh.name.includes("employee")||mesh.name.inc
 const renderPipeline=new DefaultRenderingPipeline("zorePhotorealPipeline",true,scene,[camera]);
 renderPipeline.fxaaEnabled=true;
 renderPipeline.samples=mobile?1:4;
-renderPipeline.imageProcessingEnabled=false;
-renderPipeline.bloomEnabled=false;
+// Re-enable the scene tone-mapping/contrast configuration for a more natural final image.
+// Keep bloom desktop-only so Android devices avoid an unnecessary full-screen post-process.
+renderPipeline.imageProcessingEnabled=true;
+renderPipeline.bloomEnabled=!mobile;
+renderPipeline.bloomThreshold=.88;
+renderPipeline.bloomWeight=.12;
+renderPipeline.bloomKernel=mobile?32:48;
+renderPipeline.sharpenEnabled=true;
+renderPipeline.sharpen.edgeAmount=mobile?.12:.20;
+renderPipeline.sharpen.colorAmount=.25;
 function applyQuality(next){
  quality=next;
  const level=next==="high"?(mobile?.9:.75):next==="low"?(mobile?1.5:1.35):(mobile?.9:.85);
