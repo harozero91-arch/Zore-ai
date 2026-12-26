@@ -317,8 +317,8 @@ function findRoomPath(start,end,room) {
   compact.push(end);
   return compact;
 }
-function moveCharacter(c,roomId) {
-  const target=roomAnchor(roomId),currentRoom=roomRects.find(r=>r.id===c.roomId)||roomRects[0];
+function moveCharacter(c,roomId,targetOverride=null) {
+  const target=targetOverride||roomAnchor(roomId),currentRoom=roomRects.find(r=>r.id===c.roomId)||roomRects[0];
   const destinationRoom=roomRects.find(r=>r.id===roomId)||roomRects[0];
   const currentDoor=roomDoor(currentRoom.id),targetDoor=roomDoor(destinationRoom.id);
   if(c.floor!==target.floor&&activeFloor!=='all')setFloor('all');
@@ -345,7 +345,7 @@ function moveCharacter(c,roomId) {
 function floorY(fi) { return WORLD.top+(3-fi)*WORLD.floorHeight; }
 function updateMovement(dt) {
   for (const c of characters) {
-    if(c.returnAt&&Date.now()>=new Date(c.returnAt).getTime()&&!c.route.length){const destination=c.returnRoomId||c.workRoomId;c.returnAt=null;c.returnRoomId=null;if(destination)moveCharacter(c,destination);}
+    if(c.returnAt&&Date.now()>=new Date(c.returnAt).getTime()&&!c.route.length){const destination=c.returnRoomId||c.workRoomId;c.returnAt=null;c.returnRoomId=null;const room=roomRects.find(r=>r.id===destination);if(room)moveCharacter(c,destination,employeeSeatPosition(c.idx,room));}
     if (!c.route.length) continue;
     const t=c.target,dx=t.x-c.x,dy=t.y-c.y,dist=Math.hypot(dx,dy);
     const speed=95;
