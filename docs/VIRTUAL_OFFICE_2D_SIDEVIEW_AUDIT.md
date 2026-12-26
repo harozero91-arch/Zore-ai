@@ -42,11 +42,12 @@ Read-only operational snapshot during this audit:
 2. Added a connected four-floor 2D cutaway scene, room selection, floor focus, pan, zoom, and return-to-main link.
 3. Added a Canvas 2D simulation loop with animated employee figures, room/floor assignment, click-to-select, multi-select on touch, and room navigation through door/corridor/stair waypoints.
 4. Loads the authenticated owner's actual `office_employees`, `office_tasks`, `office_employee_minds`, recent `office_ai_chat_messages`, and `office_activity`.
-5. Shows chat bubbles only for employee messages within the recent display window; historical chat is shown as a timestamped feed, not presented as a live conversation.
-6. Adds an explicit AI mind-cycle control calling `zore-ai-orchestrator` action `autonomous_mind_tick`; fresh Gemini-generated collaboration intent moves the employee toward the named colleague's room.
-7. When a fresh collaboration intent names a colleague, the same user-triggered cycle can initiate one `social_encounter` through the orchestrator. A separate two-employee interaction control is also available. Messages appear only after the backend returns/saves them.
-8. Persists positions/floors/room IDs to the existing `studio_character_states` row using owner-scoped RLS. No schema migration or seed data is added.
-9. Adds mouse-wheel and two-finger pinch zoom, plus pan and floor focus.
+5. Subscribes to the existing Supabase Realtime publication for owner-scoped changes to `office_employees`, `office_tasks`, `office_activity`, and `office_ai_chat_messages`; employee mind state is refreshed after an explicit orchestrator cycle because that table is not in the publication.
+6. Shows chat bubbles only for employee messages within the recent display window; historical chat is shown as a timestamped feed, not presented as a live conversation.
+7. Adds an explicit AI mind-cycle control calling `zore-ai-orchestrator` action `autonomous_mind_tick`; fresh Gemini-generated collaboration intent moves the employee toward the named colleague's room.
+8. When a fresh collaboration intent names a colleague, the same user-triggered cycle can initiate one `social_encounter` through the orchestrator. A separate two-employee interaction control is also available. Messages appear only after the backend returns/saves them.
+9. Persists positions/floors/room IDs to the existing `studio_character_states` row using owner-scoped RLS. No schema migration or seed data is added.
+10. Adds mouse-wheel and two-finger pinch zoom, plus pan and floor focus.
 
 ## Known limitations / gates before production
 
@@ -54,7 +55,7 @@ Read-only operational snapshot during this audit:
 - AI calls are user-triggered in this phase to avoid unbounded Gemini quota consumption. No background AI polling is started by the preview.
 - The current task snapshot is failed; the game must not show an employee as working on that task.
 - The legacy `zore-ai-chat` Edge Function version 15 still contains a Groq fallback path. The new 2D page does not use it; remove or isolate that legacy fallback before any broader production cutover to maintain the Gemini-only policy.
-- Latest branch commit `3d3453fc48a40731e09e62fddd14dad1c39590ff` has a Vercel Preview deployment in `READY` state.
+- Application code commit `3d3453fc48a40731e09e62fddd14dad1c39590ff` has a Vercel Preview deployment in `READY` state; subsequent branch changes are being rebuilt.
 - GitHub Actions `Employee Competency Tests` completed successfully for that commit.
 - The new module passes a JavaScript syntax parse check. Authenticated browser QA on Android and desktop is still required.
 - Production entrypoint, existing 3D modules, employee responsibilities, Supabase schema, and live task statuses remain unchanged.
