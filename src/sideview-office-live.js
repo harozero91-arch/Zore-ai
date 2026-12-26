@@ -104,7 +104,8 @@ function layoutRooms() {
 }
 function roomForEmployee(idx) { return HOME[Number(idx)]?.[0] || 'main-lobby'; }
 function workstationSlots(room) {
-  const count=Math.max(1,Math.floor((room.w-28)/54));
+  const assigned=employees.filter(e=>roomForEmployee(e.idx)===room.id).length;
+  const count=Math.max(1,assigned,Math.floor((room.w-28)/54));
   const groundY=room.y+room.h-13;
   return Array.from({length:count},(_,i)=>({
     x:count===1?room.cx:room.x+24+i*(room.w-48)/(count-1),
