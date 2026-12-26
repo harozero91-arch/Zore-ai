@@ -585,6 +585,8 @@ async function runIntentConversation() {
   if(data?.error||data?.success===false)throw new Error(data?.message||data?.error||'Interaksi otomatis tidak dikonfirmasi.');
   await loadData();draw();
   handledIntents[String(initiator.idx)]=initiator.mind.updated_at;
+  const refreshedPeer=characters.find(c=>c.idx===peer.idx);
+  if(refreshedPeer?.mind&&isFresh(refreshedPeer.mind.updated_at))handledIntents[String(refreshedPeer.idx)]=refreshedPeer.mind.updated_at;
   const meetingPair=[initiator.idx,peer.idx];
   sendPairToMeeting(meetingPair);
   await saveState();
