@@ -105,7 +105,7 @@ function makeCharacters() {
   // A fresh Gemini-generated collaboration intention becomes a real in-office visit.
   for (const c of characters) {
     if (!c.mind || !isFresh(c.mind.updated_at)) continue;
-    const match=String(c.mind.initiative||'').match(/^Diskusi dengan\\s+(.+?)(?:[.,]|$)/i);
+    const match=String(c.mind.initiative||'').match(/^Diskusi dengan\s+(.+?)(?:[.,]|$)/i);
     if (!match) continue;
     const peer=characters.find(p=>p.idx!==c.idx&&p.name.toLowerCase()===match[1].trim().toLowerCase());
     if (peer && c.roomId!==peer.roomId) moveCharacter(c,peer.roomId);
