@@ -380,9 +380,9 @@ async function refresh() {
   finally{loading=false;updateHeader();draw();}
 }
 async function runIntentConversation() {
-  const initiator=characters.find(c=>c.mind&&isFresh(c.mind.updated_at)&&/^Diskusi dengan\\s+/i.test(c.mind.initiative||''));
+  const initiator=characters.find(c=>c.mind&&isFresh(c.mind.updated_at)&&/^Diskusi dengan\s+/i.test(c.mind.initiative||''));
   if(!initiator)return false;
-  const match=String(initiator.mind.initiative||'').match(/^Diskusi dengan\\s+(.+?)(?:[.,]|$)/i);
+  const match=String(initiator.mind.initiative||'').match(/^Diskusi dengan\s+(.+?)(?:[.,]|$)/i);
   if(!match)return false;
   const peer=characters.find(p=>p.idx!==initiator.idx&&p.name.toLowerCase()===match[1].trim().toLowerCase());
   if(!peer)return false;
