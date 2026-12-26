@@ -44,11 +44,12 @@ Read-only operational snapshot during this audit:
 4. Loads the authenticated owner's actual `office_employees`, `office_tasks`, `office_employee_minds`, recent `office_ai_chat_messages`, and `office_activity`.
 5. Subscribes to the existing Supabase Realtime publication for owner-scoped changes to `office_employees`, `office_tasks`, `office_activity`, and `office_ai_chat_messages`; employee mind state is refreshed after an explicit orchestrator cycle because that table is not in the publication.
 6. Shows chat bubbles only for employee messages within the recent display window; historical chat is shown as a timestamped feed, not presented as a live conversation.
-7. Adds an explicit AI mind-cycle control calling `zore-ai-orchestrator` action `autonomous_mind_tick`; fresh Gemini-generated collaboration intent moves the employee toward the named colleague's room.
-8. When a fresh collaboration intent names a colleague, the same user-triggered cycle can initiate one `social_encounter` through the orchestrator. A separate two-employee interaction control is also available. Messages appear only after the backend returns/saves them.
+7. Adds an explicit AI mind-cycle control calling `zore-ai-orchestrator` action `autonomous_mind_tick`; fresh Gemini-generated collaboration intent is acted on once (deduplicated by saved intent timestamp).
+8. A fresh collaboration intent can initiate one `social_encounter` through the orchestrator. Participants move to the meeting room, recorded messages appear as speech bubbles, and a persisted return-to-work schedule sends them back to their assigned rooms. A separate two-employee interaction control is also available.
 9. Persists positions/floors/room IDs to the existing `studio_character_states` row using owner-scoped RLS. No schema migration or seed data is added.
 10. Adds mouse-wheel and two-finger pinch zoom, plus pan and floor focus.
 11. Adds a persisted Build Mode: rename rooms, change room function, upgrade room level, add/select/move/delete furniture, and inspect approximate room capacity and current occupancy.
+12. Adds a persisted return-to-work timer after recorded social encounters so a refresh does not silently discard the scheduled return.
 
 ## Known limitations / gates before production
 
