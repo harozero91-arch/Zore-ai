@@ -621,7 +621,7 @@ async function saveState() {
 async function refresh() {
   if(loading)return;
   loading=true;updateHeader();setNotice('Memuat roster, tugas, percakapan, dan posisi kantor dari Supabase…');
-  try {await loadData();setNotice('Data aktual berhasil dimuat. Roster '+employees.length+' karyawan.','success');}
+  try {await loadData();setNotice(employees.length===22?'Data aktual berhasil dimuat: seluruh 22 karyawan terdaftar.':'Data aktual berhasil dimuat: '+employees.length+' dari target 22 karyawan ditemukan di Supabase. Tidak ada identitas tambahan yang dibuat otomatis.','success');}
   catch(error){currentUserReady=false;setNotice(error.message||String(error),'error');}
   finally{loading=false;updateHeader();draw();}
 }
