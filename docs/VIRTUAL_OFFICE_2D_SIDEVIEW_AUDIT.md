@@ -41,7 +41,7 @@ Read-only operational snapshot during this audit:
 
 1. Added `sideview-office.html` as a separate route and registered it in `vite.config.js` as a multi-page build input; production `virtual-office.html` remains unchanged.
 2. Added a connected four-floor 2D cutaway scene, room selection, floor focus, pan, zoom, and return-to-main link.
-3. Added a Canvas 2D simulation loop with animated employee figures, room/floor assignment, click-to-select, multi-select on touch, and room navigation through door/corridor/stair waypoints.
+3. Added a Canvas 2D simulation loop with animated employee figures, room/floor assignment, click-to-select, multi-select on touch, and room navigation through doors, corridors, stairs, and a room-grid route planner that steers around workstation/furniture obstacles.
 4. Loads the authenticated owner's actual `office_employees`, `office_tasks`, `office_employee_minds`, recent `office_ai_chat_messages`, and `office_activity`.
 5. Subscribes to the existing Supabase Realtime publication for owner-scoped changes to `office_employees`, `office_tasks`, `office_activity`, and `office_ai_chat_messages`; employee mind state is refreshed after an explicit orchestrator cycle because that table is not in the publication.
 6. Shows chat bubbles only for employee messages within the recent display window; historical chat is shown as a timestamped feed, not presented as a live conversation.
@@ -51,16 +51,16 @@ Read-only operational snapshot during this audit:
 10. Adds mouse-wheel and two-finger pinch zoom, plus pan and floor focus.
 11. Adds a persisted Build Mode: rename rooms, change room function, upgrade room level, add/select/move/delete furniture, drag-and-drop placement, and inspect approximate room capacity and current occupancy.
 12. Aligns character spawn points with rendered workstation seats; employees only use the seated pose when their position is within a real chair/workstation anchor. Additional registered employees receive role-based room placement.
-12. Adds a persisted return-to-work timer after recorded social encounters so a refresh does not silently discard the scheduled return.
+13. Adds a persisted return-to-work timer after recorded social encounters so a refresh does not silently discard the scheduled return.
 
 ## Known limitations / gates before production
 
-- This is the first live-data simulation layer, not a finished game. Sprite-sheet art, full animation states (sit/work/talk), furniture editing, full collision-aware navigation, and automated return-to-work behavior remain to be implemented.
+- This is the first live-data simulation layer, not a finished game. Sprite-sheet character art, richer distinct work/talk/meeting animations, furniture collision validation and drag-placement constraints, character-to-character collision avoidance, and automated background behavior remain to be implemented. Basic room obstacle-aware route planning and a persisted return-to-work schedule are now present.
 - AI calls are user-triggered in this phase to avoid unbounded Gemini quota consumption. No background AI polling is started by the preview.
 - The current task snapshot is failed; the game must not show an employee as working on that task.
 - The legacy `zore-ai-chat` Edge Function version 15 still contains a Groq fallback path. The new 2D page does not use it; remove or isolate that legacy fallback before any broader production cutover to maintain the Gemini-only policy.
-- Vercel Preview for commit `0d7b6a29787237c2964dcc97d4e9d4a6595d8d8d` is `READY`; the build output explicitly includes `dist/sideview-office.html` and its side-view CSS asset. Authenticated browser QA on Android and desktop is still required.
-- GitHub Actions `Employee Competency Tests` completed successfully for that commit.
+- An earlier Vercel Preview for commit `0d7b6a29787237c2964dcc97d4e9d4a6595d8d8d` is `READY` and emitted `dist/sideview-office.html` plus its CSS asset. The latest route-planning changes are being rebuilt; authenticated browser QA on Android and desktop is still required.
+- GitHub Actions `Employee Competency Tests` completed successfully on the preceding branch revision; the latest route-planning revision still needs its own CI result.
 - The new module passes a JavaScript syntax parse check. Authenticated browser QA on Android and desktop is still required.
 - Production entrypoint, existing 3D modules, employee responsibilities, Supabase schema, and live task statuses remain unchanged.
 
