@@ -59,6 +59,7 @@ let selectedRoomId = null;
 let selectedFurnitureId = null;
 let furniture = [];
 let roomOverrides = {};
+let handledIntents = {};
 let activeFloor = 'all';
 let scale = 1;
 let offsetX = 0;
@@ -116,7 +117,7 @@ function makeCharacters() {
     const start = saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)
       ? {x:saved.x,y:saved.y,floor:savedFloor,roomId:savedRoom?.id||FLOORS[savedFloor].rooms[0][0]}
       : home;
-    return {...employee,idx,...start,home,from:{...start},target:{...start},route:[],routeStep:0,
+    return {...employee,idx,...start,home,workRoomId:saved?.workRoomId||home.roomId,returnRoomId:saved?.returnRoomId||null,returnAt:saved?.returnAt||null,from:{...start},target:{...start},route:[],routeStep:0,
       phase:idx*1.17,walk:0,blink:0,selected:false,task:null,latestTask:null,mind:null,bubble:null};
   });
   for (const c of characters) {
@@ -128,7 +129,7 @@ function makeCharacters() {
   }
   // A fresh Gemini-generated collaboration intention becomes a real in-office visit.
   for (const c of characters) {
-    if (!c.mind || !isFresh(c.mind.updated_at)) continue;
+    if (!c.mind || !isFresh(c.mind.updated_at) || handledIntents[String(c.idx)]===c.mind.updated_at) continue;
     const match=String(c.mind.initiative||'').match(/^Diskusi dengan\s+(.+?)(?:[.,]|$)/i);
     if (!match) continue;
     const peer=characters.find(p=>p.idx!==c.idx&&p.name.toLowerCase()===match[1].trim().toLowerCase());
@@ -199,6 +200,7 @@ async function loadData() {
   characterState=stateRes.data?.state||{};
   furniture=Array.isArray(characterState.furniture)?characterState.furniture:[];
   roomOverrides=characterState.rooms&&typeof characterState.rooms==='object'?characterState.rooms:{};
+  handledIntents=characterState.handledIntents&&typeof characterState.handledIntents==='object'?characterState.handledIntents:{};
   if (!employees.length) throw new Error('Tidak ditemukan roster karyawan untuk akun ini.');
   if (employees.length !== 12) console.warn('Roster aktual ZORE:',employees.length,'— UI mengikuti jumlah database, bukan angka tetap.');
   makeCharacters();
@@ -249,6 +251,7 @@ function moveCharacter(c,roomId) {
 function floorY(fi) { return WORLD.top+(3-fi)*WORLD.floorHeight; }
 function updateMovement(dt) {
   for (const c of characters) {
+    if(c.returnAt&&Date.now()>=new Date(c.returnAt).getTime()&&!c.route.length){const destination=c.returnRoomId||c.workRoomId;c.returnAt=null;c.returnRoomId=null;if(destination)moveCharacter(c,destination);}
     if (!c.route.length) continue;
     const t=c.target,dx=t.x-c.x,dy=t.y-c.y,dist=Math.hypot(dx,dy);
     const speed=95;
@@ -549,8 +552,8 @@ async function saveState() {
   lastSave=performance.now();dirty=false;
   const state={
     version:1,
-    employees:Object.fromEntries(characters.map(c=>[String(c.idx),{x:Number(c.x.toFixed(2)),y:Number(c.y.toFixed(2)),floor:c.floor,roomId:c.roomId}])),
-    furniture,rooms:roomOverrides,updatedAt:new Date().toISOString()
+    employees:Object.fromEntries(characters.map(c=>[String(c.idx),{x:Number(c.x.toFixed(2)),y:Number(c.y.toFixed(2)),floor:c.floor,roomId:c.roomId,workRoomId:c.workRoomId,returnRoomId:c.returnRoomId,returnAt:c.returnAt}])),
+    furniture,rooms:roomOverrides,handledIntents,updatedAt:new Date().toISOString()
   };
   const {error}=await supabase.from('studio_character_states').upsert({owner_id:ownerId,state,updated_at:new Date().toISOString()},{onConflict:'owner_id'});
   if(error){dirty=true;setNotice('Posisi belum tersimpan: '+error.message,'error');}
@@ -581,6 +584,10 @@ async function runIntentConversation() {
   if(error)throw error;
   if(data?.error||data?.success===false)throw new Error(data?.message||data?.error||'Interaksi otomatis tidak dikonfirmasi.');
   await loadData();draw();
+  handledIntents[String(initiator.idx)]=initiator.mind.updated_at;
+  const meetingPair=[initiator.idx,peer.idx];
+  sendPairToMeeting(meetingPair);
+  await saveState();
   if(Array.isArray(data?.messages)&&data.messages.length){
     const until=Date.now()+12000;
     for(const msg of data.messages){const person=characters.find(x=>x.idx===Number(msg.employee_idx));if(person)person.bubble={text:String(msg.content||'').slice(0,95),until};}
@@ -600,9 +607,19 @@ async function runMindCycle() {
   }catch(error){setNotice('Siklus AI tidak berhasil: '+(error.message||String(error)),'error');}
   finally{loading=false;updateHeader();}
 }
+function sendPairToMeeting(indices) {
+  const pair=characters.filter(c=>indices.includes(c.idx));
+  for(const person of pair){
+    moveCharacter(person,'meeting');
+    person.returnRoomId=person.workRoomId||person.roomId;
+    person.returnAt=new Date(Date.now()+18000).toISOString();
+  }
+  dirty=true;draw();
+}
 async function runSocialEncounter() {
   const pair=characters.filter(c=>selected.has(c.idx));
   if(pair.length!==2)return;
+  const pairIndices=pair.map(c=>c.idx);
   loading=true;updateHeader();setNotice('Memulai interaksi nyata dua karyawan melalui Orchestrator, Hermes, dan Gemini…');
   try{
     const {data,error}=await supabase.functions.invoke('zore-ai-orchestrator',{body:{
@@ -612,6 +629,8 @@ async function runSocialEncounter() {
     if(error)throw error;
     if(data?.error||data?.success===false)throw new Error(data.message||data.error||'Orchestrator tidak mengonfirmasi percakapan.');
     await loadData();draw();
+    sendPairToMeeting(pairIndices);
+    await saveState();
     if(Array.isArray(data?.messages)&&data.messages.length){
       const now=Date.now();
       for(const msg of data.messages){const c=characters.find(x=>x.idx===Number(msg.employee_idx));if(c)c.bubble={text:String(msg.content||'').slice(0,95),until:now+12000};}
