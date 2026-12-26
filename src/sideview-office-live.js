@@ -1,0 +1,412 @@
+import { supabase } from './supabase.js';
+
+const canvas = document.querySelector('#office-scene');
+const ctx = canvas?.getContext('2d');
+const wrap = canvas?.parentElement;
+const card = document.querySelector('#room-card');
+const statusNode = document.querySelector('#sv-live-status');
+const countNode = document.querySelector('#sv-employee-count');
+const taskNode = document.querySelector('#sv-task-count');
+const noticeNode = document.querySelector('#sv-notice');
+const aiButton = document.querySelector('#sv-ai-cycle');
+const chatButton = document.querySelector('#sv-social-chat');
+const refreshButton = document.querySelector('#sv-refresh');
+if (!canvas || !ctx || !wrap) throw new Error('ZORE Side-view canvas tidak ditemukan.');
+
+const FLOORS = [
+  { label: 'LANTAI 1 · PUBLIC & LOUNGE', rooms: [
+    ['main-lobby','MAIN LOBBY'],['reception','RECEPTION'],['waiting','WAITING LOUNGE'],['pantry','PANTRY'],['rest','EMPLOYEE REST']
+  ]},
+  { label: 'LANTAI 2 · BUSINESS', rooms: [
+    ['marketing','MARKETING'],['finance','FINANCE'],['hr','HUMAN RESOURCES'],['operations','OPERATIONS']
+  ]},
+  { label: 'LANTAI 3 · PRODUCTION', rooms: [
+    ['development','DEVELOPMENT'],['design','DESIGN STUDIO'],['it','IT SUPPORT'],['qa','QUALITY ASSURANCE'],['game','GAME DEVELOPMENT']
+  ]},
+  { label: 'LANTAI 4 · EXECUTIVE & RESEARCH', rooms: [
+    ['executive','EXECUTIVE OFFICE'],['research','AI RESEARCH LAB'],['rnd','R&D CENTER'],['strategy','BUSINESS STRATEGY'],['meeting','MEETING ROOM']
+  ]}
+];
+const HOME = {
+  0:['executive',3], 1:['operations',1], 2:['development',2], 3:['design',2],
+  4:['design',2], 5:['design',2], 6:['game',2], 7:['qa',2],
+  8:['research',3], 9:['rnd',3], 10:['game',2], 11:['it',2]
+};
+const PALETTE = ['#d49b62','#5aa5c8','#b77ab2','#77b69a','#c58d75','#8c9ed1','#d1b35e','#6daeb1','#b58a62','#9b85c8','#579b91','#7398bd'];
+const WORLD = { width: 1040, height: 700, left: 90, top: 54, buildingWidth: 860, floorHeight: 148, stairWidth: 64 };
+let ownerId = null;
+let employees = [];
+let tasks = [];
+let minds = [];
+let messages = [];
+let activity = [];
+let characterState = {};
+let characters = [];
+let roomRects = [];
+let selected = new Set();
+let activeFloor = 'all';
+let scale = 1;
+let offsetX = 0;
+let offsetY = 0;
+let pointer = null;
+let lastFrame = 0;
+let lastSave = 0;
+let dirty = false;
+let raf = 0;
+let loading = false;
+let currentUserReady = false;
+
+const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clamp = (n,min,max) => Math.max(min,Math.min(max,n));
+const roomFloor = id => FLOORS.findIndex(f => f.rooms.some(r => r[0] === id));
+const roomLabel = id => FLOORS.flatMap(f => f.rooms).find(r => r[0] === id)?.[1] || 'KANTOR';
+const isFresh = value => value && Date.now() - new Date(value).getTime() < 90000;
+
+function layoutRooms() {
+  roomRects = [];
+  const {left,top,buildingWidth,floorHeight,stairWidth} = WORLD;
+  FLOORS.forEach((floor,fi) => {
+    const y = top + (3-fi)*floorHeight;
+    const roomArea = buildingWidth - stairWidth - 16;
+    const gap = 5;
+    const widths = roomArea - gap*(floor.rooms.length-1);
+    const weights = floor.rooms.map((_,i) => [1.15,1,1.1,1.05,1][i] || 1);
+    const total = weights.reduce((a,b)=>a+b,0);
+    let x = left+8;
+    floor.rooms.forEach(([id,name],i) => {
+      const w = widths*weights[i]/total;
+      roomRects.push({id,name,floor:fi,x,y:y+25,w,h:floorHeight-43,cx:x+w/2,cy:y+floorHeight-43});
+      x += w+gap;
+    });
+  });
+}
+function roomForEmployee(idx) { return HOME[Number(idx)]?.[0] || 'main-lobby'; }
+function defaultPosition(idx) {
+  const room = roomRects.find(r=>r.id===roomForEmployee(idx)) || roomRects[0];
+  const peers = characters.filter(c=>c.roomId===room.id).length;
+  return {x:room.x+room.w*(.3+(.4*((Number(idx)%3)/2))),y:room.cy-13-(peers%2)*9,floor:room.floor,roomId:room.id};
+}
+function makeCharacters() {
+  characters = employees.map(employee => {
+    const idx = Number(employee.idx);
+    const saved = characterState.employees?.[String(idx)];
+    const home = defaultPosition(idx);
+    const start = saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)
+      ? {x:saved.x,y:saved.y,floor:clamp(Number(saved.floor)||0,0,3),roomId:saved.roomId||home.roomId}
+      : home;
+    return {...employee,idx,...start,home,from:{...start},target:{...start},route:[],routeStep:0,
+      phase:idx*1.17,walk:0,blink:0,selected:false,task:null,mind:null,bubble:null};
+  });
+  for (const c of characters) {
+    c.task = tasks.find(t=>Number(t.employee_idx)===c.idx && t.status==='in_progress') || null;
+    c.mind = minds.find(m=>Number(m.employee_idx)===c.idx) || null;
+    const msg = messages.find(m=>Number(m.employee_idx)===c.idx && isFresh(m.created_at));
+    if (msg) c.bubble = {text:String(msg.content||'').slice(0,95),until:Date.now()+Math.max(0,90000-(Date.now()-new Date(msg.created_at).getTime()))};
+  }
+}
+function setNotice(message,kind='info') {
+  if (!noticeNode) return;
+  noticeNode.textContent = message;
+  noticeNode.dataset.kind = kind;
+}
+function updateHeader() {
+  if (countNode) countNode.textContent = String(employees.length);
+  if (taskNode) taskNode.textContent = String(tasks.filter(t=>['in_progress','queued','processing','pending'].includes(t.status)).length);
+  if (statusNode) statusNode.textContent = currentUserReady ? 'DATA SUPABASE TERSAMBUNG' : 'MENUNGGU LOGIN';
+  if (chatButton) chatButton.disabled = selected.size !== 2 || !currentUserReady;
+  if (aiButton) aiButton.disabled = !currentUserReady || loading;
+}
+async function loadData() {
+  if (!supabase) throw new Error('Konfigurasi Supabase belum tersedia di halaman ini.');
+  const {data:{user},error:authError} = await supabase.auth.getUser();
+  if (authError) throw authError;
+  if (!user) {
+    currentUserReady=false;
+    updateHeader();
+    throw new Error('Silakan masuk ke akun ZORE terlebih dahulu agar data karyawan dapat dimuat.');
+  }
+  ownerId=user.id;
+  const [staffRes,taskRes,mindRes,messageRes,activityRes,stateRes] = await Promise.all([
+    supabase.from('office_employees').select('idx,name,role,persona').eq('owner_id',ownerId).order('idx'),
+    supabase.from('office_tasks').select('id,employee_idx,title,status,progress,updated_at,created_at').eq('owner_id',ownerId).order('updated_at',{ascending:false}).limit(200),
+    supabase.from('office_employee_minds').select('employee_idx,current_goal,initiative,motivation_state,updated_at').eq('owner_id',ownerId),
+    supabase.from('office_ai_chat_messages').select('employee_idx,content,message_kind,created_at,sender_type,recipient_indices').eq('owner_id',ownerId).eq('sender_type','employee').order('created_at',{ascending:false}).limit(24),
+    supabase.from('office_activity').select('employee_idx,kind,message,created_at').eq('owner_id',ownerId).order('created_at',{ascending:false}).limit(12),
+    supabase.from('studio_character_states').select('state,updated_at').eq('owner_id',ownerId).maybeSingle()
+  ]);
+  for (const result of [staffRes,taskRes,mindRes,messageRes,activityRes,stateRes]) if (result.error) throw result.error;
+  employees=staffRes.data||[];
+  tasks=taskRes.data||[];
+  minds=mindRes.data||[];
+  messages=messageRes.data||[];
+  activity=activityRes.data||[];
+  characterState=stateRes.data?.state||{};
+  if (!employees.length) throw new Error('Tidak ditemukan roster karyawan untuk akun ini.');
+  if (employees.length !== 12) console.warn('Roster aktual ZORE:',employees.length,'— UI mengikuti jumlah database, bukan angka tetap.');
+  makeCharacters();
+  currentUserReady=true;
+  updateHeader();
+  renderFeed();
+}
+function renderFeed() {
+  const feed=document.querySelector('#sv-activity-feed');
+  if (!feed) return;
+  const items=[];
+  for (const m of messages.slice(0,5)) {
+    const person=employees.find(e=>Number(e.idx)===Number(m.employee_idx));
+    items.push({at:m.created_at,label:person?.name||'Karyawan',text:String(m.content||'').slice(0,100),kind:'chat'});
+  }
+  for (const a of activity.slice(0,5)) {
+    const person=employees.find(e=>Number(e.idx)===Number(a.employee_idx));
+    items.push({at:a.created_at,label:person?.name||'Sistem ZORE',text:String(a.message||a.kind||'Aktivitas tercatat'),kind:'activity'});
+  }
+  items.sort((a,b)=>new Date(b.at)-new Date(a.at));
+  feed.innerHTML=items.slice(0,6).map(item=>'<div class="sv-feed-item"><b>'+esc(item.label)+'</b><span>'+esc(item.text)+'</span><small>'+new Date(item.at).toLocaleString('id-ID')+'</small></div>').join('')||'<p class="sv-empty">Belum ada catatan aktivitas.</p>';
+}
+function roomAnchor(roomId) {
+  const r=roomRects.find(x=>x.id===roomId)||roomRects[0];
+  return {x:r.cx,y:r.cy-14,floor:r.floor,roomId:r.id};
+}
+function moveCharacter(c,roomId) {
+  const target=roomAnchor(roomId);
+  const stairsX=WORLD.left+WORLD.buildingWidth-WORLD.stairWidth/2;
+  const points=[];
+  if (c.floor!==target.floor) {
+    points.push({x:stairsX,y:floorY(c.floor)+WORLD.floorHeight-32,floor:c.floor,roomId:c.roomId});
+    points.push({x:stairsX,y:floorY(target.floor)+WORLD.floorHeight-32,floor:target.floor,roomId:'stairs'});
+  }
+  points.push(target);
+  c.route=points;c.routeStep=0;c.target=points[0];c.roomId=roomId;
+  dirty=true;
+}
+function floorY(fi) { return WORLD.top+(3-fi)*WORLD.floorHeight; }
+function updateMovement(dt) {
+  for (const c of characters) {
+    if (!c.route.length) continue;
+    const t=c.target,dx=t.x-c.x,dy=t.y-c.y,dist=Math.hypot(dx,dy);
+    const speed=95;
+    if (dist<2) {
+      c.x=t.x;c.y=t.y;c.floor=t.floor;
+      c.routeStep++;
+      if (c.routeStep>=c.route.length) {c.route=[];c.home={x:c.x,y:c.y,floor:c.floor,roomId:c.roomId};dirty=true;}
+      else c.target=c.route[c.routeStep];
+    } else {
+      const step=Math.min(dist,speed*dt);
+      c.x+=dx/dist*step;c.y+=dy/dist*step;c.walk+=dt*10;
+    }
+  }
+}
+function rr(x,y,w,h,r,fill,stroke) {
+  ctx.beginPath();
+  if (ctx.roundRect) ctx.roundRect(x,y,w,h,r); else ctx.rect(x,y,w,h);
+  ctx.fillStyle=fill;ctx.fill();
+  if (stroke) {ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
+}
+function drawRoom(r) {
+  const floorShade=['#8a684d','#9a7655','#8b6b50','#a27b56'][r.floor];
+  rr(r.x,r.y,r.w,r.h,3,r.floor%2?'#18394a':'#1c4354','#527387');
+  ctx.fillStyle='#a4c2ce';ctx.font='bold 9px system-ui';ctx.textAlign='center';
+  ctx.fillText(r.name,r.cx,r.y+16,Math.max(40,r.w-8));
+  ctx.fillStyle='#4d7182';ctx.fillRect(r.x+4,r.y+r.h-12,r.w-8,7);
+  ctx.fillStyle=floorShade;ctx.fillRect(r.x+4,r.y+r.h-5,r.w-8,5);
+  // Windows and wall lamps
+  for(let i=0;i<Math.max(1,Math.floor(r.w/72));i++){
+    const wx=r.x+12+i*62;
+    if(wx<r.x+r.w-12){rr(wx,r.y+28,25,17,2,'#4b8294','#8ac5d1');ctx.fillStyle='#b8e4e8';ctx.fillRect(wx+11,r.y+28,2,17);}
+  }
+  // Functional desk cluster and visible seat positions
+  const deskCount=Math.max(1,Math.floor((r.w-24)/74));
+  for(let i=0;i<deskCount;i++){
+    const dx=r.x+15+i*((r.w-35)/deskCount);
+    ctx.fillStyle='#8b6040';ctx.fillRect(dx,r.y+r.h-43,42,7);
+    ctx.fillStyle='#c5d8d8';ctx.fillRect(dx+5,r.y+r.h-55,31,11);
+    ctx.fillStyle='#5dd5e6';ctx.fillRect(dx+8,r.y+r.h-52,25,5);
+    ctx.fillStyle='#54717d';ctx.fillRect(dx+19,r.y+r.h-36,4,10);
+    ctx.fillStyle='#a7b8bd';ctx.fillRect(dx+10,r.y+r.h-25,22,3);
+  }
+}
+function drawBuilding() {
+  const {left,top,buildingWidth,floorHeight,stairWidth}=WORLD;
+  rr(left-14,top-32,buildingWidth+28,floorHeight*4+44,7,'#0b2230','#6a91a3');
+  rr(left-24,top-50,buildingWidth+48,20,5,'#173e53','#73a9b8');
+  ctx.fillStyle='#7de5ee';ctx.font='900 12px system-ui';ctx.textAlign='center';ctx.fillText('ZORE AI  ·  HEADQUARTERS',left+buildingWidth/2,top-36);
+  for(let fi=0;fi<4;fi++){
+    const y=floorY(fi);
+    rr(left,y,buildingWidth,floorHeight-5,3,'#122d3d','#3f6679');
+    ctx.fillStyle='#b9d3da';ctx.font='bold 9px system-ui';ctx.textAlign='left';ctx.fillText(FLOORS[fi].label,left+10,y+14);
+    ctx.fillStyle='#8f6b4c';ctx.fillRect(left,y+floorHeight-12,buildingWidth,7);
+    roomRects.filter(r=>r.floor===fi).forEach(drawRoom);
+    // shared lift/stairwell visually connects every floor
+    rr(left+buildingWidth-stairWidth+5,y+22,stairWidth-10,floorHeight-34,3,'#244b60','#78a5b5');
+    ctx.fillStyle='#b7dce2';ctx.font='bold 8px system-ui';ctx.textAlign='center';
+    ctx.fillText('LIFT',left+buildingWidth-stairWidth/2,y+44);
+    ctx.strokeStyle='#9cc8d2';ctx.lineWidth=2;
+    ctx.beginPath();ctx.moveTo(left+buildingWidth-stairWidth+16,y+floorHeight-28);ctx.lineTo(left+buildingWidth-16,y+55);ctx.stroke();
+    for(let n=0;n<5;n++){ctx.beginPath();ctx.moveTo(left+buildingWidth-stairWidth+16+n*8,y+floorHeight-28-n*7);ctx.lineTo(left+buildingWidth-stairWidth+25+n*8,y+floorHeight-28-n*7);ctx.stroke();}
+    ctx.fillStyle='#294e61';ctx.fillRect(left-8,y,8,floorHeight-5);ctx.fillRect(left+buildingWidth,y,8,floorHeight-5);
+    if(activeFloor!=='all'&&Number(activeFloor)!==fi){ctx.fillStyle='#071522aa';ctx.fillRect(left,y,buildingWidth,floorHeight-5);}
+  }
+  ctx.fillStyle='#6f9cac';ctx.fillRect(left-24,top+floorHeight*4-5,buildingWidth+48,8);
+}
+function drawCharacter(c,now) {
+  const x=c.x,y=c.y;
+  if(activeFloor!=='all'&&Number(activeFloor)!==c.floor)return;
+  const walking=c.route.length>0;
+  const bob=walking?Math.sin(c.walk)*2:Math.sin(now/600+c.phase)*1.1;
+  const color=PALETTE[c.idx%PALETTE.length];
+  // shadow
+  ctx.fillStyle='#020a10aa';ctx.beginPath();ctx.ellipse(x,y+2,11,4,0,0,Math.PI*2);ctx.fill();
+  // legs and torso
+  ctx.strokeStyle='#172b39';ctx.lineWidth=4;ctx.lineCap='round';
+  ctx.beginPath();ctx.moveTo(x-4,y-11+bob);ctx.lineTo(x-5+(walking?Math.sin(c.walk)*3:0),y-2);ctx.moveTo(x+4,y-11+bob);ctx.lineTo(x+5-(walking?Math.sin(c.walk)*3:0),y-2);ctx.stroke();
+  rr(x-8,y-29+bob,16,19,4,color,'#1a3443');
+  ctx.fillStyle='#f1c6a5';ctx.beginPath();ctx.arc(x,y-36+bob,7,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#202a32';ctx.beginPath();ctx.arc(x,y-39+bob,7,Math.PI,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#f7f5e9';ctx.font='bold 8px system-ui';ctx.textAlign='center';
+  ctx.fillText(c.name.split(' ')[0],x,y+12,72);
+  if(c.task) {ctx.fillStyle='#62e0ac';ctx.beginPath();ctx.arc(x+10,y-32+bob,3,0,Math.PI*2);ctx.fill();}
+  if(selected.has(c.idx)){ctx.strokeStyle='#69e4f0';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-20,14,24,0,0,Math.PI*2);ctx.stroke();}
+  if(c.bubble&&c.bubble.until>Date.now()){
+    const text=c.bubble.text.replace(/\s+/g,' ').slice(0,42);
+    rr(x-60,y-68+bob,120,22,6,'#f1f7f8','#70d5e3');
+    ctx.fillStyle='#183040';ctx.font='9px system-ui';ctx.textAlign='center';ctx.fillText(text,x,y-54+bob,110);
+  }
+}
+function draw(now=performance.now()) {
+  const w=wrap.clientWidth,h=wrap.clientHeight,d=Math.min(devicePixelRatio||1,2);
+  if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d);}
+  ctx.setTransform(d,0,0,d,0,0);ctx.clearRect(0,0,w,h);
+  ctx.save();ctx.translate(w/2+offsetX,h/2+offsetY);ctx.scale(scale,scale);
+  ctx.fillStyle='#071a28';ctx.fillRect(-w,-h,w*2,h*2);
+  drawBuilding();
+  characters.slice().sort((a,b)=>a.y-b.y).forEach(c=>drawCharacter(c,now));
+  ctx.restore();
+  const selectedNames=characters.filter(c=>selected.has(c.idx)).map(c=>c.name);
+  if(chatButton){chatButton.textContent=selected.size===2?'Mulai interaksi Gemini':'Pilih 2 karyawan';chatButton.disabled=selected.size!==2||!currentUserReady;}
+  if(card&&!card.hidden&&selectedNames.length) card.dataset.selected=selectedNames.join(', ');
+}
+function loop(now) {
+  const dt=lastFrame?Math.min(.05,(now-lastFrame)/1000):0;lastFrame=now;
+  updateMovement(dt);draw(now);
+  if(dirty&&now-lastSave>2200) void saveState();
+  raf=requestAnimationFrame(loop);
+}
+function fitView() {
+  const w=wrap.clientWidth,h=wrap.clientHeight;
+  scale=Math.min(1.04,(w-34)/WORLD.width,(h-36)/WORLD.height);
+  offsetX=0;offsetY=0;draw();
+}
+function setFloor(v) {
+  activeFloor=v;
+  document.querySelectorAll('[data-floor]').forEach(b=>b.classList.toggle('active',b.dataset.floor===v));
+  draw();
+}
+function screenToWorld(clientX,clientY) {
+  const r=canvas.getBoundingClientRect();
+  return {x:(clientX-r.left-wrap.clientWidth/2-offsetX)/scale,y:(clientY-r.top-wrap.clientHeight/2-offsetY)/scale};
+}
+function hitCharacter(p) {
+  return characters.find(c=>Math.hypot(c.x-p.x,c.y-20-p.y)<18);
+}
+function hitRoom(p) { return roomRects.find(r=>p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h); }
+function showRoom(r) {
+  if(!card)return;
+  const people=characters.filter(c=>c.roomId===r.id);
+  const taskPeople=people.filter(c=>c.task);
+  card.hidden=false;
+  card.innerHTML='<strong>'+esc(r.name)+'</strong><small>'+esc(FLOORS[r.floor].label)+'</small><small>'+people.length+' karyawan berada di ruangan · '+taskPeople.length+' memiliki tugas berstatus sedang dikerjakan</small><small>Klik ruangan setelah memilih karyawan untuk memindahkannya.</small>';
+}
+function onPointerDown(e) {
+  pointer={x:e.clientX,y:e.clientY,ox:offsetX,oy:offsetY,moved:false};
+  canvas.setPointerCapture(e.pointerId);
+}
+function onPointerMove(e) {
+  if(!pointer)return;
+  const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;
+  if(Math.abs(dx)+Math.abs(dy)>5)pointer.moved=true;
+  if(pointer.moved){offsetX=pointer.ox+dx;offsetY=pointer.oy+dy;draw();}
+}
+function onPointerUp(e) {
+  if(!pointer)return;
+  if(!pointer.moved){
+    const p=screenToWorld(e.clientX,e.clientY),person=hitCharacter(p),room=hitRoom(p);
+    if(person){
+      if(e.shiftKey){if(selected.has(person.idx))selected.delete(person.idx);else selected.add(person.idx);}
+      else {selected.clear();selected.add(person.idx);}
+      if(card){card.hidden=false;card.innerHTML='<strong>'+esc(person.name)+'</strong><small>'+esc(person.role)+'</small><small>'+esc(person.task?'Tugas: '+person.task.title:'Tidak ada tugas berstatus sedang dikerjakan')+'</small><small>'+esc(person.mind?.current_goal||'Belum ada tujuan AI terbaru')+'</small><small>Shift + ketuk karyawan lain untuk memilih pasangan interaksi.</small>';}
+    } else if(room){
+      if(selected.size){characters.filter(c=>selected.has(c.idx)).forEach(c=>moveCharacter(c,room.id));}
+      showRoom(room);
+    } else if(card)card.hidden=true;
+    updateHeader();
+  }
+  pointer=null;draw();
+}
+async function saveState() {
+  if(!ownerId||!currentUserReady||!dirty)return;
+  lastSave=performance.now();dirty=false;
+  const state={
+    version:1,
+    employees:Object.fromEntries(characters.map(c=>[String(c.idx),{x:Number(c.x.toFixed(2)),y:Number(c.y.toFixed(2)),floor:c.floor,roomId:c.roomId}])),
+    updatedAt:new Date().toISOString()
+  };
+  const {error}=await supabase.from('studio_character_states').upsert({owner_id:ownerId,state,updated_at:new Date().toISOString()},{onConflict:'owner_id'});
+  if(error){dirty=true;setNotice('Posisi belum tersimpan: '+error.message,'error');}
+  else setNotice('Posisi dan lantai karakter tersimpan ke Supabase.','success');
+}
+async function refresh() {
+  if(loading)return;
+  loading=true;updateHeader();setNotice('Memuat roster, tugas, percakapan, dan posisi kantor dari Supabase…');
+  try {await loadData();setNotice('Data aktual berhasil dimuat. Roster '+employees.length+' karyawan.','success');}
+  catch(error){currentUserReady=false;setNotice(error.message||String(error),'error');}
+  finally{loading=false;updateHeader();draw();}
+}
+async function runMindCycle() {
+  if(!currentUserReady||loading)return;
+  loading=true;updateHeader();setNotice('Meminta siklus refleksi karyawan melalui ZORE Orchestrator → Hermes → Gemini…');
+  try{
+    const {data,error}=await supabase.functions.invoke('zore-ai-orchestrator',{body:{action:'autonomous_mind_tick'}});
+    if(error)throw error;
+    if(data?.error)throw new Error(data.message||data.error);
+    await refresh();
+    setNotice('Siklus AI selesai. Tujuan dan inisiatif hanya ditampilkan jika tersimpan di database.','success');
+  }catch(error){setNotice('Siklus AI tidak berhasil: '+(error.message||String(error)),'error');}
+  finally{loading=false;updateHeader();}
+}
+async function runSocialEncounter() {
+  const pair=characters.filter(c=>selected.has(c.idx));
+  if(pair.length!==2)return;
+  loading=true;updateHeader();setNotice('Memulai interaksi nyata dua karyawan melalui Orchestrator, Hermes, dan Gemini…');
+  try{
+    const {data,error}=await supabase.functions.invoke('zore-ai-orchestrator',{body:{
+      action:'social_encounter',speaker_idx:pair[0].idx,recipient_idx:pair[1].idx,
+      reason:'Kedua karyawan dipilih untuk berinteraksi di kantor virtual. Mulai percakapan alami sesuai kepribadian, konteks tugas aktual, dan tujuan kerja masing-masing.'
+    }});
+    if(error)throw error;
+    if(data?.error||data?.success===false)throw new Error(data.message||data.error||'Orchestrator tidak mengonfirmasi percakapan.');
+    await refresh();
+    if(Array.isArray(data?.messages)&&data.messages.length){
+      const now=Date.now();
+      for(const msg of data.messages){const c=characters.find(x=>x.idx===Number(msg.employee_idx));if(c)c.bubble={text:String(msg.content||'').slice(0,95),until:now+12000};}
+    }
+    setNotice('Interaksi berhasil dicatat oleh sistem. Gelembung percakapan ditampilkan dari pesan yang dikembalikan.','success');
+  }catch(error){setNotice('Interaksi belum berhasil: '+(error.message||String(error)),'error');}
+  finally{loading=false;updateHeader();}
+}
+document.querySelectorAll('[data-floor]').forEach(b=>b.addEventListener('click',()=>setFloor(b.dataset.floor)));
+document.querySelector('#zoom-in')?.addEventListener('click',()=>{scale=Math.min(1.8,scale*1.15);draw();});
+document.querySelector('#zoom-out')?.addEventListener('click',()=>{scale=Math.max(.35,scale/1.15);draw();});
+document.querySelector('#fit-view')?.addEventListener('click',fitView);
+aiButton?.addEventListener('click',runMindCycle);
+chatButton?.addEventListener('click',runSocialEncounter);
+refreshButton?.addEventListener('click',refresh);
+canvas.addEventListener('pointerdown',onPointerDown);
+canvas.addEventListener('pointermove',onPointerMove);
+canvas.addEventListener('pointerup',onPointerUp);
+canvas.addEventListener('pointercancel',()=>{pointer=null;});
+new ResizeObserver(fitView).observe(wrap);
+window.addEventListener('pagehide',()=>{void saveState();cancelAnimationFrame(raf);});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')void saveState();});
+layoutRooms();
+void refresh();
+raf=requestAnimationFrame(loop);
