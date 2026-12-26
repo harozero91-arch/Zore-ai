@@ -10,7 +10,8 @@ export default defineConfig({
         main: "index.html",
         virtualOffice: "virtual-office.html",
         babylonPreview: "babylon-preview.html",
-        playcanvasPreview: "playcanvas-preview.html"
+        playcanvasPreview: "playcanvas-preview.html",
+        sideviewOffice: "sideview-office.html"
       },
       output: {
         manualChunks(id) {
