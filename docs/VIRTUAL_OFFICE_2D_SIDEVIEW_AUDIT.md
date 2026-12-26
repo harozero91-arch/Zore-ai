@@ -59,7 +59,7 @@ Read-only operational snapshot during this audit:
 - AI calls are user-triggered in this phase to avoid unbounded Gemini quota consumption. No background AI polling is started by the preview.
 - The current task snapshot is failed; the game must not show an employee as working on that task.
 - The legacy `zore-ai-chat` Edge Function version 15 still contains a Groq fallback path. The new 2D page does not use it; remove or isolate that legacy fallback before any broader production cutover to maintain the Gemini-only policy.
-- Vercel Preview for frontend commit `cc901f8b452eb9527d5f23e7f82f11db0f6a530f` is `READY`; build output includes `dist/sideview-office.html` and the side-view CSS asset. The newer return-to-work-seat change is being rebuilt. Authenticated browser QA on Android and desktop is still required.
+- Vercel Preview for frontend commit `d1aec142855a1b9ef9012ed5be2f08c4574b4a0d` is `READY`; build output includes `dist/sideview-office.html` and the side-view CSS asset, including the return-to-work-seat change. Authenticated browser QA on Android and desktop is still required.
 - GitHub Actions `Employee Competency Tests` completed successfully for commit `cc901f8b452eb9527d5f23e7f82f11db0f6a530f` (job `employee-competency`).
 - The new module passes a JavaScript syntax parse check. The branch's orchestrator source changes are not deployed to Supabase yet; the preview still calls the currently deployed Edge Function. Authenticated browser QA and real logged-in Gemini tests must therefore be performed only after the backend change is reviewed and safely deployed.
 - Production entrypoint, existing 3D modules, employee responsibilities, Supabase schema, and live task statuses remain unchanged.
