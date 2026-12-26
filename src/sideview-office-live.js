@@ -117,10 +117,11 @@ function makeCharacters() {
       ? {x:saved.x,y:saved.y,floor:savedFloor,roomId:savedRoom?.id||FLOORS[savedFloor].rooms[0][0]}
       : home;
     return {...employee,idx,...start,home,from:{...start},target:{...start},route:[],routeStep:0,
-      phase:idx*1.17,walk:0,blink:0,selected:false,task:null,mind:null,bubble:null};
+      phase:idx*1.17,walk:0,blink:0,selected:false,task:null,latestTask:null,mind:null,bubble:null};
   });
   for (const c of characters) {
     c.task = tasks.find(t=>Number(t.employee_idx)===c.idx && t.status==='in_progress') || null;
+    c.latestTask = tasks.find(t=>Number(t.employee_idx)===c.idx) || null;
     c.mind = minds.find(m=>Number(m.employee_idx)===c.idx) || null;
     const msg = messages.find(m=>Number(m.employee_idx)===c.idx && isFresh(m.created_at));
     if (msg) c.bubble = {text:String(msg.content||'').slice(0,95),until:Date.now()+Math.max(0,90000-(Date.now()-new Date(msg.created_at).getTime()))};
@@ -292,6 +293,7 @@ function drawRoom(r) {
     ctx.fillStyle='#c5d8d8';ctx.fillRect(dx+5,r.y+r.h-55,31,11);
     ctx.fillStyle='#5dd5e6';ctx.fillRect(dx+8,r.y+r.h-52,25,5);
     ctx.fillStyle='#54717d';ctx.fillRect(dx+19,r.y+r.h-36,4,10);
+    ctx.fillStyle='#63869a';ctx.fillRect(dx+14,r.y+r.h-27,14,6);ctx.fillRect(dx+17,r.y+r.h-21,2,7);ctx.fillRect(dx+23,r.y+r.h-21,2,7);
     ctx.fillStyle='#a7b8bd';ctx.fillRect(dx+10,r.y+r.h-25,22,3);
   }
 }
@@ -357,20 +359,42 @@ function drawBuilding() {
 function drawCharacter(c,now) {
   const x=c.x,y=c.y;
   if(activeFloor!=='all'&&Number(activeFloor)!==c.floor)return;
-  const walking=c.route.length>0;
+  const walking=c.route.length>0,seated=Boolean(c.task&&!walking);
   const bob=walking?Math.sin(c.walk)*2:Math.sin(now/600+c.phase)*1.1;
-  const color=PALETTE[c.idx%PALETTE.length];
-  // shadow
+  const color=PALETTE[c.idx%PALETTE.length],swing=walking?Math.sin(c.walk)*3:Math.sin(now/850+c.phase)*.6;
   ctx.fillStyle='#020a10aa';ctx.beginPath();ctx.ellipse(x,y+2,11,4,0,0,Math.PI*2);ctx.fill();
-  // legs and torso
   ctx.strokeStyle='#172b39';ctx.lineWidth=4;ctx.lineCap='round';
-  ctx.beginPath();ctx.moveTo(x-4,y-11+bob);ctx.lineTo(x-5+(walking?Math.sin(c.walk)*3:0),y-2);ctx.moveTo(x+4,y-11+bob);ctx.lineTo(x+5-(walking?Math.sin(c.walk)*3:0),y-2);ctx.stroke();
-  rr(x-8,y-29+bob,16,19,4,color,'#1a3443');
+  ctx.beginPath();
+  if(seated){
+    ctx.moveTo(x-4,y-10);ctx.lineTo(x-10,y-4);ctx.lineTo(x-2,y-2);
+    ctx.moveTo(x+4,y-10);ctx.lineTo(x+10,y-4);ctx.lineTo(x+2,y-2);
+  }else{
+    ctx.moveTo(x-4,y-11+bob);ctx.lineTo(x-5+swing,y-2);
+    ctx.moveTo(x+4,y-11+bob);ctx.lineTo(x+5-swing,y-2);
+  }
+  ctx.stroke();
+  rr(x-8,seated?y-27:y-29+bob,16,seated?16:19,4,color,'#1a3443');
+  ctx.strokeStyle='#e8bfa2';ctx.lineWidth=3;
+  ctx.beginPath();
+  if(seated){
+    ctx.moveTo(x-7,y-23);ctx.lineTo(x-11,y-17);ctx.lineTo(x-4,y-18);
+    ctx.moveTo(x+7,y-23);ctx.lineTo(x+11,y-17);ctx.lineTo(x+4,y-18);
+  }else{
+    ctx.moveTo(x-7,y-24+bob);ctx.lineTo(x-11-swing*.4,y-14+bob);
+    ctx.moveTo(x+7,y-24+bob);ctx.lineTo(x+11+swing*.4,y-14+bob);
+  }
+  ctx.stroke();
   ctx.fillStyle='#f1c6a5';ctx.beginPath();ctx.arc(x,y-36+bob,7,0,Math.PI*2);ctx.fill();
   ctx.fillStyle='#202a32';ctx.beginPath();ctx.arc(x,y-39+bob,7,Math.PI,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.ellipse(x-4,y-37+bob,4,3,-.35,Math.PI,Math.PI*2);ctx.fill();
+  const blink=Math.sin(now/1900+c.phase*2.1)>.994;
+  ctx.strokeStyle='#24323b';ctx.lineWidth=1.2;
+  if(blink){ctx.beginPath();ctx.moveTo(x-3,y-36+bob);ctx.lineTo(x-1,y-36+bob);ctx.moveTo(x+2,y-36+bob);ctx.lineTo(x+4,y-36+bob);ctx.stroke();}
+  else{ctx.fillStyle='#26333c';ctx.beginPath();ctx.arc(x-2,y-36+bob,0.8,0,Math.PI*2);ctx.arc(x+3,y-36+bob,0.8,0,Math.PI*2);ctx.fill();}
+  ctx.strokeStyle='#9d6259';ctx.beginPath();ctx.moveTo(x-1,y-32+bob);ctx.lineTo(x+2,y-32+bob);ctx.stroke();
   ctx.fillStyle='#f7f5e9';ctx.font='bold 8px system-ui';ctx.textAlign='center';
   ctx.fillText(c.name.split(' ')[0],x,y+12,72);
-  if(c.task) {ctx.fillStyle='#62e0ac';ctx.beginPath();ctx.arc(x+10,y-32+bob,3,0,Math.PI*2);ctx.fill();}
+  if(c.task){ctx.fillStyle='#62e0ac';ctx.beginPath();ctx.arc(x+10,y-32+bob,3,0,Math.PI*2);ctx.fill();}
   if(selected.has(c.idx)){ctx.strokeStyle='#69e4f0';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(x,y-20,14,24,0,0,Math.PI*2);ctx.stroke();}
   if(c.bubble&&c.bubble.until>Date.now()){
     const text=c.bubble.text.replace(/\s+/g,' ').slice(0,42);
@@ -434,7 +458,7 @@ function showRoom(r) {
   const override=roomOverrides[r.id]||{};
   const roomFurniture=furniture.filter(f=>f.roomId===r.id);
   const baseCapacity=Math.max(1,Math.floor((r.w-24)/74));
-  const capacity=baseCapacity+roomFurniture.filter(f=>f.type==='chair').length;
+  const capacity=baseCapacity+roomFurniture.filter(f=>f.type==='chair').length+Number(override.level||0);
   if(card){
     card.hidden=false;
     card.innerHTML='<strong>'+esc(override.name||r.name)+'</strong><small>'+esc(FLOORS[r.floor].label)+' · '+esc(override.function||'Area kerja')+' · Level '+Number(override.level||0)+'</small><small>'+people.length+' karyawan berada di ruangan · '+taskPeople.length+' memiliki tugas sedang dikerjakan</small><small>Kapasitas perkiraan: '+capacity+' tempat kerja · '+roomFurniture.length+' furnitur tambahan</small><small>'+(buildMode?'Mode bangun aktif: atur nama, fungsi, upgrade, dan furnitur di panel bawah.':'Pilih karyawan lalu ketuk ruangan untuk memindahkannya.')+'</small>';
@@ -509,7 +533,7 @@ function onPointerUp(e) {
     }else if(person){
       if(e.shiftKey || (selected.size===1&&!selected.has(person.idx))){if(selected.has(person.idx))selected.delete(person.idx);else selected.add(person.idx);if(selected.size>2){selected.clear();selected.add(person.idx);}}
       else {selected.clear();selected.add(person.idx);}
-      if(card){card.hidden=false;card.innerHTML='<strong>'+esc(person.name)+'</strong><small>'+esc(person.role)+'</small><small>'+esc(person.task?'Tugas: '+person.task.title:'Tidak ada tugas berstatus sedang dikerjakan')+'</small><small>'+esc(person.mind?.current_goal||'Belum ada tujuan AI terbaru')+'</small><small>Ketuk karyawan kedua untuk memilih pasangan interaksi.</small>';}
+      if(card){card.hidden=false;card.innerHTML='<strong>'+esc(person.name)+'</strong><small>'+esc(person.role)+'</small><small>'+esc(person.latestTask?'Tugas terakhir: '+person.latestTask.title+' ('+person.latestTask.status+')':'Belum ada tugas tercatat')+'</small><small>'+esc(person.mind?.current_goal||'Belum ada tujuan AI terbaru')+'</small><small>Ketuk karyawan kedua untuk memilih pasangan interaksi.</small>';}
     } else if(room){
       if(selected.size){characters.filter(c=>selected.has(c.idx)).forEach(c=>moveCharacter(c,room.id));}
       showRoom(room);
