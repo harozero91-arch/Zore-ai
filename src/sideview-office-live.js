@@ -49,6 +49,8 @@ let scale = 1;
 let offsetX = 0;
 let offsetY = 0;
 let pointer = null;
+const activePointers = new Map();
+let pinchStart = null;
 let lastFrame = 0;
 let lastSave = 0;
 let dirty = false;
@@ -335,10 +337,23 @@ function showRoom(r) {
   card.innerHTML='<strong>'+esc(r.name)+'</strong><small>'+esc(FLOORS[r.floor].label)+'</small><small>'+people.length+' karyawan berada di ruangan · '+taskPeople.length+' memiliki tugas berstatus sedang dikerjakan</small><small>Klik ruangan setelah memilih karyawan untuk memindahkannya.</small>';
 }
 function onPointerDown(e) {
+  activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
   pointer={x:e.clientX,y:e.clientY,ox:offsetX,oy:offsetY,moved:false};
   canvas.setPointerCapture(e.pointerId);
+  if(activePointers.size===2){
+    const pair=[...activePointers.values()];
+    pinchStart={distance:Math.hypot(pair[0].x-pair[1].x,pair[0].y-pair[1].y),scale};
+    pointer.moved=true;
+  }
 }
 function onPointerMove(e) {
+  if(activePointers.has(e.pointerId))activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinchStart&&activePointers.size>=2){
+    const pair=[...activePointers.values()];
+    const distance=Math.hypot(pair[0].x-pair[1].x,pair[0].y-pair[1].y);
+    scale=clamp(pinchStart.scale*(distance/Math.max(1,pinchStart.distance)),.35,1.8);
+    draw();return;
+  }
   if(!pointer)return;
   const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;
   if(Math.abs(dx)+Math.abs(dy)>5)pointer.moved=true;
@@ -358,6 +373,8 @@ function onPointerUp(e) {
     } else if(card)card.hidden=true;
     updateHeader();
   }
+  activePointers.delete(e.pointerId);
+  if(activePointers.size<2)pinchStart=null;
   pointer=null;draw();
 }
 async function saveState() {
@@ -446,7 +463,7 @@ refreshButton?.addEventListener('click',refresh);
 canvas.addEventListener('pointerdown',onPointerDown);
 canvas.addEventListener('pointermove',onPointerMove);
 canvas.addEventListener('pointerup',onPointerUp);
-canvas.addEventListener('pointercancel',()=>{pointer=null;});
+canvas.addEventListener('pointercancel',e=>{activePointers.delete(e.pointerId);pinchStart=null;pointer=null;});
 canvas.addEventListener('wheel',e=>{e.preventDefault();const factor=e.deltaY<0?1.08:.92;scale=clamp(scale*factor,.35,1.8);draw();},{passive:false});
 new ResizeObserver(fitView).observe(wrap);
 window.addEventListener('pagehide',()=>{void saveState();cancelAnimationFrame(raf);});
