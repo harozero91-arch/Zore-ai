@@ -38,7 +38,7 @@ Read-only operational snapshot during this audit:
 
 ## Implemented on the isolated branch
 
-1. Added `sideview-office.html` as a separate route; production `virtual-office.html` remains unchanged.
+1. Added `sideview-office.html` as a separate route and registered it in `vite.config.js` as a multi-page build input; production `virtual-office.html` remains unchanged.
 2. Added a connected four-floor 2D cutaway scene, room selection, floor focus, pan, zoom, and return-to-main link.
 3. Added a Canvas 2D simulation loop with animated employee figures, room/floor assignment, click-to-select, multi-select on touch, and room navigation through door/corridor/stair waypoints.
 4. Loads the authenticated owner's actual `office_employees`, `office_tasks`, `office_employee_minds`, recent `office_ai_chat_messages`, and `office_activity`.
@@ -57,7 +57,7 @@ Read-only operational snapshot during this audit:
 - AI calls are user-triggered in this phase to avoid unbounded Gemini quota consumption. No background AI polling is started by the preview.
 - The current task snapshot is failed; the game must not show an employee as working on that task.
 - The legacy `zore-ai-chat` Edge Function version 15 still contains a Groq fallback path. The new 2D page does not use it; remove or isolate that legacy fallback before any broader production cutover to maintain the Gemini-only policy.
-- Application code commit `3d3453fc48a40731e09e62fddd14dad1c39590ff` has a Vercel Preview deployment in `READY` state; subsequent branch changes are being rebuilt.
+- An earlier application-code commit had a Vercel Preview deployment in `READY` state. The latest build including the new Vite multi-page entry is queued/building and must be confirmed before preview acceptance.
 - GitHub Actions `Employee Competency Tests` completed successfully for that commit.
 - The new module passes a JavaScript syntax parse check. Authenticated browser QA on Android and desktop is still required.
 - Production entrypoint, existing 3D modules, employee responsibilities, Supabase schema, and live task statuses remain unchanged.
