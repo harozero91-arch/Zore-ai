@@ -33,7 +33,7 @@ const HOME = {
   8:['research',3], 9:['rnd',3], 10:['game',2], 11:['it',2]
 };
 const PALETTE = ['#d49b62','#5aa5c8','#b77ab2','#77b69a','#c58d75','#8c9ed1','#d1b35e','#6daeb1','#b58a62','#9b85c8','#579b91','#7398bd'];
-const WORLD = { width: 1040, height: 700, left: 90, top: 54, buildingWidth: 860, floorHeight: 148, stairWidth: 64 };
+const WORLD = { width: 1040, height: 700, left: -430, top: -296, buildingWidth: 860, floorHeight: 148, stairWidth: 64 };
 let ownerId = null;
 let employees = [];
 let tasks = [];
@@ -83,8 +83,7 @@ function layoutRooms() {
 function roomForEmployee(idx) { return HOME[Number(idx)]?.[0] || 'main-lobby'; }
 function defaultPosition(idx) {
   const room = roomRects.find(r=>r.id===roomForEmployee(idx)) || roomRects[0];
-  const peers = characters.filter(c=>c.roomId===room.id).length;
-  return {x:room.x+room.w*(.3+(.4*((Number(idx)%3)/2))),y:room.cy-13-(peers%2)*9,floor:room.floor,roomId:room.id};
+  return {x:room.x+room.w*(.25+(.5*((Number(idx)%3)/2))),y:room.cy-13-(Number(idx)%2)*9,floor:room.floor,roomId:room.id};
 }
 function makeCharacters() {
   characters = employees.map(employee => {
@@ -368,7 +367,7 @@ async function runMindCycle() {
     const {data,error}=await supabase.functions.invoke('zore-ai-orchestrator',{body:{action:'autonomous_mind_tick'}});
     if(error)throw error;
     if(data?.error)throw new Error(data.message||data.error);
-    await refresh();
+    await loadData();draw();
     setNotice('Siklus AI selesai. Tujuan dan inisiatif hanya ditampilkan jika tersimpan di database.','success');
   }catch(error){setNotice('Siklus AI tidak berhasil: '+(error.message||String(error)),'error');}
   finally{loading=false;updateHeader();}
@@ -384,7 +383,7 @@ async function runSocialEncounter() {
     }});
     if(error)throw error;
     if(data?.error||data?.success===false)throw new Error(data.message||data.error||'Orchestrator tidak mengonfirmasi percakapan.');
-    await refresh();
+    await loadData();draw();
     if(Array.isArray(data?.messages)&&data.messages.length){
       const now=Date.now();
       for(const msg of data.messages){const c=characters.find(x=>x.idx===Number(msg.employee_idx));if(c)c.bubble={text:String(msg.content||'').slice(0,95),until:now+12000};}
@@ -404,6 +403,7 @@ canvas.addEventListener('pointerdown',onPointerDown);
 canvas.addEventListener('pointermove',onPointerMove);
 canvas.addEventListener('pointerup',onPointerUp);
 canvas.addEventListener('pointercancel',()=>{pointer=null;});
+canvas.addEventListener('wheel',e=>{e.preventDefault();const factor=e.deltaY<0?1.08:.92;scale=clamp(scale*factor,.35,1.8);draw();},{passive:false});
 new ResizeObserver(fitView).observe(wrap);
 window.addEventListener('pagehide',()=>{void saveState();cancelAnimationFrame(raf);});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')void saveState();});
