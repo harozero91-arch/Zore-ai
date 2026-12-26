@@ -528,8 +528,12 @@ function upgradeRoom() {
 }
 function onPointerDown(e) {
   activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  pointer={x:e.clientX,y:e.clientY,ox:offsetX,oy:offsetY,moved:false};
+  pointer={x:e.clientX,y:e.clientY,ox:offsetX,oy:offsetY,moved:false,dragFurnitureId:null};
   canvas.setPointerCapture(e.pointerId);
+  if(buildMode&&activePointers.size===1){
+    const item=hitFurniture(screenToWorld(e.clientX,e.clientY));
+    if(item){selectedFurnitureId=item.id;selectedRoomId=item.roomId;pointer.dragFurnitureId=item.id;updateBuilderControls();}
+  }
   if(activePointers.size===2){
     const pair=[...activePointers.values()];
     pinchStart={distance:Math.hypot(pair[0].x-pair[1].x,pair[0].y-pair[1].y),scale};
@@ -545,6 +549,17 @@ function onPointerMove(e) {
     draw();return;
   }
   if(!pointer)return;
+  if(buildMode&&pointer.dragFurnitureId&&activePointers.size===1){
+    const item=furniture.find(f=>f.id===pointer.dragFurnitureId);
+    const room=item&&roomRects.find(r=>r.id===item.roomId);
+    if(item&&room){
+      const p=screenToWorld(e.clientX,e.clientY);
+      item.x=clamp((p.x-room.x)/room.w,.05,.95);
+      item.y=clamp((p.y-room.y)/room.h,.08,.92);
+      pointer.moved=true;dirty=true;draw();
+    }
+    return;
+  }
   const dx=e.clientX-pointer.x,dy=e.clientY-pointer.y;
   if(Math.abs(dx)+Math.abs(dy)>5)pointer.moved=true;
   if(pointer.moved){offsetX=pointer.ox+dx;offsetY=pointer.oy+dy;draw();}
