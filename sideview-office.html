@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071a2a">
+<title>ZORE AI · Side-view Office Preview</title>
+<link rel="stylesheet" href="/src/sideview-office.css">
+</head>
+<body>
+<div class="sv-app">
+  <header class="sv-header">
+    <a class="sv-brand" href="/" aria-label="Kembali ke web utama"><span class="sv-mark">Z</span><span>ZORE <small>VIRTUAL OFFICE</small></span></a>
+    <div class="sv-status"><span class="sv-live-dot"></span> VISUAL PREVIEW <span class="sv-divider"></span> 2D SIDE-VIEW</div>
+    <a class="sv-back" href="/">Kembali ke web utama</a>
+  </header>
+  <main class="sv-main">
+    <section class="sv-intro"><div><p class="sv-eyebrow">CORPORATE SIMULATION</p><h1>Kantor Virtual ZORE</h1><p class="sv-lead">Satu gedung terhubung. Empat lantai terlihat dari depan.</p></div><div class="sv-floor-switch" role="group" aria-label="Navigasi lantai"><button data-floor="all" class="active">Semua</button><button data-floor="3">Lantai 4</button><button data-floor="2">Lantai 3</button><button data-floor="1">Lantai 2</button><button data-floor="0">Lantai 1</button></div></section>
+    <section class="sv-stage" aria-label="Pratinjau gedung kantor 2D">
+      <div class="sv-stage-top"><span><i></i> ZORE HEADQUARTERS</span><span class="sv-stage-hint">Geser untuk mengatur tampilan · cubit untuk zoom</span></div>
+      <div class="sv-canvas-wrap"><canvas id="office-scene" aria-label="Gedung kantor ZORE empat lantai"></canvas><div id="room-card" class="sv-room-card" hidden></div></div>
+      <div class="sv-controls"><button id="zoom-out" aria-label="Perkecil">−</button><button id="fit-view">Tampilkan semua</button><button id="zoom-in" aria-label="Perbesar">+</button></div>
+    </section>
+    <section class="sv-bottom">
+      <div class="sv-info"><span class="sv-info-icon">⌂</span><div><strong>Gedung terhubung</strong><small>Empat lantai dalam satu struktur cutaway</small></div></div>
+      <div class="sv-info"><span class="sv-info-icon">◇</span><div><strong>Ruangan interaktif</strong><small>Pilih ruangan untuk melihat detail rancangan</small></div></div>
+      <div class="sv-info"><span class="sv-info-icon">◎</span><div><strong>Integrasi AI belum diaktifkan</strong><small>Aktivitas karyawan akan memakai data aktual, bukan simulasi palsu</small></div></div>
+    </section>
+    <p class="sv-footnote">Pratinjau visual terpisah — sistem produksi, database, karyawan, Hermes, dan Gemini tidak diubah oleh halaman ini.</p>
+  </main>
+</div>
+<script type="module" src="/src/sideview-office.js"></script>
+</body>
+</html>
