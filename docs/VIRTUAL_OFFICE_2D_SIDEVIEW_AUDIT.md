@@ -1,41 +1,65 @@
-# ZORE Virtual Office — Side-view Rebuild Audit
+# ZORE Virtual Office — 2D Side-view Rebuild Audit
 
 Date: 2026-12-26
 Repository: harozero91-arch/Zore-ai
 Base branch: main
 Working branch: feat/zore-2d-sideview-office
+Pull request: #124 (draft; isolated from production)
 
-## Confirmed repository facts
-- The app is a Vite JavaScript project.
-- Runtime dependencies currently include Three.js, Babylon.js, PlayCanvas, and Supabase JS. Phaser is not currently installed.
-- `virtual-office.html` redirects to `/babylon-preview.html`; the current public entry is therefore the Babylon preview.
-- Existing 3D implementation files include `src/babylon-preview.js`, `src/playcanvas-preview.js`, and `src/employee-character-system.js`.
-- Existing game management logic is in `src/virtual-office-game.js` and currently describes the world as 3D.
-- `src/employee-character-system.js` contains employee profile definitions; do not treat that static list as proof of the live database roster.
-- Existing Supabase migrations and Edge Functions are present. No schema change is justified for the initial visual rebuild.
-- An unrelated open PR #122 concerns the Grand Front Office entrance; this branch does not modify or close it.
+## Verified production data (read-only audit)
 
-## Safety decisions
-- Do not edit production branch or redirect the live Virtual Office until the side-view replacement passes build and runtime checks.
-- Do not delete or rewrite Babylon/Three/PlayCanvas modules yet; they may contain data and integration behavior still needed by the app.
-- Do not seed fake employees, task statuses, Gemini conversations, or movement events.
-- Do not migrate the database in the visual prototype phase.
-- Preserve Gemini as the only model provider and Hermes as the orchestration gateway.
+Supabase project: ZORE AI (active/healthy).
 
-## Initial implementation strategy
-1. Add an isolated side-view preview route and rendering module.
-2. Render a single connected cutaway building with four visible floors and room partitions.
-3. Add responsive fit, zoom, pan, room selection, and floor navigation.
-4. Connect real Supabase employee/task data only after schema and existing query paths have been fully mapped.
-5. Connect employee movement to verified Hermes activity events; do not simulate work as if it were real.
-6. Replace the redirect only after end-to-end acceptance and user review.
+The authoritative office roster is `public.office_employees`, not the static JS profile array:
+- Actual roster count: **12**.
+- Current identities: Arka Zore, Nadia Pratama, Raka Wibisono, Sinta Maharani, Bima Santoso, Laras Ayu, Dimas Kurniawan, Putri Anindya, Fajar Nugroho, Maya Kusuma, Rizky Aditya, Naufal Pradana.
+- The new 2D page loads this roster for the authenticated owner. It does not seed, create, delete, or rename employees.
+- The UI count is derived from returned rows; it does not hardcode 22.
 
-## Known remaining audit work
-- Trace all Supabase queries and realtime subscriptions in `babylon-preview.html` and `src/babylon-preview.js`.
-- Inspect Edge Function routing for Hermes and Gemini.
-- Map actual employee and task table schemas, including current active roster.
-- Run the Vite build and browser smoke tests on the isolated branch.
-- Validate mobile interaction and runtime data before production integration.
+Read-only operational snapshot during this audit:
+- `office_tasks`: 1 task, status `failed` (not active work).
+- `office_activity`: 262 activity records.
+- `office_reports`: 497 reports.
+- `office_ai_chat_conversations`: 168 conversations.
+- `office_ai_chat_messages`: 5 employee messages.
+- `office_ai_discussions`: 1 discussion; `office_ai_discussion_messages`: 3 messages.
+- `office_employee_minds`: 5 records; most recent collaboration intentions were several days old at audit time.
+- `office_employee_ai_profiles`: 12 profiles.
+- `studio_character_states`: no saved state row existed at audit time.
 
-## Status
-Audit is preliminary. This document records repository evidence already inspected; it is not a claim that the full application or live data integration has been verified.
+## Existing architecture reused
+
+- Supabase JS client is already in `src/supabase.js`.
+- RLS is enabled for `office_employees`, `office_tasks`, `office_activity`, `office_ai_chat_messages`, `office_employee_minds`, and `studio_character_states`.
+- `studio_character_states` has owner-scoped SELECT, INSERT, and UPDATE policies and a unique owner key; it is reused to persist the 2D character positions without a schema migration.
+- `zore-ai-orchestrator` is active and supports `autonomous_mind_tick` and `social_encounter`. It routes employee inference through `hermes-gateway`.
+- `hermes-gateway` is active, uses the Gemini API key, enforces a shared Gemini quota/concurrency gate, and rejects explicit Groq provider requests.
+- The new 2D page invokes only `zore-ai-orchestrator`; it does not call the legacy `zore-ai-chat` function.
+
+## Implemented on the isolated branch
+
+1. Added `sideview-office.html` as a separate route; production `virtual-office.html` remains unchanged.
+2. Added a connected four-floor 2D cutaway scene, room selection, floor focus, pan, zoom, and return-to-main link.
+3. Added a Canvas 2D simulation loop with animated employee figures, room/floor assignment, click-to-select, multi-select on touch, and room navigation through door/corridor/stair waypoints.
+4. Loads the authenticated owner's actual `office_employees`, `office_tasks`, `office_employee_minds`, recent `office_ai_chat_messages`, and `office_activity`.
+5. Shows chat bubbles only for employee messages within the recent display window; historical chat is shown as a timestamped feed, not presented as a live conversation.
+6. Adds an explicit AI mind-cycle control calling `zore-ai-orchestrator` action `autonomous_mind_tick`; newly recorded collaboration intent can move an employee toward the named colleague's room.
+7. Adds an explicit two-employee social interaction control calling `zore-ai-orchestrator` action `social_encounter`; messages appear only after the backend returns/saves them.
+8. Persists positions/floors/room IDs to the existing `studio_character_states` row using owner-scoped RLS. No schema migration or seed data is added.
+
+## Known limitations / gates before production
+
+- This is the first live-data simulation layer, not a finished game. Sprite-sheet art, full animation states (sit/work/talk), furniture editing, full collision-aware navigation, and automated return-to-work behavior remain to be implemented.
+- AI calls are user-triggered in this phase to avoid unbounded Gemini quota consumption. No background AI polling is started by the preview.
+- The current task snapshot is failed; the game must not show an employee as working on that task.
+- The legacy `zore-ai-chat` Edge Function version 15 still contains a Groq fallback path. The new 2D page does not use it; remove or isolate that legacy fallback before any broader production cutover to maintain the Gemini-only policy.
+- The GitHub Actions build is pending at the time this document is written. Browser QA on Android and desktop is still required.
+- Production entrypoint, existing 3D modules, employee responsibilities, Supabase schema, and live task statuses remain unchanged.
+
+## Safety and acceptance
+
+- Keep all work on this branch until build, browser runtime, auth/RLS, persistence-after-refresh, real Hermes/Gemini interaction, and Android/desktop checks pass.
+- Do not replace the production Virtual Office redirect before acceptance.
+- Do not treat a preview deployment as production release.
+- Do not claim a live AI conversation unless actual employee messages are returned and persisted.
+- Do not add fake employees, task states, reports, or activity records.
