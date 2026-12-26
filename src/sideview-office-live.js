@@ -92,8 +92,10 @@ function makeCharacters() {
     const idx = Number(employee.idx);
     const saved = characterState.employees?.[String(idx)];
     const home = defaultPosition(idx);
+    const savedFloor=clamp(Number(saved?.floor)||0,0,3);
+    const savedRoom=roomRects.find(r=>r.id===saved?.roomId&&r.floor===savedFloor);
     const start = saved && Number.isFinite(saved.x) && Number.isFinite(saved.y)
-      ? {x:saved.x,y:saved.y,floor:clamp(Number(saved.floor)||0,0,3),roomId:saved.roomId||home.roomId}
+      ? {x:saved.x,y:saved.y,floor:savedFloor,roomId:savedRoom?.id||FLOORS[savedFloor].rooms[0][0]}
       : home;
     return {...employee,idx,...start,home,from:{...start},target:{...start},route:[],routeStep:0,
       phase:idx*1.17,walk:0,blink:0,selected:false,task:null,mind:null,bubble:null};
@@ -122,7 +124,7 @@ function updateHeader() {
   if (countNode) countNode.textContent = String(employees.length);
   if (taskNode) taskNode.textContent = String(tasks.filter(t=>['in_progress','queued','processing','pending'].includes(t.status)).length);
   if (statusNode) statusNode.textContent = currentUserReady ? 'DATA SUPABASE TERSAMBUNG' : 'MENUNGGU LOGIN';
-  if (chatButton) chatButton.disabled = selected.size !== 2 || !currentUserReady;
+  if (chatButton) chatButton.disabled = selected.size !== 2 || !currentUserReady || loading;
   if (aiButton) aiButton.disabled = !currentUserReady || loading;
 }
 async function loadData() {
@@ -302,7 +304,7 @@ function draw(now=performance.now()) {
   characters.slice().sort((a,b)=>a.y-b.y).forEach(c=>drawCharacter(c,now));
   ctx.restore();
   const selectedNames=characters.filter(c=>selected.has(c.idx)).map(c=>c.name);
-  if(chatButton){chatButton.textContent=selected.size===2?'Mulai interaksi Gemini':'Pilih 2 karyawan';chatButton.disabled=selected.size!==2||!currentUserReady;}
+  if(chatButton){chatButton.textContent=selected.size===2?'Mulai interaksi Gemini':'Pilih 2 karyawan';chatButton.disabled=selected.size!==2||!currentUserReady||loading;}
   if(card&&!card.hidden&&selectedNames.length) card.dataset.selected=selectedNames.join(', ');
 }
 function loop(now) {
