@@ -166,16 +166,24 @@ function roomAnchor(roomId) {
   const r=roomRects.find(x=>x.id===roomId)||roomRects[0];
   return {x:r.cx,y:r.cy-14,floor:r.floor,roomId:r.id};
 }
+function roomDoor(roomId) {
+  const room=roomRects.find(r=>r.id===roomId)||roomRects[0];
+  return {x:room.cx,y:floorY(room.floor)+WORLD.floorHeight-22,floor:room.floor,roomId};
+}
 function moveCharacter(c,roomId) {
-  const target=roomAnchor(roomId);
+  const target=roomAnchor(roomId),currentDoor=roomDoor(c.roomId),targetDoor=roomDoor(roomId);
   const stairsX=WORLD.left+WORLD.buildingWidth-WORLD.stairWidth/2;
-  const points=[];
-  if (c.floor!==target.floor) {
-    points.push({x:stairsX,y:floorY(c.floor)+WORLD.floorHeight-32,floor:c.floor,roomId:c.roomId});
-    points.push({x:stairsX,y:floorY(target.floor)+WORLD.floorHeight-32,floor:target.floor,roomId:'stairs'});
+  const points=[{x:currentDoor.x,y:currentDoor.y,floor:c.floor,roomId:c.roomId}];
+  if(c.floor!==target.floor){
+    points.push({x:stairsX,y:currentDoor.y,floor:c.floor,roomId:'stairs'});
+    const direction=target.floor>c.floor?1:-1;
+    for(let floor=c.floor+direction;direction>0?floor<=target.floor:floor>=target.floor;floor+=direction){
+      points.push({x:stairsX,y:floorY(floor)+WORLD.floorHeight-22,floor,roomId:'stairs'});
+    }
   }
+  points.push({x:targetDoor.x,y:targetDoor.y,floor:target.floor,roomId});
   points.push(target);
-  c.route=points;c.routeStep=0;c.target=points[0];c.roomId=roomId;
+  c.route=points;c.routeStep=0;c.target=points[0];c.pendingRoomId=roomId;
   dirty=true;
 }
 function floorY(fi) { return WORLD.top+(3-fi)*WORLD.floorHeight; }
@@ -187,7 +195,7 @@ function updateMovement(dt) {
     if (dist<2) {
       c.x=t.x;c.y=t.y;c.floor=t.floor;
       c.routeStep++;
-      if (c.routeStep>=c.route.length) {c.route=[];c.home={x:c.x,y:c.y,floor:c.floor,roomId:c.roomId};dirty=true;}
+      if (c.routeStep>=c.route.length) {c.route=[];c.roomId=c.pendingRoomId||c.roomId;c.pendingRoomId=null;c.home={x:c.x,y:c.y,floor:c.floor,roomId:c.roomId};dirty=true;}
       else c.target=c.route[c.routeStep];
     } else {
       const step=Math.min(dist,speed*dt);
@@ -213,6 +221,9 @@ function drawRoom(r) {
     const wx=r.x+12+i*62;
     if(wx<r.x+r.w-12){rr(wx,r.y+28,25,17,2,'#4b8294','#8ac5d1');ctx.fillStyle='#b8e4e8';ctx.fillRect(wx+11,r.y+28,2,17);}
   }
+  // Door opening connects each room to the shared corridor below.
+  ctx.fillStyle='#0d2635';ctx.fillRect(r.cx-8,r.y+r.h-2,16,8);
+  ctx.strokeStyle='#b3c8cb';ctx.lineWidth=1;ctx.strokeRect(r.cx-7,r.y+r.h-10,14,10);
   // Functional desk cluster and visible seat positions
   const deskCount=Math.max(1,Math.floor((r.w-24)/74));
   for(let i=0;i<deskCount;i++){
