@@ -57,7 +57,7 @@ Read-only operational snapshot during this audit:
 - AI calls are user-triggered in this phase to avoid unbounded Gemini quota consumption. No background AI polling is started by the preview.
 - The current task snapshot is failed; the game must not show an employee as working on that task.
 - The legacy `zore-ai-chat` Edge Function version 15 still contains a Groq fallback path. The new 2D page does not use it; remove or isolate that legacy fallback before any broader production cutover to maintain the Gemini-only policy.
-- An earlier application-code commit had a Vercel Preview deployment in `READY` state. The latest build including the new Vite multi-page entry is queued/building and must be confirmed before preview acceptance.
+- Vercel Preview for commit `0d7b6a29787237c2964dcc97d4e9d4a6595d8d8d` is `READY`; the build output explicitly includes `dist/sideview-office.html` and its side-view CSS asset. Authenticated browser QA on Android and desktop is still required.
 - GitHub Actions `Employee Competency Tests` completed successfully for that commit.
 - The new module passes a JavaScript syntax parse check. Authenticated browser QA on Android and desktop is still required.
 - Production entrypoint, existing 3D modules, employee responsibilities, Supabase schema, and live task statuses remain unchanged.
