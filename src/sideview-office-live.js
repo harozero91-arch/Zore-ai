@@ -362,7 +362,9 @@ function onPointerMove(e) {
   if(pointer.moved){offsetX=pointer.ox+dx;offsetY=pointer.oy+dy;draw();}
 }
 function onPointerUp(e) {
-  if(!pointer)return;
+  activePointers.delete(e.pointerId);
+  if(activePointers.size<2)pinchStart=null;
+  if(!pointer){draw();return;}
   if(!pointer.moved){
     const p=screenToWorld(e.clientX,e.clientY),person=hitCharacter(p),room=hitRoom(p);
     if(person){
@@ -375,8 +377,6 @@ function onPointerUp(e) {
     } else if(card)card.hidden=true;
     updateHeader();
   }
-  activePointers.delete(e.pointerId);
-  if(activePointers.size<2)pinchStart=null;
   pointer=null;draw();
 }
 async function saveState() {
