@@ -238,7 +238,7 @@ async function loadData() {
   roomOverrides=characterState.rooms&&typeof characterState.rooms==='object'?characterState.rooms:{};
   handledIntents=characterState.handledIntents&&typeof characterState.handledIntents==='object'?characterState.handledIntents:{};
   if (!employees.length) throw new Error('Tidak ditemukan roster karyawan untuk akun ini.');
-  if (employees.length !== 12) console.warn('Roster aktual ZORE:',employees.length,'— UI mengikuti jumlah database, bukan angka tetap.');
+  if (employees.length !== 22) console.warn('Roster aktual ZORE:',employees.length,'dari target 22; UI mengikuti jumlah database dan tidak membuat identitas otomatis.');
   makeCharacters();
   currentUserReady=true;
   updateHeader();
