@@ -379,6 +379,30 @@ async function refresh() {
   catch(error){currentUserReady=false;setNotice(error.message||String(error),'error');}
   finally{loading=false;updateHeader();draw();}
 }
+async function runIntentConversation() {
+  const initiator=characters.find(c=>c.mind&&isFresh(c.mind.updated_at)&&/^Diskusi dengan\\s+/i.test(c.mind.initiative||''));
+  if(!initiator)return false;
+  const match=String(initiator.mind.initiative||'').match(/^Diskusi dengan\\s+(.+?)(?:[.,]|$)/i);
+  if(!match)return false;
+  const peer=characters.find(p=>p.idx!==initiator.idx&&p.name.toLowerCase()===match[1].trim().toLowerCase());
+  if(!peer)return false;
+  const recentPairMessage=messages.some(m=>Date.now()-new Date(m.created_at).getTime()<5*60*1000&&
+    [initiator.idx,peer.idx].includes(Number(m.employee_idx))&&
+    (Array.isArray(m.recipient_indices)?m.recipient_indices.map(Number):[]).includes(Number(m.employee_idx)===initiator.idx?peer.idx:initiator.idx));
+  if(recentPairMessage)return false;
+  const {data,error}=await supabase.functions.invoke('zore-ai-orchestrator',{body:{
+    action:'social_encounter',speaker_idx:initiator.idx,recipient_idx:peer.idx,
+    reason:'Inisiatif kolaborasi ini berasal dari refleksi Gemini yang tersimpan pada profil karyawan. Temui rekan yang disebutkan, bicarakan tujuan aktual masing-masing, dan tawarkan bantuan yang relevan.'
+  }});
+  if(error)throw error;
+  if(data?.error||data?.success===false)throw new Error(data?.message||data?.error||'Interaksi otomatis tidak dikonfirmasi.');
+  await loadData();draw();
+  if(Array.isArray(data?.messages)&&data.messages.length){
+    const until=Date.now()+12000;
+    for(const msg of data.messages){const person=characters.find(x=>x.idx===Number(msg.employee_idx));if(person)person.bubble={text:String(msg.content||'').slice(0,95),until};}
+  }
+  return true;
+}
 async function runMindCycle() {
   if(!currentUserReady||loading)return;
   loading=true;updateHeader();setNotice('Meminta siklus refleksi karyawan melalui ZORE Orchestrator → Hermes → Gemini…');
@@ -387,7 +411,8 @@ async function runMindCycle() {
     if(error)throw error;
     if(data?.error)throw new Error(data.message||data.error);
     await loadData();draw();
-    setNotice('Siklus AI selesai. Tujuan dan inisiatif hanya ditampilkan jika tersimpan di database.','success');
+    const conversationStarted=await runIntentConversation();
+    setNotice(conversationStarted?'Siklus AI selesai: niat kolaborasi terbaru menghasilkan percakapan karyawan melalui Hermes/Gemini.':'Siklus AI selesai. Tujuan dan inisiatif hanya ditampilkan jika tersimpan di database.','success');
   }catch(error){setNotice('Siklus AI tidak berhasil: '+(error.message||String(error)),'error');}
   finally{loading=false;updateHeader();}
 }
