@@ -31,6 +31,24 @@
       <div class="sv-canvas-wrap"><canvas id="office-scene" aria-label="Simulasi kantor ZORE empat lantai"></canvas><div id="room-card" class="sv-room-card" hidden></div></div>
       <div class="sv-controls"><button id="zoom-out" aria-label="Perkecil">−</button><button id="fit-view">Tampilkan semua</button><button id="zoom-in" aria-label="Perbesar">+</button></div>
     </section>
+    <section class="sv-builder">
+      <div class="sv-builder-head"><div><strong>Mode Bangun Kantor</strong><small>Atur fungsi ruangan dan furnitur; semua perubahan disimpan di Supabase.</small></div><button id="sv-build-toggle" class="sv-action">Aktifkan mode bangun</button></div>
+      <div id="sv-build-controls" hidden>
+        <div class="sv-builder-row">
+          <label>Nama ruangan<input id="sv-room-name" maxlength="36" placeholder="Pilih ruangan dahulu"></label>
+          <label>Fungsi ruangan<select id="sv-room-function"><option value="lobby">Lobby</option><option value="reception">Resepsionis</option><option value="workspace">Area kerja</option><option value="studio">Studio produksi</option><option value="research">Riset</option><option value="meeting">Ruang rapat</option><option value="rest">Istirahat</option><option value="pantry">Pantry</option></select></label>
+          <button id="sv-save-room" class="sv-action" disabled>Simpan ruangan</button>
+          <button id="sv-upgrade-room" class="sv-action" disabled>Upgrade level</button>
+        </div>
+        <div class="sv-builder-row">
+          <label>Furnitur<select id="sv-furniture-type"><option value="desk">Meja kerja</option><option value="chair">Kursi</option><option value="plant">Tanaman</option><option value="sofa">Sofa</option><option value="shelf">Rak</option><option value="whiteboard">Papan tulis</option><option value="coffee">Meja kopi</option><option value="meeting-table">Meja rapat</option><option value="monitor">Monitor</option></select></label>
+          <button id="sv-add-furniture" class="sv-action" disabled>Tambah furnitur</button>
+          <button id="sv-delete-furniture" class="sv-action" disabled>Hapus terpilih</button>
+          <div class="sv-move-buttons"><button data-furniture-move="left" aria-label="Geser kiri">←</button><button data-furniture-move="up" aria-label="Geser atas">↑</button><button data-furniture-move="down" aria-label="Geser bawah">↓</button><button data-furniture-move="right" aria-label="Geser kanan">→</button></div>
+        </div>
+        <p id="sv-build-hint">Pilih ruangan di gedung, lalu tambah atau pilih furnitur untuk mengatur posisinya.</p>
+      </div>
+    </section>
     <section class="sv-info-grid">
       <div class="sv-panel"><strong>Status sistem</strong><p id="sv-notice" data-kind="info">Memuat data aktual dari Supabase…</p><small>Gerakan karakter dan layout disimpan terpisah dari status pekerjaan.</small></div>
       <div class="sv-panel"><strong>Aktivitas & percakapan tercatat</strong><div id="sv-activity-feed"><p class="sv-empty">Menunggu data aktivitas.</p></div></div>
