@@ -102,6 +102,14 @@ function makeCharacters() {
     const msg = messages.find(m=>Number(m.employee_idx)===c.idx && isFresh(m.created_at));
     if (msg) c.bubble = {text:String(msg.content||'').slice(0,95),until:Date.now()+Math.max(0,90000-(Date.now()-new Date(msg.created_at).getTime()))};
   }
+  // A fresh Gemini-generated collaboration intention becomes a real in-office visit.
+  for (const c of characters) {
+    if (!c.mind || !isFresh(c.mind.updated_at)) continue;
+    const match=String(c.mind.initiative||'').match(/^Diskusi dengan\\s+(.+?)(?:[.,]|$)/i);
+    if (!match) continue;
+    const peer=characters.find(p=>p.idx!==c.idx&&p.name.toLowerCase()===match[1].trim().toLowerCase());
+    if (peer && c.roomId!==peer.roomId) moveCharacter(c,peer.roomId);
+  }
 }
 function setNotice(message,kind='info') {
   if (!noticeNode) return;
@@ -341,9 +349,9 @@ function onPointerUp(e) {
   if(!pointer.moved){
     const p=screenToWorld(e.clientX,e.clientY),person=hitCharacter(p),room=hitRoom(p);
     if(person){
-      if(e.shiftKey){if(selected.has(person.idx))selected.delete(person.idx);else selected.add(person.idx);}
+      if(e.shiftKey || (selected.size===1&&!selected.has(person.idx))){if(selected.has(person.idx))selected.delete(person.idx);else selected.add(person.idx);if(selected.size>2){selected.clear();selected.add(person.idx);}}
       else {selected.clear();selected.add(person.idx);}
-      if(card){card.hidden=false;card.innerHTML='<strong>'+esc(person.name)+'</strong><small>'+esc(person.role)+'</small><small>'+esc(person.task?'Tugas: '+person.task.title:'Tidak ada tugas berstatus sedang dikerjakan')+'</small><small>'+esc(person.mind?.current_goal||'Belum ada tujuan AI terbaru')+'</small><small>Shift + ketuk karyawan lain untuk memilih pasangan interaksi.</small>';}
+      if(card){card.hidden=false;card.innerHTML='<strong>'+esc(person.name)+'</strong><small>'+esc(person.role)+'</small><small>'+esc(person.task?'Tugas: '+person.task.title:'Tidak ada tugas berstatus sedang dikerjakan')+'</small><small>'+esc(person.mind?.current_goal||'Belum ada tujuan AI terbaru')+'</small><small>Ketuk karyawan kedua untuk memilih pasangan interaksi.</small>';}
     } else if(room){
       if(selected.size){characters.filter(c=>selected.has(c.idx)).forEach(c=>moveCharacter(c,room.id));}
       showRoom(room);
