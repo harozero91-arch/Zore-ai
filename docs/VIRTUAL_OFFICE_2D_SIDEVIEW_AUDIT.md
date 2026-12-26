@@ -48,6 +48,7 @@ Read-only operational snapshot during this audit:
 8. When a fresh collaboration intent names a colleague, the same user-triggered cycle can initiate one `social_encounter` through the orchestrator. A separate two-employee interaction control is also available. Messages appear only after the backend returns/saves them.
 9. Persists positions/floors/room IDs to the existing `studio_character_states` row using owner-scoped RLS. No schema migration or seed data is added.
 10. Adds mouse-wheel and two-finger pinch zoom, plus pan and floor focus.
+11. Adds a persisted Build Mode: rename rooms, change room function, upgrade room level, add/select/move/delete furniture, and inspect approximate room capacity and current occupancy.
 
 ## Known limitations / gates before production
 
