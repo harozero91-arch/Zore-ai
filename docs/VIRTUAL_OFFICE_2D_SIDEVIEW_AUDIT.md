@@ -43,9 +43,10 @@ Read-only operational snapshot during this audit:
 3. Added a Canvas 2D simulation loop with animated employee figures, room/floor assignment, click-to-select, multi-select on touch, and room navigation through door/corridor/stair waypoints.
 4. Loads the authenticated owner's actual `office_employees`, `office_tasks`, `office_employee_minds`, recent `office_ai_chat_messages`, and `office_activity`.
 5. Shows chat bubbles only for employee messages within the recent display window; historical chat is shown as a timestamped feed, not presented as a live conversation.
-6. Adds an explicit AI mind-cycle control calling `zore-ai-orchestrator` action `autonomous_mind_tick`; newly recorded collaboration intent can move an employee toward the named colleague's room.
-7. Adds an explicit two-employee social interaction control calling `zore-ai-orchestrator` action `social_encounter`; messages appear only after the backend returns/saves them.
+6. Adds an explicit AI mind-cycle control calling `zore-ai-orchestrator` action `autonomous_mind_tick`; fresh Gemini-generated collaboration intent moves the employee toward the named colleague's room.
+7. When a fresh collaboration intent names a colleague, the same user-triggered cycle can initiate one `social_encounter` through the orchestrator. A separate two-employee interaction control is also available. Messages appear only after the backend returns/saves them.
 8. Persists positions/floors/room IDs to the existing `studio_character_states` row using owner-scoped RLS. No schema migration or seed data is added.
+9. Adds mouse-wheel and two-finger pinch zoom, plus pan and floor focus.
 
 ## Known limitations / gates before production
 
