@@ -57,6 +57,10 @@ let dirty = false;
 let raf = 0;
 let loading = false;
 let currentUserReady = false;
+let realtimeReady = false;
+let realtimeChannel = null;
+let realtimeOwnerId = null;
+let realtimeRefreshTimer = 0;
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp = (n,min,max) => Math.max(min,Math.min(max,n));
@@ -123,9 +127,33 @@ function setNotice(message,kind='info') {
 function updateHeader() {
   if (countNode) countNode.textContent = String(employees.length);
   if (taskNode) taskNode.textContent = String(tasks.filter(t=>['in_progress','queued','processing','pending'].includes(t.status)).length);
-  if (statusNode) statusNode.textContent = currentUserReady ? 'DATA SUPABASE TERSAMBUNG' : 'MENUNGGU LOGIN';
+  if (statusNode) statusNode.textContent = currentUserReady ? (realtimeReady ? 'SUPABASE REALTIME AKTIF' : 'DATA SUPABASE TERHUBUNG') : 'MENUNGGU LOGIN';
+  const dot=document.querySelector('.sv-status .sv-live-dot');
+  if(dot)dot.style.background=currentUserReady?(realtimeReady?'#58d8a5':'#d3a85d'):'#d3a85d';
   if (chatButton) chatButton.disabled = selected.size !== 2 || !currentUserReady || loading;
   if (aiButton) aiButton.disabled = !currentUserReady || loading;
+}
+function queueRealtimeRefresh() {
+  clearTimeout(realtimeRefreshTimer);
+  realtimeRefreshTimer=setTimeout(async()=>{
+    if(loading){queueRealtimeRefresh();return;}
+    try{await loadData();draw();}
+    catch(error){setNotice('Pembaruan realtime gagal dimuat: '+(error.message||String(error)),'error');}
+  },650);
+}
+function setupRealtime() {
+  if(!supabase||!ownerId||realtimeOwnerId===ownerId&&realtimeChannel)return;
+  if(realtimeChannel)void supabase.removeChannel(realtimeChannel);
+  realtimeOwnerId=ownerId;realtimeReady=false;
+  const channel=supabase.channel('zore-sideview-live:'+ownerId);
+  for(const table of ['office_employees','office_tasks','office_activity','office_ai_chat_messages']){
+    channel.on('postgres_changes',{event:'*',schema:'public',table,filter:'owner_id=eq.'+ownerId},queueRealtimeRefresh);
+  }
+  realtimeChannel=channel.subscribe(status=>{
+    realtimeReady=status==='SUBSCRIBED';
+    updateHeader();
+    if(realtimeReady)setNotice('Realtime aktif: roster, tugas, aktivitas, dan pesan akan diperbarui otomatis.','success');
+  });
 }
 async function loadData() {
   if (!supabase) throw new Error('Konfigurasi Supabase belum tersedia di halaman ini.');
@@ -137,6 +165,7 @@ async function loadData() {
     throw new Error('Silakan masuk ke akun ZORE terlebih dahulu agar data karyawan dapat dimuat.');
   }
   ownerId=user.id;
+  setupRealtime();
   const [staffRes,taskRes,mindRes,messageRes,activityRes,stateRes] = await Promise.all([
     supabase.from('office_employees').select('idx,name,role,persona').eq('owner_id',ownerId).order('idx'),
     supabase.from('office_tasks').select('id,employee_idx,title,status,progress,updated_at,created_at').eq('owner_id',ownerId).order('updated_at',{ascending:false}).limit(200),
