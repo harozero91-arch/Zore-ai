@@ -51,7 +51,7 @@ Read-only operational snapshot during this audit:
 10. Adds mouse-wheel and two-finger pinch zoom, plus pan and floor focus.
 11. Adds a persisted Build Mode: rename rooms, change room function, upgrade room level, add/select/move/delete furniture, drag-and-drop placement, and inspect approximate room capacity and current occupancy.
 12. Aligns character spawn points with rendered workstation seats; employees only use the seated pose when their position is within a real chair/workstation anchor. Additional registered employees receive role-based room placement.
-13. Adds a persisted return-to-work timer after recorded social encounters so a refresh does not silently discard the scheduled return.
+13. Adds a persisted return-to-work timer after recorded social encounters so a refresh does not silently discard the scheduled return; employees are routed back to their assigned workstation anchors.
 
 ## Known limitations / gates before production
 
@@ -59,9 +59,9 @@ Read-only operational snapshot during this audit:
 - AI calls are user-triggered in this phase to avoid unbounded Gemini quota consumption. No background AI polling is started by the preview.
 - The current task snapshot is failed; the game must not show an employee as working on that task.
 - The legacy `zore-ai-chat` Edge Function version 15 still contains a Groq fallback path. The new 2D page does not use it; remove or isolate that legacy fallback before any broader production cutover to maintain the Gemini-only policy.
-- Vercel Preview for latest frontend commit `cc901f8b452eb9527d5f23e7f82f11db0f6a530f` is `READY`; build output includes `dist/sideview-office.html` and the side-view CSS asset. Authenticated browser QA on Android and desktop is still required.
+- Vercel Preview for frontend commit `cc901f8b452eb9527d5f23e7f82f11db0f6a530f` is `READY`; build output includes `dist/sideview-office.html` and the side-view CSS asset. The newer return-to-work-seat change is being rebuilt. Authenticated browser QA on Android and desktop is still required.
 - GitHub Actions `Employee Competency Tests` completed successfully for commit `cc901f8b452eb9527d5f23e7f82f11db0f6a530f` (job `employee-competency`).
-- The new module passes a JavaScript syntax parse check. Authenticated browser QA on Android and desktop is still required.
+- The new module passes a JavaScript syntax parse check. The branch's orchestrator source changes are not deployed to Supabase yet; the preview still calls the currently deployed Edge Function. Authenticated browser QA and real logged-in Gemini tests must therefore be performed only after the backend change is reviewed and safely deployed.
 - Production entrypoint, existing 3D modules, employee responsibilities, Supabase schema, and live task statuses remain unchanged.
 
 ## Safety and acceptance
