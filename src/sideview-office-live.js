@@ -103,9 +103,25 @@ function layoutRooms() {
   });
 }
 function roomForEmployee(idx) { return HOME[Number(idx)]?.[0] || 'main-lobby'; }
+function workstationSlots(room) {
+  const count=Math.max(1,Math.floor((room.w-28)/54));
+  const groundY=room.y+room.h-13;
+  return Array.from({length:count},(_,i)=>({
+    x:count===1?room.cx:room.x+24+i*(room.w-48)/(count-1),
+    y:groundY
+  }));
+}
+function employeeSeatPosition(idx,room) {
+  const colleagues=employees.filter(e=>roomForEmployee(e.idx)===room.id).sort((a,b)=>Number(a.idx)-Number(b.idx));
+  const ordinal=Math.max(0,colleagues.findIndex(e=>Number(e.idx)===Number(idx)));
+  const slots=workstationSlots(room);
+  const slot=slots[ordinal%slots.length];
+  const row=Math.floor(ordinal/slots.length);
+  return {x:slot.x,y:slot.y-row*18,floor:room.floor,roomId:room.id};
+}
 function defaultPosition(idx) {
   const room = roomRects.find(r=>r.id===roomForEmployee(idx)) || roomRects[0];
-  return {x:room.x+room.w*(.25+(.5*((Number(idx)%3)/2))),y:room.cy-13-(Number(idx)%2)*9,floor:room.floor,roomId:room.id};
+  return employeeSeatPosition(idx,room);
 }
 function makeCharacters() {
   characters = employees.map(employee => {
@@ -290,15 +306,14 @@ function drawRoom(r) {
   ctx.fillStyle='#0d2635';ctx.fillRect(r.cx-8,r.y+r.h-2,16,8);
   ctx.strokeStyle='#b3c8cb';ctx.lineWidth=1;ctx.strokeRect(r.cx-7,r.y+r.h-10,14,10);
   // Functional desk cluster and visible seat positions
-  const deskCount=Math.max(1,Math.floor((r.w-24)/74));
-  for(let i=0;i<deskCount;i++){
-    const dx=r.x+15+i*((r.w-35)/deskCount);
-    ctx.fillStyle='#8b6040';ctx.fillRect(dx,r.y+r.h-43,42,7);
-    ctx.fillStyle='#c5d8d8';ctx.fillRect(dx+5,r.y+r.h-55,31,11);
-    ctx.fillStyle='#5dd5e6';ctx.fillRect(dx+8,r.y+r.h-52,25,5);
-    ctx.fillStyle='#54717d';ctx.fillRect(dx+19,r.y+r.h-36,4,10);
-    ctx.fillStyle='#63869a';ctx.fillRect(dx+14,r.y+r.h-27,14,6);ctx.fillRect(dx+17,r.y+r.h-21,2,7);ctx.fillRect(dx+23,r.y+r.h-21,2,7);
-    ctx.fillStyle='#a7b8bd';ctx.fillRect(dx+10,r.y+r.h-25,22,3);
+  for(const slot of workstationSlots(r)){
+    const dx=slot.x,gy=slot.y;
+    ctx.fillStyle='#8b6040';ctx.fillRect(dx-21,gy-30,42,7);
+    ctx.fillStyle='#c5d8d8';ctx.fillRect(dx-16,gy-42,32,11);
+    ctx.fillStyle='#5dd5e6';ctx.fillRect(dx-13,gy-39,26,5);
+    // Seat is drawn directly under its workstation; character anchor matches its foot position.
+    ctx.fillStyle='#63869a';ctx.fillRect(dx-7,gy-27,14,7);ctx.fillRect(dx-7,gy-20,14,5);
+    ctx.fillStyle='#54717d';ctx.fillRect(dx-5,gy-15,3,8);ctx.fillRect(dx+2,gy-15,3,8);
   }
 }
 function drawFurniture(room) {
@@ -360,10 +375,19 @@ function drawBuilding() {
   }
   ctx.fillStyle='#6f9cac';ctx.fillRect(left-24,top+floorHeight*4-5,buildingWidth+48,8);
 }
+function isAtChair(c) {
+  const room=roomRects.find(r=>r.id===c.roomId);
+  if(!room)return false;
+  const anchors=workstationSlots(room);
+  for(const item of furniture.filter(f=>f.roomId===room.id&&f.type==='chair')){
+    anchors.push({x:room.x+clamp(Number(item.x)||.5,.05,.95)*room.w,y:room.y+clamp(Number(item.y)||.6,.08,.92)*room.h+10});
+  }
+  return anchors.some(a=>Math.hypot(c.x-a.x,c.y-a.y)<=15);
+}
 function drawCharacter(c,now) {
   const x=c.x,y=c.y;
   if(activeFloor!=='all'&&Number(activeFloor)!==c.floor)return;
-  const walking=c.route.length>0,seated=Boolean(c.task&&!walking);
+  const walking=c.route.length>0,seated=Boolean(c.task&&!walking&&isAtChair(c));
   const bob=walking?Math.sin(c.walk)*2:Math.sin(now/600+c.phase)*1.1;
   const color=PALETTE[c.idx%PALETTE.length],swing=walking?Math.sin(c.walk)*3:Math.sin(now/850+c.phase)*.6;
   ctx.fillStyle='#020a10aa';ctx.beginPath();ctx.ellipse(x,y+2,11,4,0,0,Math.PI*2);ctx.fill();
