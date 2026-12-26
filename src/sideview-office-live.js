@@ -231,6 +231,7 @@ function roomDoor(roomId) {
 }
 function moveCharacter(c,roomId) {
   const target=roomAnchor(roomId),currentDoor=roomDoor(c.roomId),targetDoor=roomDoor(roomId);
+  if(c.floor!==target.floor&&activeFloor!=='all')setFloor('all');
   const stairsX=WORLD.left+WORLD.buildingWidth-WORLD.stairWidth/2;
   const points=[{x:currentDoor.x,y:currentDoor.y,floor:c.floor,roomId:c.roomId}];
   if(c.floor!==target.floor){
