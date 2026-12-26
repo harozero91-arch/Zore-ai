@@ -102,7 +102,26 @@ function layoutRooms() {
     });
   });
 }
-function roomForEmployee(idx) { return HOME[Number(idx)]?.[0] || 'main-lobby'; }
+function roomForEmployee(idx) {
+  const fixed=HOME[Number(idx)];
+  if(fixed)return fixed[0];
+  const person=employees.find(e=>Number(e.idx)===Number(idx));
+  const role=String(person?.role||'').toLowerCase();
+  if(/ceo|chief|direktur|executive|pimpinan/.test(role))return 'executive';
+  if(/marketing|brand|pemasaran/.test(role))return 'marketing';
+  if(/finance|keuangan|accounting|akunt/.test(role))return 'finance';
+  if(/human resource|\bhr\b|sdm|rekrut/.test(role))return 'hr';
+  if(/operation|operasional/.test(role))return 'operations';
+  if(/game developer|game development/.test(role))return 'game';
+  if(/developer|programmer|engineer|software|coding/.test(role))return 'development';
+  if(/design|designer|desain|artist/.test(role))return 'design';
+  if(/quality|qa|tester|testing/.test(role))return 'qa';
+  if(/it support|support|infrastruktur|network/.test(role))return 'it';
+  if(/research|peneliti|artificial intelligence|\bai\b/.test(role))return 'research';
+  if(/r&d|product development|inovasi/.test(role))return 'rnd';
+  if(/strategy|strategi|business/.test(role))return 'strategy';
+  return 'main-lobby';
+}
 function workstationSlots(room) {
   const assigned=employees.filter(e=>roomForEmployee(e.idx)===room.id).length;
   const count=Math.max(1,assigned,Math.floor((room.w-28)/54));
