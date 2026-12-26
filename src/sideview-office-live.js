@@ -11,6 +11,16 @@ const noticeNode = document.querySelector('#sv-notice');
 const aiButton = document.querySelector('#sv-ai-cycle');
 const chatButton = document.querySelector('#sv-social-chat');
 const refreshButton = document.querySelector('#sv-refresh');
+const buildToggle = document.querySelector('#sv-build-toggle');
+const buildControls = document.querySelector('#sv-build-controls');
+const roomNameInput = document.querySelector('#sv-room-name');
+const roomFunctionSelect = document.querySelector('#sv-room-function');
+const furnitureTypeSelect = document.querySelector('#sv-furniture-type');
+const saveRoomButton = document.querySelector('#sv-save-room');
+const upgradeRoomButton = document.querySelector('#sv-upgrade-room');
+const addFurnitureButton = document.querySelector('#sv-add-furniture');
+const deleteFurnitureButton = document.querySelector('#sv-delete-furniture');
+const buildHint = document.querySelector('#sv-build-hint');
 if (!canvas || !ctx || !wrap) throw new Error('ZORE Side-view canvas tidak ditemukan.');
 
 const FLOORS = [
@@ -44,6 +54,11 @@ let characterState = {};
 let characters = [];
 let roomRects = [];
 let selected = new Set();
+let buildMode = false;
+let selectedRoomId = null;
+let selectedFurnitureId = null;
+let furniture = [];
+let roomOverrides = {};
 let activeFloor = 'all';
 let scale = 1;
 let offsetX = 0;
@@ -181,6 +196,8 @@ async function loadData() {
   messages=messageRes.data||[];
   activity=activityRes.data||[];
   characterState=stateRes.data?.state||{};
+  furniture=Array.isArray(characterState.furniture)?characterState.furniture:[];
+  roomOverrides=characterState.rooms&&typeof characterState.rooms==='object'?characterState.rooms:{};
   if (!employees.length) throw new Error('Tidak ditemukan roster karyawan untuk akun ini.');
   if (employees.length !== 12) console.warn('Roster aktual ZORE:',employees.length,'— UI mengikuti jumlah database, bukan angka tetap.');
   makeCharacters();
@@ -251,10 +268,12 @@ function rr(x,y,w,h,r,fill,stroke) {
   if (stroke) {ctx.strokeStyle=stroke;ctx.lineWidth=1;ctx.stroke();}
 }
 function drawRoom(r) {
+  const override=roomOverrides[r.id]||{};
+  const displayName=override.name||r.name;
   const floorShade=['#8a684d','#9a7655','#8b6b50','#a27b56'][r.floor];
-  rr(r.x,r.y,r.w,r.h,3,r.floor%2?'#18394a':'#1c4354','#527387');
+  rr(r.x,r.y,r.w,r.h,3,r.floor%2?'#18394a':'#1c4354',Number(override.level||0)>0?'#67dce9':'#527387');
   ctx.fillStyle='#a4c2ce';ctx.font='bold 9px system-ui';ctx.textAlign='center';
-  ctx.fillText(r.name,r.cx,r.y+16,Math.max(40,r.w-8));
+  ctx.fillText(displayName,r.cx,r.y+16,Math.max(40,r.w-8));
   ctx.fillStyle='#4d7182';ctx.fillRect(r.x+4,r.y+r.h-12,r.w-8,7);
   ctx.fillStyle=floorShade;ctx.fillRect(r.x+4,r.y+r.h-5,r.w-8,5);
   // Windows and wall lamps
@@ -276,6 +295,42 @@ function drawRoom(r) {
     ctx.fillStyle='#a7b8bd';ctx.fillRect(dx+10,r.y+r.h-25,22,3);
   }
 }
+function drawFurniture(room) {
+  for(const item of furniture.filter(f=>f.roomId===room.id)){
+    const x=room.x+clamp(Number(item.x)||.5,.05,.95)*room.w;
+    const y=room.y+clamp(Number(item.y)||.6,.08,.92)*room.h;
+    const selectedItem=item.id===selectedFurnitureId;
+    if(item.type==='plant'){
+      ctx.fillStyle='#8b6747';ctx.fillRect(x-5,y+2,10,7);ctx.fillStyle='#63b58c';ctx.beginPath();ctx.arc(x,y-5,9,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(x-7,y-1,6,0,Math.PI*2);ctx.fill();
+    }else if(item.type==='sofa'){
+      rr(x-18,y-7,36,15,4,'#527a91','#9ab8c5');ctx.fillStyle='#9db9c5';ctx.fillRect(x-16,y+7,4,4);ctx.fillRect(x+12,y+7,4,4);
+    }else if(item.type==='shelf'){
+      rr(x-12,y-19,24,27,2,'#805c3e','#c09a70');ctx.fillStyle='#c49c70';ctx.fillRect(x-10,y-9,20,2);ctx.fillRect(x-10,y,20,2);
+    }else if(item.type==='whiteboard'){
+      rr(x-18,y-16,36,23,2,'#d8e7e4','#7396a0');ctx.strokeStyle='#5d9ba8';ctx.beginPath();ctx.moveTo(x-11,y-7);ctx.lineTo(x+10,y-7);ctx.moveTo(x-11,y);ctx.lineTo(x+4,y);ctx.stroke();
+    }else if(item.type==='meeting-table'){
+      rr(x-22,y-5,44,9,3,'#a87a51','#d4ae7e');ctx.fillStyle='#718d9b';ctx.fillRect(x-17,y+4,4,8);ctx.fillRect(x+13,y+4,4,8);
+    }else if(item.type==='chair'){
+      rr(x-6,y-11,12,10,2,'#63849a','#b2cbd2');ctx.fillStyle='#8da9b7';ctx.fillRect(x-5,y,10,5);ctx.fillRect(x-4,y+5,2,5);ctx.fillRect(x+2,y+5,2,5);
+    }else if(item.type==='monitor'){
+      rr(x-10,y-15,20,14,2,'#243b4b','#7c9ba8');ctx.fillStyle='#59d5e5';ctx.fillRect(x-7,y-12,14,8);ctx.fillRect(x-1,y-1,2,6);
+    }else if(item.type==='coffee'){
+      rr(x-10,y-7,20,9,3,'#956a47','#c49a6d');ctx.fillStyle='#e6e2d3';ctx.beginPath();ctx.arc(x,y-11,4,0,Math.PI*2);ctx.fill();
+    }else{
+      rr(x-15,y-6,30,8,2,'#956a47','#c49a6d');ctx.fillStyle='#6d8795';ctx.fillRect(x-11,y+2,3,8);ctx.fillRect(x+8,y+2,3,8);
+    }
+    if(selectedItem){ctx.strokeStyle='#65e5f2';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y-3,23,0,Math.PI*2);ctx.stroke();}
+  }
+}
+function hitFurniture(point) {
+  let nearest=null,best=22;
+  for(const item of furniture){
+    const room=roomRects.find(r=>r.id===item.roomId);if(!room)continue;
+    const x=room.x+clamp(Number(item.x)||.5,.05,.95)*room.w,y=room.y+clamp(Number(item.y)||.6,.08,.92)*room.h;
+    const d=Math.hypot(point.x-x,point.y-y);if(d<best){nearest=item;best=d;}
+  }
+  return nearest;
+}
 function drawBuilding() {
   const {left,top,buildingWidth,floorHeight,stairWidth}=WORLD;
   rr(left-14,top-32,buildingWidth+28,floorHeight*4+44,7,'#0b2230','#6a91a3');
@@ -286,7 +341,7 @@ function drawBuilding() {
     rr(left,y,buildingWidth,floorHeight-5,3,'#122d3d','#3f6679');
     ctx.fillStyle='#b9d3da';ctx.font='bold 9px system-ui';ctx.textAlign='left';ctx.fillText(FLOORS[fi].label,left+10,y+14);
     ctx.fillStyle='#8f6b4c';ctx.fillRect(left,y+floorHeight-12,buildingWidth,7);
-    roomRects.filter(r=>r.floor===fi).forEach(drawRoom);
+    roomRects.filter(r=>r.floor===fi).forEach(r=>{drawRoom(r);drawFurniture(r);});
     // shared lift/stairwell visually connects every floor
     rr(left+buildingWidth-stairWidth+5,y+22,stairWidth-10,floorHeight-34,3,'#244b60','#78a5b5');
     ctx.fillStyle='#b7dce2';ctx.font='bold 8px system-ui';ctx.textAlign='center';
@@ -360,12 +415,62 @@ function hitCharacter(p) {
   return characters.find(c=>Math.hypot(c.x-p.x,c.y-20-p.y)<18);
 }
 function hitRoom(p) { return roomRects.find(r=>p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h); }
+function updateBuilderControls() {
+  const room=roomRects.find(r=>r.id===selectedRoomId);
+  const hasRoom=Boolean(room);
+  if(saveRoomButton)saveRoomButton.disabled=!hasRoom;
+  if(upgradeRoomButton){upgradeRoomButton.disabled=!hasRoom;const level=Number(roomOverrides[selectedRoomId]?.level||0);upgradeRoomButton.textContent='Upgrade Lv.'+(level+1);}
+  if(addFurnitureButton)addFurnitureButton.disabled=!hasRoom;
+  if(deleteFurnitureButton)deleteFurnitureButton.disabled=!selectedFurnitureId;
+  if(roomNameInput)roomNameInput.disabled=!hasRoom;
+  if(roomFunctionSelect)roomFunctionSelect.disabled=!hasRoom;
+  if(room){const override=roomOverrides[room.id]||{};if(roomNameInput)roomNameInput.value=override.name||room.name;if(roomFunctionSelect)roomFunctionSelect.value=override.function||'workspace';}
+  if(buildHint)buildHint.textContent=room?'Ruangan dipilih: '+(roomOverrides[room.id]?.name||room.name)+'. Pilih furnitur di gedung untuk menggeser atau menghapusnya.':'Pilih ruangan di gedung terlebih dahulu.';
+}
 function showRoom(r) {
-  if(!card)return;
+  selectedRoomId=r.id;
   const people=characters.filter(c=>c.roomId===r.id);
   const taskPeople=people.filter(c=>c.task);
-  card.hidden=false;
-  card.innerHTML='<strong>'+esc(r.name)+'</strong><small>'+esc(FLOORS[r.floor].label)+'</small><small>'+people.length+' karyawan berada di ruangan · '+taskPeople.length+' memiliki tugas berstatus sedang dikerjakan</small><small>Klik ruangan setelah memilih karyawan untuk memindahkannya.</small>';
+  const override=roomOverrides[r.id]||{};
+  const roomFurniture=furniture.filter(f=>f.roomId===r.id);
+  const baseCapacity=Math.max(1,Math.floor((r.w-24)/74));
+  const capacity=baseCapacity+roomFurniture.filter(f=>f.type==='chair').length;
+  if(card){
+    card.hidden=false;
+    card.innerHTML='<strong>'+esc(override.name||r.name)+'</strong><small>'+esc(FLOORS[r.floor].label)+' · '+esc(override.function||'Area kerja')+' · Level '+Number(override.level||0)+'</small><small>'+people.length+' karyawan berada di ruangan · '+taskPeople.length+' memiliki tugas sedang dikerjakan</small><small>Kapasitas perkiraan: '+capacity+' tempat kerja · '+roomFurniture.length+' furnitur tambahan</small><small>'+(buildMode?'Mode bangun aktif: atur nama, fungsi, upgrade, dan furnitur di panel bawah.':'Pilih karyawan lalu ketuk ruangan untuk memindahkannya.')+'</small>';
+  }
+  updateBuilderControls();
+}
+function addFurniture() {
+  if(!buildMode||!selectedRoomId)return;
+  const item={id:'f-'+Date.now()+'-'+furniture.length,type:furnitureTypeSelect?.value||'desk',roomId:selectedRoomId,x:.5,y:.63};
+  furniture.push(item);selectedFurnitureId=item.id;dirty=true;updateBuilderControls();draw();setNotice('Furnitur ditambahkan. Perubahan akan disimpan otomatis.','success');
+}
+function moveSelectedFurniture(direction) {
+  const item=furniture.find(f=>f.id===selectedFurnitureId);if(!item)return;
+  const delta=.035;
+  if(direction==='left')item.x=clamp(item.x-delta,.1,.9);
+  if(direction==='right')item.x=clamp(item.x+delta,.1,.9);
+  if(direction==='up')item.y=clamp(item.y-delta,.12,.88);
+  if(direction==='down')item.y=clamp(item.y+delta,.12,.88);
+  dirty=true;draw();
+}
+function deleteSelectedFurniture() {
+  if(!selectedFurnitureId)return;
+  furniture=furniture.filter(f=>f.id!==selectedFurnitureId);selectedFurnitureId=null;dirty=true;updateBuilderControls();draw();
+}
+function saveRoomConfig() {
+  if(!selectedRoomId)return;
+  const room=roomRects.find(r=>r.id===selectedRoomId);if(!room)return;
+  const old=roomOverrides[selectedRoomId]||{};
+  roomOverrides[selectedRoomId]={...old,name:roomNameInput?.value.trim()||room.name,function:roomFunctionSelect?.value||'workspace',level:Number(old.level||0)};
+  dirty=true;showRoom(room);draw();setNotice('Nama dan fungsi ruangan diperbarui.','success');
+}
+function upgradeRoom() {
+  if(!selectedRoomId)return;
+  const old=roomOverrides[selectedRoomId]||{};
+  roomOverrides[selectedRoomId]={...old,level:Math.min(5,Number(old.level||0)+1)};
+  dirty=true;const room=roomRects.find(r=>r.id===selectedRoomId);if(room)showRoom(room);draw();setNotice('Level ruangan dinaikkan.','success');
 }
 function onPointerDown(e) {
   activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -396,7 +501,12 @@ function onPointerUp(e) {
   if(!pointer){draw();return;}
   if(!pointer.moved){
     const p=screenToWorld(e.clientX,e.clientY),person=hitCharacter(p),room=hitRoom(p);
-    if(person){
+    if(buildMode){
+      const item=hitFurniture(p);
+      if(item){selectedFurnitureId=item.id;selectedRoomId=item.roomId;updateBuilderControls();if(card){const r=roomRects.find(x=>x.id===item.roomId);showRoom(r);}}
+      else if(room){selectedFurnitureId=null;showRoom(room);}
+      else if(card)card.hidden=true;
+    }else if(person){
       if(e.shiftKey || (selected.size===1&&!selected.has(person.idx))){if(selected.has(person.idx))selected.delete(person.idx);else selected.add(person.idx);if(selected.size>2){selected.clear();selected.add(person.idx);}}
       else {selected.clear();selected.add(person.idx);}
       if(card){card.hidden=false;card.innerHTML='<strong>'+esc(person.name)+'</strong><small>'+esc(person.role)+'</small><small>'+esc(person.task?'Tugas: '+person.task.title:'Tidak ada tugas berstatus sedang dikerjakan')+'</small><small>'+esc(person.mind?.current_goal||'Belum ada tujuan AI terbaru')+'</small><small>Ketuk karyawan kedua untuk memilih pasangan interaksi.</small>';}
@@ -414,7 +524,7 @@ async function saveState() {
   const state={
     version:1,
     employees:Object.fromEntries(characters.map(c=>[String(c.idx),{x:Number(c.x.toFixed(2)),y:Number(c.y.toFixed(2)),floor:c.floor,roomId:c.roomId}])),
-    updatedAt:new Date().toISOString()
+    furniture,rooms:roomOverrides,updatedAt:new Date().toISOString()
   };
   const {error}=await supabase.from('studio_character_states').upsert({owner_id:ownerId,state,updated_at:new Date().toISOString()},{onConflict:'owner_id'});
   if(error){dirty=true;setNotice('Posisi belum tersimpan: '+error.message,'error');}
@@ -489,6 +599,12 @@ document.querySelector('#zoom-in')?.addEventListener('click',()=>{scale=Math.min
 document.querySelector('#zoom-out')?.addEventListener('click',()=>{scale=Math.max(.35,scale/1.15);draw();});
 document.querySelector('#fit-view')?.addEventListener('click',fitView);
 aiButton?.addEventListener('click',runMindCycle);
+buildToggle?.addEventListener('click',()=>{buildMode=!buildMode;if(buildControls)buildControls.hidden=!buildMode;buildToggle.textContent=buildMode?'Tutup mode bangun':'Aktifkan mode bangun';if(!buildMode)selectedFurnitureId=null;updateBuilderControls();draw();});
+saveRoomButton?.addEventListener('click',saveRoomConfig);
+upgradeRoomButton?.addEventListener('click',upgradeRoom);
+addFurnitureButton?.addEventListener('click',addFurniture);
+deleteFurnitureButton?.addEventListener('click',deleteSelectedFurniture);
+document.querySelectorAll('[data-furniture-move]').forEach(button=>button.addEventListener('click',()=>moveSelectedFurniture(button.dataset.furnitureMove)));
 chatButton?.addEventListener('click',runSocialEncounter);
 refreshButton?.addEventListener('click',refresh);
 canvas.addEventListener('pointerdown',onPointerDown);
