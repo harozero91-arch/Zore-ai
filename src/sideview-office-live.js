@@ -261,27 +261,85 @@ function renderFeed() {
 }
 function roomAnchor(roomId) {
   const r=roomRects.find(x=>x.id===roomId)||roomRects[0];
-  return {x:r.cx,y:r.cy-14,floor:r.floor,roomId:r.id};
+  return {x:r.cx,y:r.y+r.h*.62,floor:r.floor,roomId:r.id};
 }
 function roomDoor(roomId) {
   const room=roomRects.find(r=>r.id===roomId)||roomRects[0];
   return {x:room.cx,y:floorY(room.floor)+WORLD.floorHeight-22,floor:room.floor,roomId};
 }
+function roomObstacleRects(room) {
+  const boxes=workstationSlots(room).map(slot=>({x:slot.x-22,y:slot.y-44,w:44,h:17}));
+  const dimensions={
+    plant:[20,20],sofa:[42,22],shelf:[30,38],whiteboard:[42,30],
+    'meeting-table':[52,22],desk:[42,18],monitor:[24,22],coffee:[24,20]
+  };
+  for(const item of furniture.filter(f=>f.roomId===room.id&&f.type!=='chair')){
+    const [w,h]=dimensions[item.type]||[32,20];
+    const x=room.x+clamp(Number(item.x)||.5,.05,.95)*room.w;
+    const y=room.y+clamp(Number(item.y)||.6,.08,.92)*room.h;
+    boxes.push({x:x-w/2,y:y-h/2,w,h});
+  }
+  return boxes;
+}
+function findRoomPath(start,end,room) {
+  const cell=10,minX=room.x+7,maxX=room.x+room.w-7,minY=room.y+18,maxY=room.y+room.h-3;
+  const cols=Math.max(2,Math.floor((maxX-minX)/cell)+1),rows=Math.max(2,Math.floor((maxY-minY)/cell)+1);
+  const toCell=p=>({x:clamp(Math.round((p.x-minX)/cell),0,cols-1),y:clamp(Math.round((p.y-minY)/cell),0,rows-1)});
+  const fromCell=p=>({x:minX+p.x*cell,y:minY+p.y*cell});
+  const s=toCell(start),goal=toCell(end),key=p=>p.x+','+p.y;
+  const obstacles=roomObstacleRects(room);
+  const blocked=p=>{
+    if((p.x===s.x&&p.y===s.y)||(p.x===goal.x&&p.y===goal.y))return false;
+    const point=fromCell(p);
+    return obstacles.some(b=>point.x>=b.x&&point.x<=b.x+b.w&&point.y>=b.y&&point.y<=b.y+b.h);
+  };
+  const queue=[s],came=new Map([[key(s),null]]),dirs=[[1,0],[-1,0],[0,1],[0,-1]];
+  let found=false;
+  for(let head=0;head<queue.length&&head<cols*rows;head++){
+    const current=queue[head];
+    if(current.x===goal.x&&current.y===goal.y){found=true;break;}
+    for(const [dx,dy] of dirs){
+      const next={x:current.x+dx,y:current.y+dy},k=key(next);
+      if(next.x<0||next.x>=cols||next.y<0||next.y>=rows||came.has(k)||blocked(next))continue;
+      came.set(k,key(current));queue.push(next);
+    }
+  }
+  if(!found)return [start,end];
+  const path=[];let k=key(goal);
+  while(k){const [x,y]=k.split(',').map(Number);path.push(fromCell({x,y}));k=came.get(k);}
+  path.reverse();
+  const compact=[start];
+  for(let i=1;i<path.length-1;i++){
+    const a=compact[compact.length-1],b=path[i],d=path[i+1];
+    if((Math.abs(b.x-a.x)<1&&Math.abs(d.x-b.x)<1)||(Math.abs(b.y-a.y)<1&&Math.abs(d.y-b.y)<1))continue;
+    compact.push(b);
+  }
+  compact.push(end);
+  return compact;
+}
 function moveCharacter(c,roomId) {
-  const target=roomAnchor(roomId),currentDoor=roomDoor(c.roomId),targetDoor=roomDoor(roomId);
+  const target=roomAnchor(roomId),currentRoom=roomRects.find(r=>r.id===c.roomId)||roomRects[0];
+  const destinationRoom=roomRects.find(r=>r.id===roomId)||roomRects[0];
+  const currentDoor=roomDoor(currentRoom.id),targetDoor=roomDoor(destinationRoom.id);
   if(c.floor!==target.floor&&activeFloor!=='all')setFloor('all');
+  const points=[];
+  const appendRoomPath=(from,to,room)=>{
+    for(const p of findRoomPath(from,to,room).slice(1))points.push({x:p.x,y:p.y,floor:room.floor,roomId:room.id});
+  };
+  appendRoomPath({x:c.x,y:c.y},currentDoor,currentRoom);
   const stairsX=WORLD.left+WORLD.buildingWidth-WORLD.stairWidth/2;
-  const points=[{x:currentDoor.x,y:currentDoor.y,floor:c.floor,roomId:c.roomId}];
-  if(c.floor!==target.floor){
-    points.push({x:stairsX,y:currentDoor.y,floor:c.floor,roomId:'stairs'});
-    const direction=target.floor>c.floor?1:-1;
-    for(let floor=c.floor+direction;direction>0?floor<=target.floor:floor>=target.floor;floor+=direction){
+  if(currentRoom.floor!==destinationRoom.floor){
+    points.push({x:stairsX,y:currentDoor.y,floor:currentRoom.floor,roomId:'stairs'});
+    const direction=destinationRoom.floor>currentRoom.floor?1:-1;
+    for(let floor=currentRoom.floor+direction;direction>0?floor<=destinationRoom.floor:floor>=destinationRoom.floor;floor+=direction){
       points.push({x:stairsX,y:floorY(floor)+WORLD.floorHeight-22,floor,roomId:'stairs'});
     }
   }
-  points.push({x:targetDoor.x,y:targetDoor.y,floor:target.floor,roomId});
-  points.push(target);
-  c.route=points;c.routeStep=0;c.target=points[0];c.pendingRoomId=roomId;
+  if(currentRoom.id!==destinationRoom.id||currentRoom.floor!==destinationRoom.floor){
+    points.push({x:targetDoor.x,y:targetDoor.y,floor:destinationRoom.floor,roomId:destinationRoom.id});
+  }
+  appendRoomPath(targetDoor,target,destinationRoom);
+  c.route=points;c.routeStep=0;c.target=points[0]||target;c.pendingRoomId=roomId;
   dirty=true;
 }
 function floorY(fi) { return WORLD.top+(3-fi)*WORLD.floorHeight; }
