@@ -458,7 +458,8 @@ function showRoom(r) {
   const override=roomOverrides[r.id]||{};
   const roomFurniture=furniture.filter(f=>f.roomId===r.id);
   const baseCapacity=Math.max(1,Math.floor((r.w-24)/74));
-  const capacity=baseCapacity+roomFurniture.filter(f=>f.type==='chair').length+Number(override.level||0);
+  const extraSeats=Math.max(roomFurniture.filter(f=>f.type==='chair').length,roomFurniture.filter(f=>f.type==='desk').length);
+  const capacity=baseCapacity+extraSeats+Number(override.level||0);
   if(card){
     card.hidden=false;
     card.innerHTML='<strong>'+esc(override.name||r.name)+'</strong><small>'+esc(FLOORS[r.floor].label)+' · '+esc(override.function||'Area kerja')+' · Level '+Number(override.level||0)+'</small><small>'+people.length+' karyawan berada di ruangan · '+taskPeople.length+' memiliki tugas sedang dikerjakan</small><small>Kapasitas perkiraan: '+capacity+' tempat kerja · '+roomFurniture.length+' furnitur tambahan</small><small>'+(buildMode?'Mode bangun aktif: atur nama, fungsi, upgrade, dan furnitur di panel bawah.':'Pilih karyawan lalu ketuk ruangan untuk memindahkannya.')+'</small>';
