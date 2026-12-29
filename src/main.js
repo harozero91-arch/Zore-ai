@@ -121,7 +121,7 @@ if(app){
 }
 const OWNER_EMAIL="rendareza83@gmail.com";
 
-let currentUser=null, officeData={tasks:[],reports:[],activity:[]}, resultRows=[], repairRuns=[], selectedEmployee=EMPLOYEE_PROFILES[0], syncTimer=null;
+let currentUser=null, officeData={tasks:[],reports:[],activity:[]}, resultRows=[], repairRuns=[], resultArchive={files:[],loaded:false,error:null}, selectedEmployee=EMPLOYEE_PROFILES[0], syncTimer=null;
 let googleNotebookAccessToken=null, notebookAutoSyncPaused=false, activeTaskFilter="queue", activeTaskPage=1;
 supabase?.auth.onAuthStateChange((event,session)=>{if(session?.provider_token)googleNotebookAccessToken=session.provider_token;if(event==="SIGNED_OUT")googleNotebookAccessToken=null;});
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -579,6 +579,7 @@ function renderWorkspace(){
   app.innerHTML=`<header class="task-topbar"><div class="task-topbar-inner"><a class="task-brand" href="#home"><span class="task-brand-mark">Z</span><span>ZORE AI<small>WORKFORCE CONTROL</small></span></a><nav class="task-nav" aria-label="Navigasi utama"><a class="active" href="#work-monitor">Ruang Tugas</a><a href="#organization">Karyawan AI</a><a href="#activity-feed">Aktivitas</a></nav><div class="task-top-actions"><a class="task-office-link" href="/virtual-office.html">▣ Masuk Kantor Virtual →</a><span class="signed-in">${esc(currentUser.email||"Pemilik")}</span><button id="signout" class="secondary">Keluar</button></div></div></header>
   <main id="home" class="task-home"><section class="task-home-intro"><span class="eyebrow">ZORE AI / WORKSPACE</span><h2>Pusat kendali pekerjaan AI.</h2><p>Semua pekerjaan karyawan ZORE dalam satu ruang. Pantau penugasan, progres, pemeriksaan hasil, dan file akhir tanpa berpindah halaman.</p><div class="task-home-actions"><a href="#task-panel">＋ Buat tugas</a><a href="#work-monitor">▤ Lihat papan tugas</a></div></section>
   <section class="task-home-summary" aria-label="Ringkasan pekerjaan"><div class="task-summary-card"><span>Total tugas</span><strong>${rootWorkTasks().length}</strong><small>Data antrean ZORE</small></div><div class="task-summary-card"><span>Sedang dikerjakan</span><strong>${rootWorkTasks().filter(t=>["queued","in_progress","revision"].includes(t.status)).length}</strong><small>Antrean dan proses aktif</small></div><div class="task-summary-card"><span>Pemeriksaan hasil</span><strong>${rootWorkTasks().filter(t=>t.status==="submitted").length}</strong><small>Menunggu pemeriksaan</small></div><div class="task-summary-card"><span>Selesai disetujui</span><strong>${rootWorkTasks().filter(t=>t.status==="approved").length}</strong><small>Persetujuan tercatat</small></div></section>
+  ${renderArchivedResultFiles()}
   <section class="task-panel" id="task-panel"><div class="section-heading"><div><span>AI WORK QUEUE</span><h2>Buat tugas baru</h2></div><span>AI WORKER</span></div><p class="panel-copy">Kirim pekerjaan ke antrean server ZORE. Karyawan dan manajer AI memprosesnya melalui alur kerja yang sudah terpasang.</p><form id="task-form"><label>Judul pekerjaan<input id="task-title" maxlength="200" required placeholder="Contoh: Rancang halaman website responsif"></label><label>Instruksi dan kriteria hasil<textarea id="task-instructions" maxlength="4000" rows="4" placeholder="Jelaskan tujuan, format, audiens, bahan, dan hasil yang diharapkan."></textarea></label><div class="task-form-row"><label>Spesialis prioritas (opsional)<select id="task-employee">${EMPLOYEE_PROFILES.filter(e=>e.idx>0&&e.workEligible!==false).map(e=>'<option value="'+e.idx+'" '+(e.idx===1?"selected":"")+'>'+esc(e.name)+' — '+esc(e.title)+'</option>').join("")}</select></label></div><button class="primary" type="submit">Kirim ke sistem kerja AI</button><p id="task-message" class="auth-message"></p></form></section>
   <section class="work-monitor" id="work-monitor"><div class="section-heading"><div><span>LIVE WORK MONITOR</span><h2>Ruang Tugas</h2><p class="task-monitor-subtitle">Belum dikerjakan · Sedang dikerjakan · Pemeriksaan hasil · Selesai</p></div><button id="refresh-work" class="secondary">↻ Perbarui</button></div>${renderWorkMonitorContent()}</section>
   <section id="organization">${renderOrganization()}</section><section class="profile-panel" id="profile-panel">${renderProfile(selectedEmployee)}</section>
@@ -666,6 +667,12 @@ async function performOfficeSync(redraw=false){
   const {data,error}=await supabase.rpc("office_sync");
   if(error){showNotice("Gagal membaca ruang kerja: "+error.message,"error");return;}
   officeData={tasks:data?.tasks||[],reports:data?.reports||[],activity:data?.activity||[]};
+  const {data:archiveData,error:archiveError}=await supabase.functions.invoke("office-result-archive",{body:{}});
+  if(!archiveError&&archiveData?.ok){
+    resultArchive={files:Array.isArray(archiveData.files)?archiveData.files:[],loaded:true,error:null};
+  }else{
+    resultArchive={files:[],loaded:true,error:archiveData?.error||archiveError?.message||"Tidak dapat membaca arsip."};
+  }
   const ids=officeData.tasks.map(t=>t.id).filter(Boolean);
   if(ids.length){
     const {data:repairRows}=await supabase.from("office_task_repair_runs").select("id,task_id,source_version,target_version,status,diagnosis,root_cause,collaborator_idx,blocked_reason,test_report,created_at,updated_at").in("task_id",ids).order("created_at",{ascending:false});
@@ -763,6 +770,18 @@ function renderQuickDownloads(){
   const latest=ready.sort((a,b)=>new Date(b.result.created_at||0)-new Date(a.result.created_at||0))
     .filter((x,i,arr)=>arr.findIndex(y=>String(y.result.task_id)===String(x.result.task_id))===i);
   return '<details class="quick-downloads" open><summary>⬇ Unduhan Hasil Akhir · '+latest.length+' siap diunduh</summary><div class="quick-download-list">'+(latest.length?latest.map(({result,task})=>'<article class="quick-download-item"><strong>'+esc(task.title||"Hasil akhir gabungan")+'</strong><small>'+esc(employeeByIdx(task.employee_idx)?.name||"Nadia Pratama")+' · Versi '+esc(result.version)+' · '+(task.status==="approved"?"Disetujui":"Menunggu persetujuan akhir")+'</small>'+renderResultToolbar(result,["approved","submitted"].includes(task.status),true,true)+'</article>').join(""):'<p class="empty-state">Belum ada produk akhir yang tersimpan. Hasil baru muncul setelah Nadia menyerahkan file final.</p>')+'</div></details>';
+}
+function renderArchivedResultFiles(){
+  const files=Array.isArray(resultArchive.files)?resultArchive.files:[];
+  const groups=new Map();
+  for(const file of files){
+    const key=String(file.task_id)+":v"+String(file.version);
+    if(!groups.has(key))groups.set(key,{task_id:file.task_id,version:file.version,created_at:file.created_at,files:[]});
+    groups.get(key).files.push(file);
+  }
+  const rows=[...groups.values()].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
+  const body=resultArchive.error?'<p class="empty-state">Arsip gagal dimuat: '+esc(resultArchive.error)+'</p>':rows.length?rows.map(group=>'<details class="work-card archive-result-card"><summary class="work-card-heading"><div><h3>Arsip tugas '+esc(String(group.task_id).slice(0,8))+'</h3><small>Versi '+esc(group.version)+' · '+fmt(group.created_at)+' · '+group.files.length+' file</small></div><span class="build-status neutral">ARSIP STORAGE</span></summary><p class="archive-unverified-note">File tersimpan dan dapat diunduh. Identitas tugas, nama karyawan, dan status persetujuan belum dapat dicocokkan dengan catatan tugas aktif.</p><div class="archive-file-list">'+group.files.map(file=>'<div class="archive-file-row"><span><strong>'+esc(file.file_name)+'</strong><small>'+esc(file.content_type)+' · '+(Number(file.size_bytes)>0?Math.max(1,Math.round(Number(file.size_bytes)/1024))+' KB':'ukuran tidak tersedia')+'</small></span><a class="secondary" href="'+esc(file.download_url)+'" target="_blank" rel="noopener noreferrer" download="'+esc(file.file_name)+'">Unduh</a></div>').join('')+'</div></details>').join(''):'<p class="empty-state">'+(resultArchive.loaded?'Belum ditemukan file hasil pada arsip akun ini.':'Memuat arsip file hasil…')+'</p>';
+  return '<section class="result-archive-panel"><div class="section-heading"><div><span>PRIVATE STORAGE ARCHIVE</span><h3>Arsip file hasil pekerjaan</h3></div><span class="queue-count">'+files.length+' file</span></div><p class="archive-unverified-note">Arsip ini berasal dari penyimpanan privat ZORE. File tidak otomatis dianggap selesai atau disetujui sampai hubungan tugasnya dapat diverifikasi.</p>'+body+'</section>';
 }
 function renderWorkMonitorContent(){
   const tasks=rootWorkTasks();
