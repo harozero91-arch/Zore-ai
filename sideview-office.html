@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#071a2a">
+<title>ZORE AI · 2D Side-view Virtual Office</title>
+<link rel="stylesheet" href="/src/sideview-office.css">
+</head>
+<body>
+<div class="sv-app">
+  <header class="sv-header">
+    <a class="sv-brand" href="/" aria-label="Kembali ke web utama"><span class="sv-mark">Z</span><span>ZORE <small>VIRTUAL OFFICE</small></span></a>
+    <div class="sv-status"><span class="sv-live-dot"></span><span id="sv-live-status">MENGHUBUNGKAN DATA</span><span class="sv-divider"></span>2D SIDE-VIEW SIMULATION</div>
+    <a class="sv-back" href="/">Kembali ke web utama</a>
+  </header>
+  <main class="sv-main">
+    <section class="sv-intro">
+      <div><p class="sv-eyebrow">CORPORATE SIMULATION · LIVE DATA</p><h1>Kantor Virtual ZORE</h1><p class="sv-lead">Satu gedung terhubung. Pilih karyawan, pindahkan antar-ruangan, dan pantau aktivitas aktual.</p></div>
+      <div class="sv-floor-switch" role="group" aria-label="Navigasi lantai"><button data-floor="all" class="active">Semua</button><button data-floor="3">Lantai 4</button><button data-floor="2">Lantai 3</button><button data-floor="1">Lantai 2</button><button data-floor="0">Lantai 1</button></div>
+    </section>
+    <section class="sv-livebar">
+      <div class="sv-metric"><small>KARYAWAN TERDAFTAR</small><strong id="sv-employee-count">—</strong></div>
+      <div class="sv-metric"><small>TUGAS AKTIF / ANTREAN</small><strong id="sv-task-count">—</strong></div>
+      <button id="sv-refresh" class="sv-action">Muat ulang data</button>
+      <button id="sv-ai-cycle" class="sv-action sv-action-primary" disabled>Siklus AI · Hermes/Gemini</button>
+      <button id="sv-social-chat" class="sv-action" disabled>Pilih 2 karyawan</button>
+    </section>
+    <section class="sv-stage" aria-label="Game kantor ZORE 2D">
+      <div class="sv-stage-top"><span><i></i>ZORE HEADQUARTERS</span><span class="sv-stage-hint">Geser untuk menggeser gedung · pilih karyawan lalu ketuk ruangan · Shift + ketuk untuk memilih pasangan</span></div>
+      <div class="sv-canvas-wrap"><canvas id="office-scene" aria-label="Simulasi kantor ZORE empat lantai"></canvas><div id="room-card" class="sv-room-card" hidden></div></div>
+      <div class="sv-controls"><button id="zoom-out" aria-label="Perkecil">−</button><button id="fit-view">Tampilkan semua</button><button id="zoom-in" aria-label="Perbesar">+</button></div>
+    </section>
+    <section class="sv-builder">
+      <div class="sv-builder-head"><div><strong>Mode Bangun Kantor</strong><small>Atur fungsi ruangan dan furnitur; semua perubahan disimpan di Supabase.</small></div><button id="sv-build-toggle" class="sv-action">Aktifkan mode bangun</button></div>
+      <div id="sv-build-controls" hidden>
+        <div class="sv-builder-row">
+          <label>Nama ruangan<input id="sv-room-name" maxlength="36" placeholder="Pilih ruangan dahulu"></label>
+          <label>Fungsi ruangan<select id="sv-room-function"><option value="lobby">Lobby</option><option value="reception">Resepsionis</option><option value="workspace">Area kerja</option><option value="studio">Studio produksi</option><option value="research">Riset</option><option value="meeting">Ruang rapat</option><option value="rest">Istirahat</option><option value="pantry">Pantry</option></select></label>
+          <button id="sv-save-room" class="sv-action" disabled>Simpan ruangan</button>
+          <button id="sv-upgrade-room" class="sv-action" disabled>Upgrade level</button>
+        </div>
+        <div class="sv-builder-row">
+          <label>Furnitur<select id="sv-furniture-type"><option value="desk">Meja kerja</option><option value="chair">Kursi</option><option value="plant">Tanaman</option><option value="sofa">Sofa</option><option value="shelf">Rak</option><option value="whiteboard">Papan tulis</option><option value="coffee">Meja kopi</option><option value="meeting-table">Meja rapat</option><option value="monitor">Monitor</option></select></label>
+          <button id="sv-add-furniture" class="sv-action" disabled>Tambah furnitur</button>
+          <button id="sv-delete-furniture" class="sv-action" disabled>Hapus terpilih</button>
+          <div class="sv-move-buttons"><button data-furniture-move="left" aria-label="Geser kiri">←</button><button data-furniture-move="up" aria-label="Geser atas">↑</button><button data-furniture-move="down" aria-label="Geser bawah">↓</button><button data-furniture-move="right" aria-label="Geser kanan">→</button></div>
+        </div>
+        <p id="sv-build-hint">Pilih ruangan di gedung, lalu tambah atau pilih furnitur untuk mengatur posisinya.</p>
+      </div>
+    </section>
+    <section class="sv-info-grid">
+      <div class="sv-panel"><strong>Status sistem</strong><p id="sv-notice" data-kind="info">Memuat data aktual dari Supabase…</p><small>Gerakan karakter dan layout disimpan terpisah dari status pekerjaan.</small></div>
+      <div class="sv-panel"><strong>Aktivitas & percakapan tercatat</strong><div id="sv-activity-feed"><p class="sv-empty">Menunggu data aktivitas.</p></div></div>
+    </section>
+    <p class="sv-footnote">Halaman ini berjalan di branch pengembangan. Tidak mengubah roster, status tugas, atau database produksi selain menyimpan posisi karakter yang Anda pindahkan.</p>
+  </main>
+</div>
+<script type="module" src="/src/sideview-office-live.js"></script>
+</body>
+</html>

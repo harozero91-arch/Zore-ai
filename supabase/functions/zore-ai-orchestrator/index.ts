@@ -40,13 +40,13 @@ Deno.serve(async (req: Request) => {
     const [staffRes, profilesRes, mindsRes] = await Promise.all([
       admin.from("office_employees").select("idx,name,role,persona").eq("owner_id", user.id).order("idx"),
       admin.from("office_employee_ai_profiles").select("employee_idx,provider,model,system_instructions,temperature,max_output_tokens,enabled").eq("owner_id", user.id).eq("enabled", true),
-      admin.from("office_employee_minds").select("employee_idx,core_identity,ambition,long_term_goal,current_goal,motivation_state,initiative,last_reflection,updated_at").eq("owner_id", user.id),
+      admin.from("office_employee_minds").select("employee_idx,core_identity,ambition,long_term_goal,current_goal,motivation_state,initiative,last_reflection,growth_notes,updated_at").eq("owner_id", user.id),
     ]);
     if (staffRes.error || profilesRes.error || mindsRes.error) throw staffRes.error || profilesRes.error || mindsRes.error;
     const staff = staffRes.data || [];
     const profiles = profilesRes.data || [];
     const minds = mindsRes.data || [];
-    if (staff.length !== 12) return json({ error: "EMPLOYEE_ROSTER_MISMATCH", message: "Database harus memuat 12 karyawan. Ditemukan: " + staff.length }, 409);
+    if (!staff.length) return json({ error: "EMPLOYEE_ROSTER_EMPTY", message: "Roster office_employees untuk akun ini kosong." }, 409);
     const agentFor = (idx: number) => {
       const person = staff.find((x: any) => x.idx === idx);
       const profile = profiles.find((x: any) => x.employee_idx === idx);
@@ -118,7 +118,7 @@ Deno.serve(async (req: Request) => {
 
 
     // Autonomous cognition cycle: each tick lets two employees independently reflect,
-    // choose a realistic next action, and publish intent for the 3D office to consume.
+    // choose a realistic next action, and publish intent for the 2D side-view office to consume.
     if (action === "autonomous_mind_tick") {
       const now = Date.now();
       const { data: tasks, error: taskError } = await admin.from("office_tasks")
@@ -155,7 +155,7 @@ Deno.serve(async (req: Request) => {
           "Memori percakapan/kerja: " + JSON.stringify(relevantMemories.map((m: any) => ({type:m.memory_type,memory:m.memory}))),
           "Rekan yang tersedia: " + JSON.stringify(colleagues)
         ].join("\\n");
-        const prompt = "Lakukan refleksi mandiri sebagai karyawan ZORE. Pilih satu tujuan jangka pendek yang realistis dan konsisten dengan tujuan jangka panjang serta tugas nyata. Tentukan satu niat tindakan berikutnya yang bisa diwujudkan di kantor virtual. Jika perlu kolaborasi, pilih satu idx rekan dan jelaskan alasan; jangan mengarang status tugas atau hasil. Jangan membuat/menyetujui tugas baru dan jangan mengubah prioritas CEO. Balas HANYA JSON valid dengan keys current_goal (maks 300 karakter), motivation_state (maks 180), initiative (maks 500; awali dengan kata kerja tindakan), last_reflection (maks 500; jelaskan pertimbangan dan batas pengetahuan), intent_mode (focus|think|collaborate|wait|explore), collaborate_with_idx (integer 0-11 atau null), reason (maks 240).";
+        const prompt = "Lakukan refleksi mandiri sebagai karyawan ZORE. Pilih satu tujuan jangka pendek yang realistis dan konsisten dengan tujuan jangka panjang serta tugas nyata. Tentukan satu niat tindakan berikutnya yang bisa diwujudkan di kantor virtual. Jika perlu kolaborasi, pilih satu idx rekan dan jelaskan alasan; jangan mengarang status tugas atau hasil. Jangan membuat/menyetujui tugas baru dan jangan mengubah prioritas CEO. Balas HANYA JSON valid dengan keys current_goal (maks 300 karakter), motivation_state (maks 180), initiative (maks 500; awali dengan kata kerja tindakan), last_reflection (maks 500; jelaskan pertimbangan dan batas pengetahuan), intent_mode (focus|think|collaborate|wait|explore), collaborate_with_idx (idx karyawan yang tercantum pada roster atau null), reason (maks 240).";
         const generated = await callModel(agent, prompt, context);
         let plan: any;
         try {
@@ -165,7 +165,7 @@ Deno.serve(async (req: Request) => {
         const clip = (v: any, max: number, fallback: string) => String(v || fallback).trim().slice(0,max);
         const mode = ["focus","think","collaborate","wait","explore"].includes(String(plan.intent_mode)) ? String(plan.intent_mode) : "focus";
         const peer = plan.collaborate_with_idx === null || plan.collaborate_with_idx === undefined ? null : Number(plan.collaborate_with_idx);
-        const safePeer = Number.isInteger(peer) && peer >= 0 && peer < 12 && peer !== pick.idx ? peer : null;
+        const safePeer = Number.isInteger(peer) && peer !== pick.idx && staff.some((person: any) => Number(person.idx) === peer) ? peer : null;
         const updatedMind = {
           current_goal: clip(plan.current_goal,300,agent.mind?.current_goal || "Melanjutkan tanggung jawab sesuai peran"),
           motivation_state: clip(plan.motivation_state,180,mode),
@@ -173,8 +173,18 @@ Deno.serve(async (req: Request) => {
           last_reflection: clip(plan.last_reflection,500,"Refleksi rutin berdasarkan tujuan dan tugas yang tercatat"),
           updated_at: new Date().toISOString()
         };
-        const { error: updateError } = await admin.from("office_employee_minds").update(updatedMind)
-          .eq("owner_id", user.id).eq("employee_idx", pick.idx);
+        const { error: updateError } = await admin.from("office_employee_minds").upsert({
+          owner_id: user.id, employee_idx: pick.idx,
+          core_identity: agent.mind?.core_identity || (agent.person.name + " — " + agent.person.role + ". " + String(agent.person.persona || "")),
+          ambition: agent.mind?.ambition || "",
+          long_term_goal: agent.mind?.long_term_goal || "",
+          current_goal: updatedMind.current_goal,
+          motivation_state: updatedMind.motivation_state,
+          initiative: updatedMind.initiative,
+          last_reflection: updatedMind.last_reflection,
+          growth_notes: agent.mind?.growth_notes || [],
+          updated_at: updatedMind.updated_at
+        }, { onConflict: "owner_id,employee_idx" });
         if (updateError) throw updateError;
         await admin.from("office_ai_employee_memories").insert({
           owner_id:user.id, employee_idx:pick.idx, memory_type:"goal_reflection",
@@ -221,7 +231,7 @@ Deno.serve(async (req: Request) => {
       return json({ success: true, conversation, messages: messages || [] });
     }
     if (action === "start_natural_chat" || action === "start_group_chat" || action === "continue_natural_chat" || action === "autonomous_chat_tick" || action === "social_encounter") {
-      const validIdx = (n: number) => Number.isInteger(n) && n >= 0 && n < 12;
+      const validIdx = (n: number) => Number.isInteger(n) && staff.some((person: any) => Number(person.idx) === n);
       let speaker = Number(body.speaker_idx);
       let recipient = Number(body.recipient_idx);
       let conversationId = String(body.conversation_id || "");
@@ -391,7 +401,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "employee_check") {
-      if (!Number.isInteger(employeeIdx) || employeeIdx < 0 || employeeIdx > 11) return json({ error: "employee_idx tidak valid." }, 400);
+      if (!staff.some((person: any) => Number(person.idx) === employeeIdx)) return json({ error: "employee_idx tidak valid untuk roster akun ini." }, 400);
       const agent = agentFor(employeeIdx);
       const prompt = "Lakukan uji kompetensi individual. Berdasarkan jabatan dan instruksi Anda, jelaskan pendekatan untuk satu pekerjaan relevan, risiko utama, hasil konkret yang akan Anda serahkan, dan kapan Anda harus meminta bantuan karyawan lain. Jangan mengaku telah mengerjakan pekerjaan.";
       const result = await callModel(agent, prompt, "UJI KOMPETENSI INDIVIDUAL ZORE AI. Ini adalah tes diagnostik, bukan tugas produksi.");
@@ -405,8 +415,8 @@ Deno.serve(async (req: Request) => {
     const initiator = Number(body.initiator_idx);
     const participants = Array.isArray(body.participant_indices) ? [...new Set(body.participant_indices.map(Number))] : [];
     if (!topic || topic.length > 2000) return json({ error: "Topik diskusi wajib diisi (maksimal 2.000 karakter)." }, 400);
-    if (!Number.isInteger(initiator) || initiator < 0 || initiator > 11) return json({ error: "initiator_idx tidak valid." }, 400);
-    if (participants.length < 2 || participants.length > 4 || participants.some((x: number) => !Number.isInteger(x) || x < 0 || x > 11)) {
+    if (!staff.some((person: any) => Number(person.idx) === initiator)) return json({ error: "initiator_idx tidak valid untuk roster akun ini." }, 400);
+    if (participants.length < 2 || participants.length > 4 || participants.some((x: number) => !validIdx(x))) {
       return json({ error: "Diskusi harus melibatkan 2 sampai 4 karyawan valid per sesi untuk menjaga biaya dan fokus." }, 400);
     }
     if (!participants.includes(initiator)) participants.unshift(initiator);
