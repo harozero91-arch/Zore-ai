@@ -156,20 +156,61 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    // Task/employee/approval links are intentionally not inferred from file names.
+    // Recover task/employee relations only from exact database IDs owned by this user.
+    const taskIds = [...new Set(files.map(file => file.task_id))];
+    const taskById = new Map<string, any>();
+    const employeeByIdx = new Map<number, any>();
+    if (taskIds.length) {
+      const { data: taskRows, error: taskError } = await admin
+        .from('office_tasks')
+        .select('id, owner_id, title, employee_idx, status, approved_at, completed_at')
+        .eq('owner_id', ownerId)
+        .in('id', taskIds);
+      if (taskError) {
+        console.warn('office-result-archive task link lookup unavailable', taskError.message);
+      } else {
+        for (const task of taskRows || []) taskById.set(task.id, task);
+        const employeeIndexes = [...new Set((taskRows || []).map((task: any) => Number(task.employee_idx)).filter(Number.isInteger))];
+        if (employeeIndexes.length) {
+          const { data: employees, error: employeeError } = await admin
+            .from('office_employees')
+            .select('idx, name')
+            .eq('owner_id', ownerId)
+            .in('idx', employeeIndexes);
+          if (employeeError) console.warn('office-result-archive employee link lookup unavailable', employeeError.message);
+          else for (const employee of employees || []) employeeByIdx.set(Number(employee.idx), employee);
+        }
+      }
+    }
+
+    const enrichedFiles = files.map(file => {
+      const task = taskById.get(file.task_id);
+      const employee = task ? employeeByIdx.get(Number(task.employee_idx)) : null;
+      return {
+        ...file,
+        task_link_verified: !!task,
+        task_title: task?.title || null,
+        task_status: task?.status || null,
+        employee_name: employee?.name || null,
+        approval_verified: !!task?.approved_at,
+      };
+    });
+    const verifiedTaskLinks = enrichedFiles.filter(file => file.task_link_verified).length;
+
     console.info('office-result-archive completed', {
       ownerId, foldersVisited, storageFilesFound: pending.length,
-      signedFiles: files.filter(file => !!file.download_url).length,
+      signedFiles: enrichedFiles.filter(file => !!file.download_url).length,
+      verifiedTaskLinks,
     });
     return reply(req, {
       ok: true,
       source: 'storage_archive',
       bucket: bucketName,
-      count: files.length,
-      signed_count: files.filter(file => !!file.download_url).length,
-      verified_task_links: false,
+      count: enrichedFiles.length,
+      signed_count: enrichedFiles.filter(file => !!file.download_url).length,
+      verified_task_links: verifiedTaskLinks,
       signed_url_expires_in: signedUrlTtlSeconds,
-      files,
+      files: enrichedFiles,
     });
   } catch (error) {
     const code = error instanceof Error ? error.message : 'UNKNOWN';
