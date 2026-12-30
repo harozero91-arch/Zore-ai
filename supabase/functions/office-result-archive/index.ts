@@ -192,7 +192,7 @@ Deno.serve(async (req: Request) => {
         task_title: task?.title || null,
         task_status: task?.status || null,
         employee_name: employee?.name || null,
-        approval_verified: !!task?.approved_at,
+        approval_verified: task?.status === 'approved' && !!task?.approved_at,
       };
     });
     const verifiedTaskLinks = enrichedFiles.filter(file => file.task_link_verified).length;
