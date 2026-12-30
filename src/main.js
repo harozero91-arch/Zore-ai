@@ -589,6 +589,7 @@ function renderWorkspace(){
   document.addEventListener("click",handleEmployeeProfileClick,true);
   document.querySelector("#task-form").addEventListener("submit",assignTask);
   bindWorkMonitor();
+  bindArchivePanel();
   const presets={
     video:{title:"Pembuatan video animasi",instructions:"Buat konsep video lengkap dengan ide cerita, naskah, storyboard per adegan, desain karakter dan latar, arahan animasi, serta hasil akhir yang siap ditinjau. Sertakan struktur adegan dan detail visual."},
     website:{title:"Perancangan website",instructions:"Rancang website yang modern, sederhana, responsif untuk ponsel dan desktop. Jelaskan struktur halaman, navigasi, fitur utama, tampilan UI, dan implementasi teknis. Sertakan kode yang lengkap bila memungkinkan."},
@@ -776,13 +777,14 @@ function renderArchivedResultFiles(){
     groups.get(key).files.push(file);
   }
   const rows=[...groups.values()].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
-  const body=resultArchive.error?'<p class="empty-state">Arsip gagal dimuat: '+esc(resultArchive.error)+'</p>':rows.length?rows.map(group=>'<details class="work-card archive-result-card"><summary class="work-card-heading"><div><h3>Arsip tugas '+esc(String(group.task_id).slice(0,8))+'</h3><small>Versi '+esc(group.version)+' · '+fmt(group.created_at)+' · '+group.files.length+' file</small></div><span class="build-status neutral">ARSIP STORAGE</span></summary><p class="archive-unverified-note">File tersimpan dan dapat diunduh. Identitas tugas, nama karyawan, dan status persetujuan belum dapat dicocokkan dengan catatan tugas aktif.</p><div class="archive-file-list">'+group.files.map(file=>'<div class="archive-file-row"><span><strong>'+esc(file.file_name)+'</strong><small>'+esc(file.content_type)+' · '+(Number(file.size_bytes)>0?Math.max(1,Math.round(Number(file.size_bytes)/1024))+' KB':'ukuran tidak tersedia')+'</small></span><a class="secondary" href="'+esc(file.download_url)+'" target="_blank" rel="noopener noreferrer" download="'+esc(file.file_name)+'">Unduh</a></div>').join('')+'</div></details>').join(''):'<p class="empty-state">'+(resultArchive.loaded?'Belum ditemukan file hasil pada arsip akun ini.':'Memuat arsip file hasil…')+'</p>';
-  return '<section class="result-archive-panel"><div class="section-heading"><div><span>PRIVATE STORAGE ARCHIVE</span><h3>Arsip file hasil pekerjaan</h3></div><span class="queue-count">'+files.length+' file</span></div><p class="archive-unverified-note">Arsip ini berasal dari penyimpanan privat ZORE. File tidak otomatis dianggap selesai atau disetujui sampai hubungan tugasnya dapat diverifikasi.</p>'+body+'</section>';
+  const body=resultArchive.error?'<p class="empty-state">Arsip gagal dimuat: '+esc(resultArchive.error)+'</p>':rows.length?rows.map(group=>'<details class="work-card archive-result-card"><summary class="work-card-heading"><div><h3>Arsip tugas '+esc(String(group.task_id).slice(0,8))+'</h3><small>Versi '+esc(group.version)+' · '+fmt(group.created_at)+' · '+group.files.length+' file</small></div><span class="build-status neutral">ARSIP STORAGE</span></summary><p class="archive-unverified-note">File tersimpan dan dapat diunduh. Identitas tugas, nama karyawan, dan status persetujuan belum dapat dicocokkan dengan catatan tugas aktif.</p><div class="archive-file-list">'+group.files.map(file=>'<div class="archive-file-row"><span><strong>'+esc(file.file_name)+'</strong><small>'+esc(file.content_type)+' · '+(Number(file.size_bytes)>0?Math.max(1,Math.round(Number(file.size_bytes)/1024))+' KB':'ukuran tidak tersedia')+' · '+fmt(file.created_at)+'</small></span><span class="archive-file-actions">'+(file.open_url?'<a class="secondary" href="'+esc(file.open_url)+'" target="_blank" rel="noopener noreferrer">Buka File</a>':'<span class="build-status neutral">Pratinjau tidak tersedia</span>')+(file.download_url?'<a class="secondary" href="'+esc(file.download_url)+'" target="_blank" rel="noopener noreferrer" download="'+esc(file.file_name)+'">Unduh</a>':'<span class="build-status neutral">Unduhan gagal</span>')+'</span></div>').join('')+'</div></details>').join(''):'<p class="empty-state">'+(resultArchive.loaded?'Belum ditemukan file hasil pada arsip akun ini.':'Memuat arsip file hasil…')+'</p>';
+  return '<section class="result-archive-panel"><div class="section-heading"><div><span>PRIVATE STORAGE ARCHIVE</span><h3>Arsip file hasil pekerjaan</h3></div><span class="queue-count">'+files.length+' file</span></div><p class="archive-unverified-note">Arsip berasal dari bucket privat ZORE. File tetap ditampilkan walau hubungan tugas belum dapat diverifikasi.</p><div class="archive-toolbar"><button type="button" class="secondary" data-refresh-archive>↻ Perbarui Arsip</button><small>Link unduhan privat berlaku 15 menit.</small></div>'+body+'</section>';
 }
 let archiveLoadPromise=null;
-async function loadResultArchive(){
+async function loadResultArchive({force=false}={}){
   if(!supabase||!currentUser||archiveLoadPromise)return archiveLoadPromise;
   const ownerId=currentUser.id;
+  if(force){resultArchive={...resultArchive,error:null,loaded:false};const panel=document.querySelector(".result-archive-panel");if(panel)panel.outerHTML=renderArchivedResultFiles();bindArchivePanel();}
   archiveLoadPromise=(async()=>{
     try{
       const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
@@ -822,7 +824,7 @@ async function loadResultArchive(){
       resultArchive={files:[],loaded:true,error:message};
     }
     const panel=document.querySelector(".result-archive-panel");
-    if(panel&&currentUser?.id===ownerId)panel.outerHTML=renderArchivedResultFiles();
+    if(panel&&currentUser?.id===ownerId){panel.outerHTML=renderArchivedResultFiles();bindArchivePanel();}
   })().finally(()=>{archiveLoadPromise=null;});
   return archiveLoadPromise;
 }
@@ -835,6 +837,19 @@ function renderWorkMonitorContent(){
     {id:"done",label:"Selesai terverifikasi",items:tasks.filter(t=>t.status==="approved")}
   ];
   return '<div class="task-board-live">'+groups.map(group=>'<section class="task-board-column" aria-label="'+group.label+'"><header><span><i class="task-board-dot '+group.id+'"></i>'+group.label+'</span><b>'+group.items.length+'</b></header><div class="task-board-cards">'+(group.items.length?group.items.map(taskCard).join(""):'<p class="empty-state">Belum ada tugas pada tahap ini.</p>')+'</div></section>').join("")+'</div><p class="work-list-count">Menampilkan '+tasks.length+' tugas utama dari sistem ZORE.</p>';
+}
+function bindArchivePanel(){
+  const panel=document.querySelector(".result-archive-panel");
+  const button=panel?.querySelector("[data-refresh-archive]");
+  if(!button||button.dataset.bound==="true")return;
+  button.dataset.bound="true";
+  button.addEventListener("click",async()=>{
+    button.disabled=true;
+    button.textContent="Memuat ulang…";
+    await loadResultArchive({force:true});
+    const refreshed=document.querySelector(".result-archive-panel")?.querySelector("[data-refresh-archive]");
+    if(refreshed){refreshed.disabled=false;refreshed.textContent="↻ Perbarui Arsip";}
+  });
 }
 function bindWorkMonitor(){
   const monitor=document.querySelector(".work-monitor");
