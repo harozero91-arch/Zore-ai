@@ -1640,6 +1640,10 @@ body.zore-task-ui{min-width:320px;background:radial-gradient(ellipse at 72% -8%,
 .archive-result-card>summary h3{font-size:.92rem;margin:0 0 5px;overflow-wrap:anywhere}
 .archive-result-card>summary small,.archive-file-row small{display:block;color:#91a5bf;font-size:.75rem;overflow-wrap:anywhere}
 .archive-result-card>.archive-unverified-note{padding:0 14px}
+.archive-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:12px 0 16px}
+.archive-toolbar small{color:#91a5bf;font-size:.75rem}
+.archive-file-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.archive-file-actions .build-status{font-size:.7rem}
 .archive-file-list{padding:0 12px 12px}
 .archive-file-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 3px;border-top:1px solid rgba(129,166,201,.14)}
 .archive-file-row>span{min-width:0;overflow-wrap:anywhere}
