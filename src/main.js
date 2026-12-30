@@ -667,11 +667,29 @@ async function performOfficeSync(redraw=false){
   const {data,error}=await supabase.rpc("office_sync");
   if(error){showNotice("Gagal membaca ruang kerja: "+error.message,"error");return;}
   officeData={tasks:data?.tasks||[],reports:data?.reports||[],activity:data?.activity||[]};
-  const {data:archiveData,error:archiveError}=await supabase.functions.invoke("office-result-archive",{body:{}});
-  if(!archiveError&&archiveData?.ok){
+  try {
+    const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
+    const accessToken=sessionData?.session?.access_token;
+    if(sessionError||!accessToken) throw new Error("Sesi login tidak tersedia. Silakan login ulang.");
+    const archiveResponse=await fetch("/api/office-result-archive",{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "Authorization":"Bearer "+accessToken,
+        "apikey":import.meta.env.VITE_SUPABASE_ANON_KEY
+      },
+      body:"{}",
+      cache:"no-store",
+      credentials:"same-origin"
+    });
+    let archiveData=null;
+    try{archiveData=await archiveResponse.json();}catch{}
+    if(!archiveResponse.ok||!archiveData?.ok){
+      throw new Error(archiveData?.error||"Layanan arsip merespons HTTP "+archiveResponse.status+".");
+    }
     resultArchive={files:Array.isArray(archiveData.files)?archiveData.files:[],loaded:true,error:null};
-  }else{
-    resultArchive={files:[],loaded:true,error:archiveData?.error||archiveError?.message||"Tidak dapat membaca arsip."};
+  } catch(archiveError) {
+    resultArchive={files:[],loaded:true,error:archiveError?.message||"Tidak dapat membaca arsip."};
   }
   const ids=officeData.tasks.map(t=>t.id).filter(Boolean);
   if(ids.length){
