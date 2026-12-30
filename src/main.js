@@ -125,6 +125,45 @@ let currentUser=null, officeData={tasks:[],reports:[],activity:[]}, resultRows=[
 let googleNotebookAccessToken=null, notebookAutoSyncPaused=false, activeTaskFilter="queue", activeTaskPage=1;
 supabase?.auth.onAuthStateChange((event,session)=>{if(session?.provider_token)googleNotebookAccessToken=session.provider_token;if(event==="SIGNED_OUT")googleNotebookAccessToken=null;});
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let archiveLoadInFlight=false, archiveLastAttempt=0;
+async function loadResultArchive(force=false){
+  if(!supabase||!currentUser||archiveLoadInFlight)return;
+  if(!force&&Date.now()-archiveLastAttempt<60000)return;
+  archiveLoadInFlight=true;
+  archiveLastAttempt=Date.now();
+  try{
+    const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
+    const accessToken=sessionData?.session?.access_token;
+    if(sessionError||!accessToken)throw new Error("Sesi login tidak tersedia. Silakan login ulang.");
+    const archiveResponse=await fetch("/api/office-result-archive",{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "Authorization":"Bearer "+accessToken,
+        "apikey":import.meta.env.VITE_SUPABASE_ANON_KEY
+      },
+      body:"{}",
+      cache:"no-store",
+      credentials:"same-origin"
+    });
+    let archiveData=null;
+    try{archiveData=await archiveResponse.json();}catch{}
+    if(!archiveResponse.ok||!archiveData?.ok)throw new Error(archiveData?.error||"Layanan arsip merespons HTTP "+archiveResponse.status+".");
+    resultArchive={files:Array.isArray(archiveData.files)?archiveData.files:[],loaded:true,error:null};
+  }catch(error){
+    resultArchive={files:[],loaded:true,error:error?.message||"Tidak dapat membaca arsip."};
+  }finally{
+    archiveLoadInFlight=false;
+    const currentPanel=document.querySelector(".result-archive-panel");
+    if(currentPanel){
+      const temp=document.createElement("div");
+      temp.innerHTML=renderArchivedResultFiles();
+      const nextPanel=temp.firstElementChild;
+      if(nextPanel)currentPanel.replaceWith(nextPanel);
+    }
+  }
+}
+
 const fmt=v=>v?new Date(v).toLocaleString("id-ID",{dateStyle:"short",timeStyle:"short"}):"—";
 const employeeByIdx=idx=>EMPLOYEE_PROFILES.find(e=>e.idx===Number(idx));
 const statusLabel={queued:"Dalam antrean",in_progress:"Sedang dikerjakan",submitted:"Menunggu pemeriksaan",revision:"Perlu revisi",approved:"Disetujui",failed:"Gagal"};
@@ -667,30 +706,6 @@ async function performOfficeSync(redraw=false){
   const {data,error}=await supabase.rpc("office_sync");
   if(error){showNotice("Gagal membaca ruang kerja: "+error.message,"error");return;}
   officeData={tasks:data?.tasks||[],reports:data?.reports||[],activity:data?.activity||[]};
-  try {
-    const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
-    const accessToken=sessionData?.session?.access_token;
-    if(sessionError||!accessToken) throw new Error("Sesi login tidak tersedia. Silakan login ulang.");
-    const archiveResponse=await fetch("/api/office-result-archive",{
-      method:"POST",
-      headers:{
-        "Content-Type":"application/json",
-        "Authorization":"Bearer "+accessToken,
-        "apikey":import.meta.env.VITE_SUPABASE_ANON_KEY
-      },
-      body:"{}",
-      cache:"no-store",
-      credentials:"same-origin"
-    });
-    let archiveData=null;
-    try{archiveData=await archiveResponse.json();}catch{}
-    if(!archiveResponse.ok||!archiveData?.ok){
-      throw new Error(archiveData?.error||"Layanan arsip merespons HTTP "+archiveResponse.status+".");
-    }
-    resultArchive={files:Array.isArray(archiveData.files)?archiveData.files:[],loaded:true,error:null};
-  } catch(archiveError) {
-    resultArchive={files:[],loaded:true,error:archiveError?.message||"Tidak dapat membaca arsip."};
-  }
   const ids=officeData.tasks.map(t=>t.id).filter(Boolean);
   if(ids.length){
     const {data:repairRows}=await supabase.from("office_task_repair_runs").select("id,task_id,source_version,target_version,status,diagnosis,root_cause,collaborator_idx,blocked_reason,test_report,created_at,updated_at").in("task_id",ids).order("created_at",{ascending:false});
@@ -738,6 +753,8 @@ async function performOfficeSync(redraw=false){
     const feed=document.querySelector(".activity-feed");
     if(feed) feed.innerHTML='<h2>Aktivitas dan laporan tim</h2>'+(officeData.activity.slice(0,5).map(a=>'<p><span>'+fmt(a.created_at)+'</span> '+esc(a.message)+'</p>').join("")||'<p>Belum ada aktivitas baru.</p>');
   }
+  // Arsip dimuat terpisah agar keterlambatan/error Storage tidak menahan dashboard.
+  void loadResultArchive();
 }
 
 let officeSyncInFlight=false, officeSyncQueued=false, officeSyncQueuedRedraw=false;
