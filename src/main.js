@@ -667,30 +667,8 @@ async function performOfficeSync(redraw=false){
   const {data,error}=await supabase.rpc("office_sync");
   if(error){showNotice("Gagal membaca ruang kerja: "+error.message,"error");return;}
   officeData={tasks:data?.tasks||[],reports:data?.reports||[],activity:data?.activity||[]};
-  try {
-    const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
-    const accessToken=sessionData?.session?.access_token;
-    if(sessionError||!accessToken) throw new Error("Sesi login tidak tersedia. Silakan login ulang.");
-    const archiveResponse=await fetch("/api/office-result-archive",{
-      method:"POST",
-      headers:{
-        "Content-Type":"application/json",
-        "Authorization":"Bearer "+accessToken,
-        "apikey":import.meta.env.VITE_SUPABASE_ANON_KEY
-      },
-      body:"{}",
-      cache:"no-store",
-      credentials:"same-origin"
-    });
-    let archiveData=null;
-    try{archiveData=await archiveResponse.json();}catch{}
-    if(!archiveResponse.ok||!archiveData?.ok){
-      throw new Error(archiveData?.error||"Layanan arsip merespons HTTP "+archiveResponse.status+".");
-    }
-    resultArchive={files:Array.isArray(archiveData.files)?archiveData.files:[],loaded:true,error:null};
-  } catch(archiveError) {
-    resultArchive={files:[],loaded:true,error:archiveError?.message||"Tidak dapat membaca arsip."};
-  }
+  // Archive loading runs independently so a slow/private Storage request cannot block Workforce Control rendering.
+  void loadResultArchive();
   const ids=officeData.tasks.map(t=>t.id).filter(Boolean);
   if(ids.length){
     const {data:repairRows}=await supabase.from("office_task_repair_runs").select("id,task_id,source_version,target_version,status,diagnosis,root_cause,collaborator_idx,blocked_reason,test_report,created_at,updated_at").in("task_id",ids).order("created_at",{ascending:false});
@@ -800,6 +778,53 @@ function renderArchivedResultFiles(){
   const rows=[...groups.values()].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
   const body=resultArchive.error?'<p class="empty-state">Arsip gagal dimuat: '+esc(resultArchive.error)+'</p>':rows.length?rows.map(group=>'<details class="work-card archive-result-card"><summary class="work-card-heading"><div><h3>Arsip tugas '+esc(String(group.task_id).slice(0,8))+'</h3><small>Versi '+esc(group.version)+' · '+fmt(group.created_at)+' · '+group.files.length+' file</small></div><span class="build-status neutral">ARSIP STORAGE</span></summary><p class="archive-unverified-note">File tersimpan dan dapat diunduh. Identitas tugas, nama karyawan, dan status persetujuan belum dapat dicocokkan dengan catatan tugas aktif.</p><div class="archive-file-list">'+group.files.map(file=>'<div class="archive-file-row"><span><strong>'+esc(file.file_name)+'</strong><small>'+esc(file.content_type)+' · '+(Number(file.size_bytes)>0?Math.max(1,Math.round(Number(file.size_bytes)/1024))+' KB':'ukuran tidak tersedia')+'</small></span><a class="secondary" href="'+esc(file.download_url)+'" target="_blank" rel="noopener noreferrer" download="'+esc(file.file_name)+'">Unduh</a></div>').join('')+'</div></details>').join(''):'<p class="empty-state">'+(resultArchive.loaded?'Belum ditemukan file hasil pada arsip akun ini.':'Memuat arsip file hasil…')+'</p>';
   return '<section class="result-archive-panel"><div class="section-heading"><div><span>PRIVATE STORAGE ARCHIVE</span><h3>Arsip file hasil pekerjaan</h3></div><span class="queue-count">'+files.length+' file</span></div><p class="archive-unverified-note">Arsip ini berasal dari penyimpanan privat ZORE. File tidak otomatis dianggap selesai atau disetujui sampai hubungan tugasnya dapat diverifikasi.</p>'+body+'</section>';
+}
+let archiveLoadPromise=null;
+async function loadResultArchive(){
+  if(!supabase||!currentUser||archiveLoadPromise)return archiveLoadPromise;
+  const ownerId=currentUser.id;
+  archiveLoadPromise=(async()=>{
+    try{
+      const {data:sessionData,error:sessionError}=await supabase.auth.getSession();
+      const accessToken=sessionData?.session?.access_token;
+      if(sessionError||!accessToken)throw new Error("Sesi login tidak tersedia. Silakan login ulang.");
+      const controller=new AbortController();
+      const timeoutId=setTimeout(()=>controller.abort(new DOMException("Archive request timed out","TimeoutError")),12000);
+      let archiveResponse;
+      try{
+        archiveResponse=await fetch("/api/office-result-archive",{
+          method:"POST",
+          headers:{
+            "Content-Type":"application/json",
+            "Authorization":"Bearer "+accessToken,
+            "apikey":supabase.supabaseKey
+          },
+          body:"{}",
+          cache:"no-store",
+          credentials:"same-origin",
+          signal:controller.signal
+        });
+      }finally{
+        clearTimeout(timeoutId);
+      }
+      let archiveData=null;
+      try{archiveData=await archiveResponse.json();}catch{}
+      if(!archiveResponse.ok||!archiveData?.ok){
+        throw new Error(archiveData?.error||"Layanan arsip merespons HTTP "+archiveResponse.status+".");
+      }
+      if(currentUser?.id!==ownerId)return;
+      resultArchive={files:Array.isArray(archiveData.files)?archiveData.files:[],loaded:true,error:null};
+    }catch(archiveError){
+      if(currentUser?.id!==ownerId)return;
+      const message=archiveError?.name==="AbortError"||archiveError?.name==="TimeoutError"
+        ?"Arsip terlalu lama merespons. Ruang kerja tetap tersedia; tekan Perbarui untuk mencoba lagi."
+        :(archiveError?.message||"Tidak dapat membaca arsip.");
+      resultArchive={files:[],loaded:true,error:message};
+    }
+    const panel=document.querySelector(".result-archive-panel");
+    if(panel&&currentUser?.id===ownerId)panel.outerHTML=renderArchivedResultFiles();
+  })().finally(()=>{archiveLoadPromise=null;});
+  return archiveLoadPromise;
 }
 function renderWorkMonitorContent(){
   const tasks=rootWorkTasks();
