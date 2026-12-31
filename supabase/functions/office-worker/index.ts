@@ -665,10 +665,10 @@ async function persistAndBuildFiles(t: Task, emp: Employee, resultId: string, ve
       throw new Error('MIME file tidak cocok dengan ekstensi .' + extension + ': ' + suppliedType + '. Gunakan ' + canonicalType + '.');
     }
     const path = t.owner_id + '/' + t.id + '/v' + version + '/files/' + relative;
-    const blob = new Blob([bytes], { type: contentType });
+    const blob = new Blob([bytes.slice().buffer as ArrayBuffer], { type: contentType });
     const { error: uploadError } = await db.storage.from('zore-work-results').upload(path, blob, { contentType, upsert: true });
     if (uploadError) throw uploadError;
-    const digest = await crypto.subtle.digest('SHA-256', bytes);
+    const digest = await crypto.subtle.digest('SHA-256', bytes.slice().buffer as ArrayBuffer);
     const sha256 = Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2,'0')).join('');
     const record = { owner_id:t.owner_id, task_id:t.id, result_id:resultId, version, relative_path:relative,
       file_name:parts[parts.length-1], content_type:contentType, storage_path:path, size_bytes:bytes.length, sha256 };
@@ -1011,7 +1011,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
       rawOutput = await askGemini(system, enrichedPrompt, emp, useGoogleResearch, t);
     } catch (providerError) {
       if (!mayaHouseModelTask) throw providerError;
-      const fallback = buildMayaHouseModelFallback();
+      const fallback = buildMayaHouseModelFallback() as Record<string, unknown>;
       const message = providerError instanceof Error ? providerError.message : String(providerError);
       fallback.kendala = ['Gemini unavailable; source dibuat melalui fallback deterministik tanpa provider AI: ' + message.slice(0,300)];
       rawOutput = JSON.stringify(fallback);
@@ -1643,7 +1643,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
     if (ok !== true) await updateRepairRunForTask(t,{status:'failed',blocked_reason:'Worker tidak berhasil mengunci penyelesaian versi revisi.'});
     else await updateRepairRunForTask(t,{status:'testing',test_report:{worker_completion:'passed',version:Number(t.version||1),source_validation:'passed',artifact_persistence:'pending'}});
     // Persist each completed deliverable as a real downloadable Markdown artifact.
-    let artifact: { path: string; file_name: string } | null = null;
+    let artifact: Record<string, unknown> | null = null;
     let artifactError: string | null = null;
     if (ok === true) {
       try {
@@ -1759,7 +1759,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
           const relativePath = 'hasil/' + fileName;
           const path = `${t.owner_id}/${t.id}/v${version}/${relativePath}`;
           const blob = primary
-            ? new Blob([primary.data], { type: primary.content_type })
+            ? new Blob([primary.data.slice().buffer as ArrayBuffer], { type: primary.content_type })
             : new Blob([detected.content], { type: detected.contentType });
           const { error: uploadError } = await db.storage.from('zore-work-results').upload(path, blob, { contentType: detected.contentType, upsert: true });
           if (uploadError) throw new Error('Gagal menyimpan file utama: ' + uploadError.message);
@@ -1769,7 +1769,7 @@ Semua object harus berisi nilai bermakna; proportions minimal 3 key, color_palet
           const expectedBytes = primary ? primary.data : new TextEncoder().encode(detected.content);
           if (storedBytes.length !== expectedBytes.length || storedBytes.length === 0) throw new Error('Verifikasi ukuran file hasil gagal.');
           if (primary && primary.content_type !== requestSpec.primary_content_type) throw new Error('MIME file utama tidak sesuai kontrak permintaan asli.');
-          const mainDigest = await crypto.subtle.digest('SHA-256', storedBytes);
+          const mainDigest = await crypto.subtle.digest('SHA-256', storedBytes.slice().buffer as ArrayBuffer);
           const mainSha = Array.from(new Uint8Array(mainDigest)).map(x => x.toString(16).padStart(2,'0')).join('');
           const { error: mainArtifactError } = await db.from('office_task_artifacts').upsert({ owner_id:t.owner_id, task_id:t.id, result_id:resultId, version, relative_path:relativePath, file_name:fileName, content_type:detected.contentType, storage_path:path, size_bytes:storedBytes.length, sha256:mainSha }, { onConflict:'result_id,relative_path' });
           if (mainArtifactError) throw new Error('Metadata file utama gagal disimpan: ' + mainArtifactError.message);
