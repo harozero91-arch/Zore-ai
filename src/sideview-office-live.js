@@ -238,7 +238,7 @@ async function loadData() {
   roomOverrides=characterState.rooms&&typeof characterState.rooms==='object'?characterState.rooms:{};
   handledIntents=characterState.handledIntents&&typeof characterState.handledIntents==='object'?characterState.handledIntents:{};
   if (!employees.length) throw new Error('Tidak ditemukan roster karyawan untuk akun ini.');
-  if (employees.length !== 22) console.warn('Roster aktual ZORE:',employees.length,'dari target 22; UI mengikuti jumlah database dan tidak membuat identitas otomatis.');
+  if (employees.length !== 12) console.warn('Roster aktual ZORE:',employees.length,'dari target 12; UI mengikuti jumlah database dan tidak membuat identitas otomatis.');
   makeCharacters();
   currentUserReady=true;
   updateHeader();
@@ -679,7 +679,7 @@ async function saveState() {
 async function refresh() {
   if(loading)return;
   loading=true;updateHeader();setNotice('Memuat roster, tugas, percakapan, dan posisi kantor dari Supabase…');
-  try {await loadData();setNotice(employees.length===22?'Data aktual berhasil dimuat: seluruh 22 karyawan terdaftar.':'Data aktual berhasil dimuat: '+employees.length+' dari target 22 karyawan ditemukan di Supabase. Tidak ada identitas tambahan yang dibuat otomatis.','success');}
+  try {await loadData();setNotice(employees.length===12?'Data aktual berhasil dimuat: seluruh 12 karyawan terdaftar.':'Data aktual berhasil dimuat: '+employees.length+' dari target 12 karyawan ditemukan di Supabase. Tidak ada identitas tambahan yang dibuat otomatis.',employees.length===12?'success':'error');}
   catch(error){currentUserReady=false;setNotice(error.message||String(error),'error');}
   finally{loading=false;updateHeader();draw();}
 }
@@ -719,10 +719,13 @@ async function runMindCycle() {
   try{
     const {data,error}=await supabase.functions.invoke('zore-ai-orchestrator',{body:{action:'autonomous_mind_tick'}});
     if(error)throw error;
-    if(data?.error)throw new Error(data.message||data.error);
+    if(data?.error||data?.success===false)throw new Error(data.message||data.error||'Siklus AI tidak dikonfirmasi.');
     await loadData();draw();
-    const conversationStarted=await runIntentConversation();
-    setNotice(conversationStarted?'Siklus AI selesai: niat kolaborasi terbaru menghasilkan percakapan karyawan melalui Hermes/Gemini.':'Siklus AI selesai. Tujuan dan inisiatif hanya ditampilkan jika tersimpan di database.','success');
+    const processed=Number(data?.processed||0),failed=Number(data?.failed||0),attempted=Number(data?.attempted||processed+failed);
+    const conversationStarted=processed>0?await runIntentConversation():false;
+    if(processed===0&&failed>0)setNotice('Siklus AI belum menghasilkan refleksi: '+failed+' dari '+attempted+' karyawan gagal diproses. Periksa kuota Gemini/Hermes; tidak ada hasil yang akan ditampilkan sebagai sukses.','error');
+    else if(failed>0)setNotice('Siklus AI sebagian berhasil: '+processed+' dari '+attempted+' karyawan tersimpan, '+failed+' gagal. '+(conversationStarted?'Satu kolaborasi berhasil dijalankan melalui Hermes/Gemini.':'Percakapan otomatis dilewati jika tidak ada niat kolaborasi baru.'),'error');
+    else setNotice(conversationStarted?'Siklus AI selesai: niat kolaborasi terbaru menghasilkan percakapan karyawan melalui Hermes/Gemini.':'Siklus AI selesai: '+processed+' refleksi karyawan berhasil disimpan.','success');
   }catch(error){setNotice('Siklus AI tidak berhasil: '+(error.message||String(error)),'error');}
   finally{loading=false;updateHeader();}
 }
