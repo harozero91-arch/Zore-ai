@@ -238,7 +238,7 @@ async function loadData() {
   roomOverrides=characterState.rooms&&typeof characterState.rooms==='object'?characterState.rooms:{};
   handledIntents=characterState.handledIntents&&typeof characterState.handledIntents==='object'?characterState.handledIntents:{};
   if (!employees.length) throw new Error('Tidak ditemukan roster karyawan untuk akun ini.');
-  if (employees.length !== 22) console.warn('Roster aktual ZORE:',employees.length,'dari target 22; UI mengikuti jumlah database dan tidak membuat identitas otomatis.');
+  if (employees.length !== 12) console.warn('Roster aktual ZORE:',employees.length,'dari target 12; UI mengikuti jumlah database dan tidak membuat identitas otomatis.');
   makeCharacters();
   currentUserReady=true;
   updateHeader();
@@ -679,7 +679,7 @@ async function saveState() {
 async function refresh() {
   if(loading)return;
   loading=true;updateHeader();setNotice('Memuat roster, tugas, percakapan, dan posisi kantor dari Supabase…');
-  try {await loadData();setNotice(employees.length===22?'Data aktual berhasil dimuat: seluruh 22 karyawan terdaftar.':'Data aktual berhasil dimuat: '+employees.length+' dari target 22 karyawan ditemukan di Supabase. Tidak ada identitas tambahan yang dibuat otomatis.','success');}
+  try {await loadData();setNotice(employees.length===12?'Data aktual berhasil dimuat: seluruh 12 karyawan terdaftar.':'Data aktual berhasil dimuat: '+employees.length+' dari target 12 karyawan ditemukan di Supabase. Tidak ada identitas tambahan yang dibuat otomatis.','success');}
   catch(error){currentUserReady=false;setNotice(error.message||String(error),'error');}
   finally{loading=false;updateHeader();draw();}
 }
