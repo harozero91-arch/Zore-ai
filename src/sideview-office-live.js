@@ -750,17 +750,25 @@ async function runAutonomousChatCycle() {
     setNotice('Percakapan otomatis belum berhasil: '+(error.message||String(error)),'error');
   }finally{loading=false;updateHeader();}
 }
-function scheduleAutonomyCycles() {
-  clearTimeout(autoMindTimer);clearTimeout(autoChatTimer);
+function scheduleMindCycle() {
+  clearTimeout(autoMindTimer);
   if(!currentUserReady||document.visibilityState!=='visible')return;
   autoMindTimer=setTimeout(async()=>{
     await runMindCycle();
-    scheduleAutonomyCycles();
+    scheduleMindCycle();
   },10*60*1000);
+}
+function scheduleChatCycle() {
+  clearTimeout(autoChatTimer);
+  if(!currentUserReady||document.visibilityState!=='visible')return;
   autoChatTimer=setTimeout(async()=>{
     await runAutonomousChatCycle();
-    scheduleAutonomyCycles();
+    scheduleChatCycle();
   },30*60*1000);
+}
+function scheduleAutonomyCycles() {
+  scheduleMindCycle();
+  scheduleChatCycle();
 }
 function sendPairToMeeting(indices) {
   const pair=characters.filter(c=>indices.includes(c.idx));
