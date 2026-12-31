@@ -40,7 +40,7 @@ Deno.serve(async (req: Request) => {
     const [staffRes, profilesRes, mindsRes] = await Promise.all([
       admin.from("office_employees").select("idx,name,role,persona").eq("owner_id", user.id).order("idx"),
       admin.from("office_employee_ai_profiles").select("employee_idx,provider,model,system_instructions,temperature,max_output_tokens,enabled").eq("owner_id", user.id).eq("enabled", true),
-      admin.from("office_employee_minds").select("employee_idx,core_identity,ambition,long_term_goal,current_goal,motivation_state,initiative,last_reflection,updated_at").eq("owner_id", user.id),
+      admin.from("office_employee_minds").select("employee_idx,core_identity,ambition,long_term_goal,current_goal,motivation_state,initiative,last_reflection,growth_notes,updated_at").eq("owner_id", user.id),
     ]);
     if (staffRes.error || profilesRes.error || mindsRes.error) throw staffRes.error || profilesRes.error || mindsRes.error;
     const staff = staffRes.data || [];
@@ -118,7 +118,7 @@ Deno.serve(async (req: Request) => {
 
 
     // Autonomous cognition cycle: each tick lets two employees independently reflect,
-    // choose a realistic next action, and publish intent for the 3D office to consume.
+    // choose a realistic next action, and publish intent for the 2D side-view office to consume.
     if (action === "autonomous_mind_tick") {
       const now = Date.now();
       const { data: tasks, error: taskError } = await admin.from("office_tasks")
@@ -173,8 +173,18 @@ Deno.serve(async (req: Request) => {
           last_reflection: clip(plan.last_reflection,500,"Refleksi rutin berdasarkan tujuan dan tugas yang tercatat"),
           updated_at: new Date().toISOString()
         };
-        const { error: updateError } = await admin.from("office_employee_minds").update(updatedMind)
-          .eq("owner_id", user.id).eq("employee_idx", pick.idx);
+        const { error: updateError } = await admin.from("office_employee_minds").upsert({
+          owner_id: user.id, employee_idx: pick.idx,
+          core_identity: agent.mind?.core_identity || (agent.person.name + " — " + agent.person.role + ". " + String(agent.person.persona || "")),
+          ambition: agent.mind?.ambition || "",
+          long_term_goal: agent.mind?.long_term_goal || "",
+          current_goal: updatedMind.current_goal,
+          motivation_state: updatedMind.motivation_state,
+          initiative: updatedMind.initiative,
+          last_reflection: updatedMind.last_reflection,
+          growth_notes: agent.mind?.growth_notes || [],
+          updated_at: updatedMind.updated_at
+        }, { onConflict: "owner_id,employee_idx" });
         if (updateError) throw updateError;
         await admin.from("office_ai_employee_memories").insert({
           owner_id:user.id, employee_idx:pick.idx, memory_type:"goal_reflection",
