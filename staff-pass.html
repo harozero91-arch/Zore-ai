@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10231f">
+<title>ZORE AI · Staff Pass</title>
+<style>
+:root{color-scheme:light;--ink:#14312b;--green:#0f8f76;--muted:#668078;--line:#d8e9e2}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;padding:clamp(14px,3vw,28px);background:radial-gradient(circle at 15% 0,#1b5144 0,#10231f 48%,#091612 100%);font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#f4faf7}
+.page{width:min(100%,1040px);margin:auto}
+.top{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:24px}
+.brand{font-weight:850;letter-spacing:.08em}.brand small{display:block;margin-top:3px;font-size:10px;letter-spacing:.2em;color:#9acfc0}
+.back{color:#e8fff7;text-decoration:none;border:1px solid #5d9383;border-radius:999px;padding:9px 14px;font-size:13px}
+h1{font-size:clamp(27px,5vw,42px);margin:0 0 8px;letter-spacing:-.04em}
+.lead{margin:0 0 22px;color:#b9d7cd;font-size:14px;line-height:1.5}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.card{background:#f4faf7;color:var(--ink);border-radius:17px;overflow:hidden;box-shadow:0 12px 30px #0003}
+.card-head{display:flex;justify-content:space-between;align-items:center;gap:8px;background:var(--green);color:white;padding:11px 14px;font-size:11px;font-weight:800;letter-spacing:.06em}
+.card-body{display:flex;gap:13px;padding:15px;min-height:132px}
+.avatar{flex:0 0 68px;height:82px;border-radius:11px;display:grid;place-items:center;color:white;font-size:20px;font-weight:850;letter-spacing:-.04em}
+h2{margin:0;font-size:17px;line-height:1.2}
+.role{margin:5px 0 9px;color:#087c68;font-size:12px;font-weight:750;line-height:1.35}
+.skills{margin:0;font-size:12px;line-height:1.5;color:#38564e}
+.card-foot{border-top:1px dashed #b7d5cb;padding:9px 14px;font:10px ui-monospace,monospace;color:#55756b;overflow-wrap:anywhere}
+.note{margin:18px 0 0;color:#a9c9bd;font-size:11px;line-height:1.5}
+@media(max-width:480px){.top{align-items:flex-start}.back{white-space:nowrap}.card-body{min-height:0}}
+</style>
+</head>
+<body>
+<main class="page">
+<header class="top"><div class="brand">ZORE AI<small>PEOPLE · STAFF DIRECTORY</small></div><a class="back" href="/sideview-office.html">← Virtual Office</a></header>
+<section><h1>Staff Pass</h1><p class="lead">Kartu identitas dan ringkasan kompetensi 12 karyawan ZORE AI.</p></section>
+<section id="list" class="grid" aria-label="Daftar kartu identitas karyawan"></section>
+<p class="note">Staff Pass adalah direktori profil. Status pekerjaan, aktivitas, dan hasil kerja tetap mengikuti data aktual Workforce Control dan tidak diubah oleh halaman ini.</p>
+</main>
+<script>
+const employees = [
+  ["Arka Zore", "CEO", "Strategi, prioritas, standar mutu"],
+  ["Nadia Pratama", "AI Creative Manager", "Brief, pembagian tugas, pemeriksaan hasil"],
+  ["Raka Wibisono", "AI Scriptwriter", "Naskah, dialog, copywriting"],
+  ["Sinta Maharani", "AI Storyboard Artist", "Storyboard, shot list, komposisi"],
+  ["Bima Santoso", "AI Character Designer", "Desain karakter, ekspresi, model sheet"],
+  ["Laras Ayu", "AI Environment & Background Designer", "Latar, perspektif, pencahayaan"],
+  ["Dimas Kurniawan", "AI 2D Animator & Creative Coding Specialist", "Animasi 2D, motion graphics, lip-sync"],
+  ["Putri Anindya", "AI Visual Cleanup, SVG Artist & Visual QA", "SVG, CSS, cek kualitas visual"],
+  ["Fajar Nugroho", "AI Research & Creative Intelligence Lead / Visual Reverse Engineer", "Riset tren, referensi, ide"],
+  ["Maya Kusuma", "AI 3D Modeler & Technical Artist", "Modeling 3D, UV, Blender Python"],
+  ["Rizky Aditya", "AI 3D Character Animator & Rigging Technical Artist", "Rigging, skinning, animasi karakter"],
+  ["Naufal Pradana", "AI Software Engineer & Visual Reverse Engineer", "Frontend, backend, Supabase, API"]
+];
+const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
+document.getElementById("list").innerHTML = employees.map(([name, role, skills], i) => {
+  const id = String(i + 1).padStart(6, "0");
+  const initials = name.split(" ").map(word => word[0]).join("");
+  const hue = i * 30;
+  return `
+  <article class="card">
+    <header class="card-head"><span>ZORE AI · STAFF PASS</span><span>${id}</span></header>
+    <div class="card-body">
+      <div class="avatar" style="background:hsl(${hue} 45% 42%)" aria-hidden="true">${escapeHtml(initials)}</div>
+      <div><h2>${escapeHtml(name)}</h2><div class="role">${escapeHtml(role)}</div><p class="skills"><b>Keahlian:</b> ${escapeHtml(skills)}</p></div>
+    </div>
+    <footer class="card-foot">ZOREAI&lt;&lt;${escapeHtml(name.toUpperCase().replaceAll(" ", "&lt;"))}&lt;&lt;${id}</footer>
+  </article>`;
+}).join("");
+</script>
+</body>
+</html>
