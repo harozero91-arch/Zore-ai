@@ -134,11 +134,9 @@ Deno.serve(async (req) => {
         method: "POST",
         headers: { "content-type": "application/json", "x-goog-api-key": geminiKey },
         body: JSON.stringify({ systemInstruction: system ? { parts: [{ text: system }] } : undefined, contents, generationConfig, ...(useGoogleSearch ? { tools: [{ googleSearch: {} }] } : {}) }),
-      }, 25000, (error: unknown) => {
-        const errorName = error instanceof Error ? error.name : "Error";
-        const errorMessage = error instanceof Error ? error.message : String(error);
-        console.error("[hermes] gemini_fetch_failed", { model: candidate, attempt: attempt + 1, name: errorName, message: errorMessage.slice(0, 300) });
-        lastUpstreamError = `Gemini ${candidate} network/timeout error: ${errorMessage.slice(0, 300)}`;
+      }, 25000, (error) => {
+        console.error("[hermes] gemini_fetch_failed", { model: candidate, attempt: attempt + 1, name: error?.name ?? "Error", message: String(error?.message ?? error).slice(0, 300) });
+        lastUpstreamError = `Gemini ${candidate} network/timeout error: ${String(error?.message ?? error).slice(0, 300)}`;
         lastUpstreamStatus = 0;
       });
       if (!response) {
