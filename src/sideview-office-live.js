@@ -77,6 +77,8 @@ let realtimeReady = false;
 let realtimeChannel = null;
 let realtimeOwnerId = null;
 let realtimeRefreshTimer = 0;
+let autoMindTimer = 0;
+let autoChatTimer = 0;
 
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const clamp = (n,min,max) => Math.max(min,Math.min(max,n));
@@ -726,6 +728,48 @@ async function runMindCycle() {
   }catch(error){setNotice('Siklus AI tidak berhasil: '+(error.message||String(error)),'error');}
   finally{loading=false;updateHeader();}
 }
+async function runAutonomousChatCycle() {
+  if(!currentUserReady||loading||document.visibilityState!=='visible')return;
+  loading=true;updateHeader();
+  try{
+    const {data,error}=await supabase.functions.invoke('zore-ai-orchestrator',{body:{action:'autonomous_chat_tick'}});
+    if(error)throw error;
+    if(data?.error||data?.success===false)throw new Error(data?.message||data?.error||'Siklus percakapan otomatis tidak dikonfirmasi.');
+    const generated=Array.isArray(data?.messages)?data.messages:[];
+    if(!generated.length)return;
+    const indices=[...new Set(generated.map(m=>Number(m.employee_idx)).filter(n=>Number.isInteger(n)&&n>=0&&n<12))];
+    await loadData();draw();
+    if(indices.length>=2){sendPairToMeeting(indices.slice(0,2));await saveState();}
+    const until=Date.now()+12000;
+    for(const msg of generated){
+      const person=characters.find(c=>c.idx===Number(msg.employee_idx));
+      if(person)person.bubble={text:String(msg.content||'').slice(0,95),until};
+    }
+    setNotice('Percakapan spontan karyawan tersimpan melalui Hermes/Gemini.','success');
+  }catch(error){
+    setNotice('Percakapan otomatis belum berhasil: '+(error.message||String(error)),'error');
+  }finally{loading=false;updateHeader();}
+}
+function scheduleMindCycle() {
+  clearTimeout(autoMindTimer);
+  if(!currentUserReady||document.visibilityState!=='visible')return;
+  autoMindTimer=setTimeout(async()=>{
+    await runMindCycle();
+    scheduleMindCycle();
+  },10*60*1000);
+}
+function scheduleChatCycle() {
+  clearTimeout(autoChatTimer);
+  if(!currentUserReady||document.visibilityState!=='visible')return;
+  autoChatTimer=setTimeout(async()=>{
+    await runAutonomousChatCycle();
+    scheduleChatCycle();
+  },30*60*1000);
+}
+function scheduleAutonomyCycles() {
+  scheduleMindCycle();
+  scheduleChatCycle();
+}
 function sendPairToMeeting(indices) {
   const pair=characters.filter(c=>indices.includes(c.idx));
   for(const person of pair){
@@ -777,8 +821,11 @@ canvas.addEventListener('pointerup',onPointerUp);
 canvas.addEventListener('pointercancel',e=>{activePointers.delete(e.pointerId);pinchStart=null;pointer=null;});
 canvas.addEventListener('wheel',e=>{e.preventDefault();const factor=e.deltaY<0?1.08:.92;scale=clamp(scale*factor,.35,1.8);draw();},{passive:false});
 new ResizeObserver(fitView).observe(wrap);
-window.addEventListener('pagehide',()=>{void saveState();cancelAnimationFrame(raf);});
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')void saveState();});
+window.addEventListener('pagehide',()=>{void saveState();cancelAnimationFrame(raf);clearTimeout(autoMindTimer);clearTimeout(autoChatTimer);});
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'){void saveState();clearTimeout(autoMindTimer);clearTimeout(autoChatTimer);}
+  else scheduleAutonomyCycles();
+});
 layoutRooms();
-void refresh();
+void refresh().then(()=>scheduleAutonomyCycles());
 raf=requestAnimationFrame(loop);

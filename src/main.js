@@ -1105,8 +1105,30 @@ async function enterWorkspace(user){
 async function boot(){
   startZoreSmoothScroll();
   if(!supabase){renderAuth("Konfigurasi koneksi belum tersedia. Periksa pengaturan proyek.");return;}
-  const {data:{session}}=await supabase.auth.getSession();
-  if(session?.user)await enterWorkspace(session.user);else renderAuth();
-  supabase.auth.onAuthStateChange((_event,session)=>{if(session?.user){if(!currentUser||currentUser.id!==session.user.id)setTimeout(()=>enterWorkspace(session.user),0);}else{currentUser=null;if(syncTimer)clearInterval(syncTimer);renderAuth();}});
+
+  // Render a visible shell immediately. Previously the app waited for getSession()
+  // before rendering anything, leaving a completely blank page if auth storage or
+  // the network was slow on mobile.
+  renderAuth("Memeriksa sesi login…");
+
+  try{
+    const {data,error}=await supabase.auth.getSession();
+    if(error)throw error;
+    if(data?.session?.user)await enterWorkspace(data.session.user);
+    else renderAuth();
+  }catch(error){
+    console.error("[ZORE] Session bootstrap failed:",error);
+    renderAuth("Sesi belum dapat diperiksa. Periksa koneksi internet lalu coba masuk kembali.");
+  }
+
+  supabase.auth.onAuthStateChange((_event,session)=>{
+    if(session?.user){
+      if(!currentUser||currentUser.id!==session.user.id)setTimeout(()=>enterWorkspace(session.user),0);
+    }else{
+      currentUser=null;
+      if(syncTimer)clearInterval(syncTimer);
+      renderAuth();
+    }
+  });
 }
 boot();
